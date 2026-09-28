@@ -1,0 +1,192 @@
+import 'package:flutter/material.dart';
+import '../api.dart';
+import '../l10n/app_localizations.dart';
+import '../theme.dart';
+
+/// Flat comment list for lesson / chapter / assignment.
+class CommentsPanel extends StatefulWidget {
+  const CommentsPanel({
+    super.key,
+    required this.targetType,
+    required this.targetId,
+    this.canComment = true,
+    this.currentUserId,
+  });
+
+  final String targetType;
+  final String targetId;
+  final bool canComment;
+  final String? currentUserId;
+
+  @override
+  State<CommentsPanel> createState() => _CommentsPanelState();
+}
+
+class _CommentsPanelState extends State<CommentsPanel> {
+  List<Map<String, dynamic>> items = [];
+  bool loading = true;
+  String? error;
+  final _ctrl = TextEditingController();
+  bool sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final list = await api.get(
+        '/comments?targetType=${widget.targetType}&targetId=${widget.targetId}',
+      ) as List<dynamic>;
+      items = list.cast<Map<String, dynamic>>();
+    } catch (e) {
+      error = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final body = _ctrl.text.trim();
+    if (body.isEmpty) return;
+    setState(() => sending = true);
+    try {
+      await api.post('/comments', {
+        'targetType': widget.targetType,
+        'targetId': widget.targetId,
+        'body': body,
+      });
+      _ctrl.clear();
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Future<void> _delete(String id) async {
+    await api.delete('/comments/$id');
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.page,
+            AppSpace.section,
+            AppSpace.page,
+            0,
+          ),
+          child: SectionHeader(l10n.comments, count: items.length),
+        ),
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.all(AppSpace.page),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (error != null)
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.page),
+            child: Text(error!, style: const TextStyle(color: AppColors.coral)),
+          )
+        else if (items.isEmpty)
+          EmptyHint(l10n.noComments)
+        else
+          ...items.map((c) {
+            final author = c['author'] as Map<String, dynamic>?;
+            final name = author != null
+                ? '${author['firstName']} ${author['lastName']}'
+                : '';
+            final mine = widget.currentUserId != null &&
+                author?['id'] == widget.currentUserId;
+            return DenseListRow(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: context.mutedInk,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          c['body'] as String? ?? '',
+                          style: const TextStyle(fontSize: 13.5, height: 1.35),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (mine)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      color: AppColors.coral,
+                      onPressed: () => _delete(c['id'] as String),
+                    ),
+                ],
+              ),
+            );
+          }),
+        if (widget.canComment)
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.page),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _ctrl,
+                    decoration: InputDecoration(
+                      hintText: l10n.commentHint,
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                    minLines: 1,
+                    maxLines: 3,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                IconButton.filled(
+                  onPressed: sending ? null : _send,
+                  icon: sending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send_rounded, size: 20),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

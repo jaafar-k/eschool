@@ -1,0 +1,24 @@
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { AnnouncementsService } from './announcements.service';
+import { AnnouncementQueryDto, CreateAnnouncementDto } from './dto';
+import { JwtAuthGuard } from '../common/jwt-auth.guard';
+import { RolesGuard } from '../common/roles.guard';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+
+@Controller('announcements')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class AnnouncementsController {
+  constructor(private announcements: AnnouncementsService) {}
+
+  @Post()
+  @Roles(Role.ADMIN, Role.TEACHER)
+  create(@Body() dto: CreateAnnouncementDto, @CurrentUser() user: AuthUser) {
+    return this.announcements.create(dto, user);
+  }
+
+  @Get()
+  list(@Query() query: AnnouncementQueryDto, @CurrentUser() user: AuthUser) {
+    return this.announcements.list(query, user);
+  }
+}

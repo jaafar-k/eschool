@@ -1,0 +1,395 @@
+# eSchool architecture
+
+> **Living document.** Maintainers must update this file whenever architecture, major libraries, domain models, endpoint groups, or cross-cutting patterns change so it always reflects the current codebase.
+
+---
+
+## 1. Monorepo overview
+
+npm workspaces monorepo (root `package.json`) with three apps and a small shared package:
+
+```
+eschool/
+├── apps/
+│   ├── api/          NestJS + Prisma REST API
+│   ├── admin/        React (Vite) admin web app
+│   └── mobile/       Flutter app (students / parents / teachers)
+├── packages/
+│   └── shared/       Shared TypeScript types (@eschool/shared)
+├── docker-compose.yml   Optional Postgres 16
+└── docs/
+    └── ARCHITECTURE.md  ← this file
+```
+
+| Piece | Role |
+|-------|------|
+| `apps/api` | Single backend; global prefix `api/v1`; JWT auth; Prisma ORM |
+| `apps/admin` | Admin-only web UI; proxies `/api` → API in Vite dev |
+| `apps/mobile` | Role-based Flutter client; talks to same REST API |
+| `packages/shared` | Lightweight shared types (`Role`, assignment focus shapes); not yet wired into app imports |
+
+**How apps talk:** both clients call **REST** at `/api/v1/*` over HTTP. Admin defaults to same-origin `/api/v1` (Vite proxy). Mobile uses `http://localhost:3000/api/v1` (or `--dart-define=API_BASE=...`, e.g. `http://10.0.2.2:3000/api/v1` on Android emulator).
+
+```mermaid
+flowchart LR
+  Admin["Admin (Vite/React)"] -->|REST JWT| API["API NestJS /api/v1"]
+  Mobile["Mobile (Flutter)"] -->|REST JWT| API
+  API --> DB[(Prisma: SQLite local / Postgres optional)]
+```
+
+Root scripts: `npm run api`, `npm run admin`, `npm run seed`, `npm run db:migrate`, `npm run db:generate`.
+
+---
+
+## 2. API (`apps/api`)
+
+### Stack
+
+- **NestJS 11** + Express, global ValidationPipe (whitelist + transform)
+- **Prisma 6** + **SQLite** by default (`DATABASE_URL="file:./dev.db"`)
+- **Auth:** Passport JWT + refresh tokens stored in DB
+- **Config:** `@nestjs/config` from `.env` (`JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, …)
+
+### Database
+
+- **Local default:** SQLite via Prisma (`provider = "sqlite"` in `prisma/schema.prisma`).
+- **Optional Postgres:** `docker compose up -d` starts `postgres:16-alpine` (`eschool`/`eschool` on `localhost:5432`). Switch `DATABASE_URL` and schema `provider` to `postgresql`, then migrate.
+
+### Nest modules
+
+Registered in `app.module.ts`:
+
+| Module | Path prefix | Responsibility |
+|--------|-------------|----------------|
+| `AuthModule` | `auth` | Login, refresh, `me` |
+| `UsersModule` | `users` | Admin user CRUD |
+| `SchoolsModule` | `schools` | School list + mine branding |
+| `ClassesModule` | `classes` | Classes, enrollments, parent links, student progress |
+| `AttendanceModule` | `attendance` | Sessions + records |
+| `AnnouncementsModule` | `announcements` | Class announcements |
+| `GradesModule` | `grades` | Grade entries |
+| `SemestersModule` | `semesters` | Term/semester catalog |
+| `HomeworkModule` | `assignments` | Homework/tests + focus feed + completion |
+| `CoursesModule` | `courses` | Courses → chapters → lessons (create + patch) |
+| `AttachmentsModule` | `attachments` | Optional file uploads (lesson / assignment / submission) |
+| `CommentsModule` | `comments` | Comments on lessons, chapters, assignments |
+| `ScheduleModule` | `schedule` | Timetable sessions |
+| `MessagesModule` | `messages` | 1:1 DMs (student ↔ teacher) |
+| `DashboardModule` | `dashboard` | Admin stats |
+| `PrismaModule` | — | Shared Prisma client |
+
+Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@CurrentUser()`.
+
+### Auth & roles
+
+- **Roles enum:** `ADMIN` | `TEACHER` | `PARENT` | `STUDENT`
+- **Login** `POST /auth/login` → access JWT (payload: `sub`, `email`, `role`) + opaque refresh token (DB, ~7 days)
+- **Refresh** `POST /auth/refresh` rotates refresh token
+- **Me** `GET /auth/me` (JWT required)
+- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call (service still scopes by school/role)
+
+### Domain models (Prisma)
+
+| Area | Models | Notes |
+|------|--------|-------|
+| School / branding | `School` | `name`, `timezone`, `logoUrl`, `primaryColor`, `secondaryColor` |
+| Users | `User`, `RefreshToken` | Scoped by `schoolId`; bcrypt password hash |
+| Classes | `ClassGroup` (main class / grade), `ClassRoom` (section), `Enrollment`, `ParentLink` | Optional class (homeroom) teacher; sections belong to a group; parent↔child links |
+| Courses | `Course`, `Chapter`, `Lesson` | Course has dedicated teacher; nested chapters/lessons |
+| Assignments | `Assignment`, `AssignmentCompletion`, `AssignmentStep` | Types `HOMEWORK` \| `TEST`; optional `expectedMinutes`; steps with attachments via `AttachmentTargetType.STEP` |
+| Attachments | `Attachment` | Polymorphic `targetType` (`LESSON` \| `ASSIGNMENT` \| `SUBMISSION`) + `targetId`; files under `apps/api/uploads/`; soft-delete via `deletedAt` |
+| Comments | `Comment` | Polymorphic `targetType` (`LESSON` \| `CHAPTER` \| `ASSIGNMENT`) + `targetId` |
+| Schedule | `ScheduleSession` | Class + optional course, room, start/end |
+| Attendance | `AttendanceSession`, `AttendanceRecord` | Statuses PRESENT/ABSENT/LATE/EXCUSED |
+| Messaging | `Conversation`, `Message` | 1:1; `participantAId` &lt; `participantBId` for uniqueness |
+| Semesters / grades | `Semester`, `GradeEntry` | Grades optionally tied to course + semester |
+| Comms | `Announcement` | Per class |
+
+### Key endpoint groups
+
+All under `/api/v1`:
+
+| Group | Main routes |
+|-------|-------------|
+| Auth | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` |
+| Schools | `GET /schools` (admin), `GET|PATCH /schools/mine` |
+| Users | `GET|POST /users`, `GET|PATCH /users/:id` (admin) |
+| Classes | `GET|POST /classes`, `GET|POST /classes/groups`, enrollments, `GET /classes/my-children` (parent), parent-links |
+| Assignments | `GET /assignments/focus`, list/create/patch, `GET …/:id`, `GET …/:id/students`, `PATCH …/completion` (`mine=true`, `classGroupId`, `classId`) |
+| Courses | `GET /courses`, `GET /courses/:id`, create + `PATCH` course/chapter/lesson, nested create chapters/lessons |
+| Attachments | `GET /attachments?targetType&targetId`, `POST /attachments` (multipart), `GET …/:id/download`, `DELETE …/:id` |
+| Comments | `GET /comments?targetType&targetId`, `POST /comments`, `PATCH|DELETE …/:id` |
+| Schedule | `GET|POST /schedule` |
+| Attendance | `POST /attendance/sessions`, `GET /attendance` |
+| Announcements | `GET|POST /announcements` |
+| Grades | `GET|POST /grades` |
+| Semesters | `GET|POST /semesters`, `PATCH|DELETE /semesters/:id` |
+| Messages | `GET /messages/contacts`, conversations, thread messages, `POST /messages` |
+| Dashboard | `GET /dashboard/stats` (admin) |
+
+### Seed / demo accounts
+
+`npm run seed` → `apps/api/prisma/seed.ts` (tsx). Wipes related tables and seeds **Sunrise Academy** with demos:
+
+| Role | Email | Password |
+|------|-------|----------|
+| Admin | `admin@eschool.test` | `Password1` |
+| Parent | `parent@eschool.test` | `Password1` |
+| Student | `student@eschool.test` | `Password1` |
+| Teachers | `math-teacher@eschool.test`, `science-teacher@eschool.test`, `physics-teacher@eschool.test`, `english-teacher@eschool.test`, `arabic-teacher@eschool.test`, `history-geography-teacher@eschool.test` | `Password1` |
+
+Also creates extra students per class, courses/chapters/lessons, schedule, grades, assignments, sample DMs, branding colors (`#1A6B7A` / `#E07A5F`), plus sample lesson/assignment/submission attachments and comments (tiny `.txt` files under `uploads/`).
+
+---
+
+## 3. Admin web (`apps/admin`)
+
+### Stack
+
+- **Vite 6** + **React 19** + **TypeScript**
+- **Tailwind CSS 4** (`@tailwindcss/vite`)
+- **react-router-dom 7**, **i18next** / **react-i18next**
+- Dev proxy: `/api` → `http://127.0.0.1:3000` (`vite.config.ts`)
+
+### Structure
+
+```
+src/
+├── main.tsx          Theme + BrowserRouter bootstrap
+├── App.tsx           Routes + auth gate + BrandingProvider
+├── auth.tsx          JWT in localStorage; ADMIN-only login
+├── branding.tsx      Loads /schools/mine → CSS vars
+├── theme.tsx         light / dark / system
+├── i18n.ts           en / ar / fr + RTL for ar
+├── lib/api.ts        fetch client to /api/v1
+├── components/       Layout, LanguageSwitcher, ThemeSwitcher
+├── pages/            Feature pages
+└── locales/          en.json, ar.json, fr.json
+```
+
+### Routing (admin-only)
+
+Protected layout (sidebar + outlet). Login rejects non-`ADMIN` users.
+
+| Path | Page |
+|------|------|
+| `/login` | Login |
+| `/` | Dashboard (stats) |
+| `/users` | Users |
+| `/classes` | Classes / enroll / parent links |
+| `/attendance` | Attendance |
+| `/announcements` | Announcements |
+| `/grades` | Grades |
+| `/semesters` | Semesters |
+| `/homework` | Assignments |
+| `/branding` | School name, colors, logo URL |
+
+### UX cross-cuts
+
+- **i18n:** `eschool_lang` in localStorage; Arabic sets `dir=rtl`
+- **Dark mode:** `eschool_theme` (`system` \| `light` \| `dark`); `html.dark` class
+- **Branding:** `--brand-primary` / `--brand-secondary` from school; sidebar uses primary
+
+---
+
+## 4. Mobile (`apps/mobile`)
+
+### Stack
+
+- **Flutter** (SDK ≥3.3), Material 3
+- **http**, **shared_preferences**, **intl** + **flutter_localizations**
+- Codegen l10n from ARB (`l10n.yaml` → `lib/l10n/`)
+
+### Structure
+
+```
+lib/
+├── main.dart              Boot, theme/locale/font wiring, role home routing
+├── config.dart            kApiBaseUrl (API_BASE dart-define)
+├── api.dart               ApiClient (token + get/post/patch)
+├── theme.dart             AppColors, ThemeController, FontSizeController, widgets
+├── locale_branding.dart   LocaleController + BrandingController
+├── l10n/                  app_en.arb, app_ar.arb, app_fr.arb (+ generated)
+├── screens/               Feature screens
+└── widgets/               KeepAlivePage, pickers, assignment meta
+```
+
+### Role routing (after `/auth/me`)
+
+| Role | Home |
+|------|------|
+| `STUDENT` / `PARENT` | `StudentParentHome` — shared shell; parents pick child via `/classes/my-children` |
+| `TEACHER` | `TeacherHome` |
+| `ADMIN` | Message: use web admin panel |
+
+### Navigation pattern
+
+- **Bottom tabs** + **PageView** (swipe between tabs, `KeepAlivePage`)
+- **End drawer (hamburger)** for secondary features
+- **Settings** (push): language, theme, font scale
+
+**Student / parent tabs:** Dashboard · Homework · Courses · Timetable · Messages  
+
+**Student / parent drawer:** Settings · Grades · Attendance · Announcements · Sign out  
+
+**Teacher tabs:** Home · Homework · Courses · Classes · Messages  
+
+**Teacher drawer / actions:** Settings · Grades · Attendance · Announcements · Sign out; FAB on Homework to add assignments  
+
+Teacher homework detail: edit, attachments, comments, per-student completion status. Class detail: enrolled students + upcoming sessions for courses they teach. Search on list pages (homework, courses, classes, timetable, messages, grades, attendance, announcements).
+
+Lesson/assignment detail screens support attachments + comments; teachers edit chapter/lesson/assignment fields and upload materials.
+
+### Theming / branding / font
+
+- School branding from `GET /schools/mine` (cached in SharedPreferences)
+- Light / dark / system via `ThemeController`
+- Font scale via `MediaQuery.textScaler` + `FontSizePicker`
+
+### i18n
+
+ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
+
+### API client
+
+`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`.
+
+---
+
+## 5. Cross-cutting
+
+### Auth roles matrix (who uses what)
+
+| Capability | Admin web | Mobile | API notes |
+|------------|-----------|--------|-----------|
+| School branding | ✓ | Read (theme) | Patch mine = ADMIN |
+| Users / classes admin | ✓ | — | ADMIN |
+| Dashboard stats | ✓ | — | ADMIN |
+| Semesters CRUD | ✓ | — | Write = ADMIN |
+| Attendance write | ✓ (view) | Teachers | Sessions = ADMIN/TEACHER |
+| Announcements write | ✓ | Teachers | ADMIN/TEACHER |
+| Grades write | ✓ | Teachers | ADMIN/TEACHER |
+| Assignments create | ✓ | Teachers | ADMIN/TEACHER |
+| Focus / homework complete | — | Students/parents (+ teachers) | Completion multi-role |
+| Assignment edit + attach | ✓ | Teachers | Attachments optional |
+| Student submission attach | — | Students/parents | `SUBMISSION` → `AssignmentCompletion` |
+| Comments on lesson/chapter/assignment | — | Students/parents/teachers | Flat list |
+| Courses / schedule read | — | Students/parents (+ teachers via drawer) | Parents use `childId` |
+| Messages (1:1) | — | Students & teachers | Controller: STUDENT, TEACHER only |
+| Parent child switcher | — | Parents | `/classes/my-children` |
+
+### Localization
+
+| Client | Locales | Mechanism |
+|--------|---------|-----------|
+| Admin | en, ar, fr | i18next JSON + RTL for ar |
+| Mobile | en, ar, fr | Flutter ARB + generated localizations |
+
+### Theming
+
+Both clients apply school **primary/secondary** colors from the API and support **system / light / dark**. Mobile also exposes **font scale**. Defaults match seed branding (`#1A6B7A`, `#E07A5F`).
+
+---
+
+## 6. Libraries & techniques
+
+### API
+
+| Library / technique | Why |
+|---------------------|-----|
+| NestJS modules/controllers | Clear domain boundaries, DI |
+| Prisma | Type-safe schema + migrations; SQLite for zero-ops local |
+| Passport JWT + bcryptjs | Stateless access tokens + hashed passwords |
+| RefreshToken table | Revocable long-lived sessions |
+| Multer (memory) + local `uploads/` | Optional attachments without cloud storage |
+| class-validator / ValidationPipe | DTO validation at the edge |
+| `@Roles` + RolesGuard | Declarative RBAC |
+| ConfigModule | Env-based secrets and JWT TTL |
+
+### Admin
+
+| Library / technique | Why |
+|---------------------|-----|
+| Vite + SWC | Fast HMR / build |
+| React 19 + Router 7 | SPA pages with nested layout |
+| Tailwind 4 | Utility styling + CSS variables for brand/theme |
+| i18next | JSON locales + RTL |
+| Vite `/api` proxy | Same-origin API in dev without CORS friction |
+| localStorage tokens | Simple JWT session for admin |
+
+### Mobile
+
+| Library / technique | Why |
+|---------------------|-----|
+| Flutter Material | Cross-platform UI |
+| http | Thin REST client (JSON + multipart upload/download) |
+| file_picker / path_provider | Pick and cache attachment files locally |
+| shared_preferences | Tokens, locale, theme, font, branding cache |
+| flutter_localizations + ARB | Official i18n pipeline |
+| PageView + NavigationBar | Swipeable tabs with keep-alive |
+| End drawer | Secondary navigation without crowding tabs |
+| ChangeNotifier controllers | Locale / theme / branding / font without heavy state libs |
+
+### Shared package
+
+| Item | Why |
+|------|-----|
+| `@eschool/shared` | Shared `Role` / assignment focus types for future client alignment |
+
+---
+
+## 7. Dev workflow
+
+### Database
+
+```bash
+# Optional Postgres
+docker compose up -d
+# Then point DATABASE_URL at Postgres and set provider = "postgresql"
+```
+
+Default: leave SQLite in `.env` / schema.
+
+### API
+
+```bash
+cd apps/api
+cp .env.example .env
+npm install          # or from repo root: npm install
+npx prisma migrate dev
+npm run seed
+npm run start:dev    # http://localhost:3000/api/v1
+```
+
+From root: `npm run api`, `npm run seed`, `npm run db:migrate`.
+
+### Admin
+
+```bash
+cd apps/admin
+npm install
+npm run dev          # http://localhost:5173  (proxies /api → :3000)
+```
+
+From root: `npm run admin`. Override API with `VITE_API_URL` if needed.
+
+### Mobile
+
+```bash
+cd apps/mobile
+flutter create . --project-name eschool_mobile   # if platform folders missing
+flutter pub get
+flutter run
+# Android emulator example:
+flutter run --dart-define=API_BASE=http://10.0.2.2:3000/api/v1
+```
+
+Ensure the API is running and CORS remains enabled (`origin: true` in `main.ts`).
+
+---
+
+## Related
+
+- Root [README.md](../README.md) — quick start and demo accounts
+- Prisma schema: `apps/api/prisma/schema.prisma`
+- Seed: `apps/api/prisma/seed.ts`

@@ -1,0 +1,41 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { PrismaModule } from './prisma/prisma.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
+import { SchoolsModule } from './schools/schools.module';
+import { ClassesModule } from './classes/classes.module';
+import { AttendanceModule } from './attendance/attendance.module';
+import { AnnouncementsModule } from './announcements/announcements.module';
+import { GradesModule } from './grades/grades.module';
+import { SemestersModule } from './semesters/semesters.module';
+import { HomeworkModule } from './homework/homework.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { CoursesModule } from './courses/courses.module';
+import { ScheduleModule } from './schedule/schedule.module';
+import { MessagesModule } from './messages/messages.module';
+import { AttachmentsModule } from './attachments/attachments.module';
+import { CommentsModule } from './comments/comments.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    SchoolsModule,
+    ClassesModule,
+    AttendanceModule,
+    AnnouncementsModule,
+    GradesModule,
+    SemestersModule,
+    HomeworkModule,
+    DashboardModule,
+    CoursesModule,
+    ScheduleModule,
+    MessagesModule,
+    AttachmentsModule,
+    CommentsModule,
+  ],
+})
+export class AppModule {}

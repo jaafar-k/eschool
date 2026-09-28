@@ -1,0 +1,4 @@
+app/admin/node_modules
+app/admin/dist
+app/api/node_modules
+app/api/dist

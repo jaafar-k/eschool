@@ -1,0 +1,100 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { CoursesService } from './courses.service';
+import {
+  CourseQueryDto,
+  CreateChapterDto,
+  CreateCourseDto,
+  CreateLessonDto,
+  UpdateChapterDto,
+  UpdateCourseDto,
+  UpdateLessonDto,
+} from './dto';
+import { JwtAuthGuard } from '../common/jwt-auth.guard';
+import { RolesGuard } from '../common/roles.guard';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+
+@Controller('courses')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class CoursesController {
+  constructor(private courses: CoursesService) {}
+
+  @Get()
+  list(@Query() query: CourseQueryDto, @CurrentUser() user: AuthUser) {
+    return this.courses.list(query, user);
+  }
+
+  @Get(':id')
+  getOne(
+    @Param('id') id: string,
+    @Query('childId') childId: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.courses.getOne(id, user, childId);
+  }
+
+  @Post()
+  @Roles(Role.ADMIN, Role.TEACHER)
+  create(@Body() dto: CreateCourseDto, @CurrentUser() user: AuthUser) {
+    return this.courses.create(dto, user);
+  }
+
+  @Patch(':id')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateCourseDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.courses.update(id, dto, user);
+  }
+
+  @Post(':id/chapters')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  addChapter(
+    @Param('id') id: string,
+    @Body() dto: CreateChapterDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.courses.addChapter(id, dto, user);
+  }
+
+  @Patch('chapters/:chapterId')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  updateChapter(
+    @Param('chapterId') chapterId: string,
+    @Body() dto: UpdateChapterDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.courses.updateChapter(chapterId, dto, user);
+  }
+
+  @Post('chapters/:chapterId/lessons')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  addLesson(
+    @Param('chapterId') chapterId: string,
+    @Body() dto: CreateLessonDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.courses.addLesson(chapterId, dto, user);
+  }
+
+  @Patch('lessons/:lessonId')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  updateLesson(
+    @Param('lessonId') lessonId: string,
+    @Body() dto: UpdateLessonDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.courses.updateLesson(lessonId, dto, user);
+  }
+}

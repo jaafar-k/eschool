@@ -1,0 +1,775 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'locale_branding.dart';
+
+/// Cool neutral school palette — brand primary as accent only.
+class AppColors {
+  static const ocean = Color(0xFF1A6B7A);
+  static const oceanDeep = Color(0xFF0F4C59);
+  /// Cool gray scaffold (replaces warm sand).
+  static const sand = Color(0xFFF5F6F7);
+  static const cream = Color(0xFFFFFFFF);
+  static const coral = Color(0xFFE07A5F);
+  static const leaf = Color(0xFF3D8B6E);
+  static const sky = Color(0xFFE8EEF1);
+  static const ink = Color(0xFF1C2A32);
+  static const muted = Color(0xFF5C6B73);
+  static const card = Color(0xFFFFFFFF);
+  static const line = Color(0xFFE2E5E8);
+  static const sun = Color(0xFFC47A2C);
+  static const dusk = Color(0xFF5B6EA8);
+
+  // Dark surfaces — cool charcoal
+  static const darkSand = Color(0xFF0F1417);
+  static const darkCream = Color(0xFF151A1E);
+  static const darkCard = Color(0xFF1A2126);
+  static const darkInk = Color(0xFFE8EEF1);
+  static const darkMuted = Color(0xFF9AADB8);
+  static const darkLine = Color(0xFF2A3238);
+  static const darkSky = Color(0xFF243038);
+  static const darkOceanDeep = Color(0xFF062E38);
+
+  static const subjectColors = [
+    Color(0xFF1A6B7A),
+    Color(0xFF3D8B6E),
+    Color(0xFFE07A5F),
+    Color(0xFF5B6EA8),
+    Color(0xFFC47A2C),
+  ];
+
+  static Color forSubject(String subject) {
+    final i = subject.hashCode.abs() % subjectColors.length;
+    return subjectColors[i];
+  }
+}
+
+/// Density-first spacing scale.
+class AppSpace {
+  static const double xs = 2;
+  static const double sm = 4;
+  static const double md = 8;
+  static const double page = 12;
+  static const double section = 16;
+  static const double lg = 24;
+  static const double accentBar = 3;
+  static const double rowV = 10;
+}
+
+/// Theme-aware ink / muted / surfaces (prefer over hardcoded AppColors.ink).
+extension AppThemeColors on BuildContext {
+  ColorScheme get scheme => Theme.of(this).colorScheme;
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
+  Color get ink => scheme.onSurface;
+  Color get mutedInk => scheme.onSurfaceVariant;
+  Color get cardBg =>
+      Theme.of(this).cardTheme.color ?? scheme.surfaceContainerHighest;
+  Color get lineColor => scheme.outlineVariant;
+  Color get pageBg => Theme.of(this).scaffoldBackgroundColor;
+}
+
+const _themeKey = 'eschool_theme';
+const _fontScaleKey = 'eschool_font_scale';
+/// Legacy key — migrated once into [_fontScaleKey].
+const _fontScaleLegacyKey = 'eschool_font_size';
+
+class ThemeController extends ChangeNotifier {
+  ThemeMode _mode = ThemeMode.system;
+  ThemeMode get mode => _mode;
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final v = prefs.getString(_themeKey) ?? 'system';
+    _mode = switch (v) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+    notifyListeners();
+  }
+
+  Future<void> setMode(ThemeMode mode) async {
+    _mode = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _themeKey,
+      switch (mode) {
+        ThemeMode.light => 'light',
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+      },
+    );
+    notifyListeners();
+  }
+
+  Future<void> cycle() async {
+    final next = switch (_mode) {
+      ThemeMode.system => ThemeMode.light,
+      ThemeMode.light => ThemeMode.dark,
+      ThemeMode.dark => ThemeMode.system,
+    };
+    await setMode(next);
+  }
+}
+
+/// App-wide text size preference (applied via [TextScaler] on MaterialApp).
+enum AppFontSize {
+  small,
+  medium,
+  large,
+  veryLarge;
+
+  /// Multipliers on the dialed-down base theme (Medium = 1.0).
+  double get scale => switch (this) {
+        AppFontSize.small => 0.88,
+        AppFontSize.medium => 1.0,
+        AppFontSize.large => 1.15,
+        AppFontSize.veryLarge => 1.35,
+      };
+
+  static AppFontSize fromPrefs(String? value) => switch (value) {
+        'small' => AppFontSize.small,
+        'large' => AppFontSize.large,
+        'veryLarge' => AppFontSize.veryLarge,
+        _ => AppFontSize.medium,
+      };
+}
+
+class FontSizeController extends ChangeNotifier {
+  AppFontSize _size = AppFontSize.medium;
+  AppFontSize get size => _size;
+  double get scale => _size.scale;
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_fontScaleKey) ??
+        prefs.getString(_fontScaleLegacyKey);
+    _size = AppFontSize.fromPrefs(raw);
+    notifyListeners();
+  }
+
+  Future<void> setSize(AppFontSize size) async {
+    _size = size;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_fontScaleKey, size.name);
+    await prefs.remove(_fontScaleLegacyKey);
+    notifyListeners();
+  }
+}
+
+final themeController = ThemeController();
+final fontSizeController = FontSizeController();
+
+ThemeData buildAppTheme({Color primary = AppColors.ocean}) {
+  final base = ColorScheme.fromSeed(
+    seedColor: primary,
+    brightness: Brightness.light,
+    primary: primary,
+    secondary: AppColors.coral,
+    surface: AppColors.cream,
+  ).copyWith(
+    onSurface: AppColors.ink,
+    onSurfaceVariant: AppColors.muted,
+    outlineVariant: AppColors.line,
+    surfaceContainerHighest: AppColors.card,
+  );
+
+  return _finishTheme(
+    brightness: Brightness.light,
+    scheme: base,
+    primary: primary,
+    scaffold: AppColors.sand,
+    card: AppColors.card,
+    line: AppColors.line,
+    ink: AppColors.ink,
+    muted: AppColors.muted,
+    navBg: AppColors.cream,
+    navIndicator: primary.withValues(alpha: 0.14),
+    inputFill: Colors.white,
+  );
+}
+
+ThemeData buildAppDarkTheme({Color primary = AppColors.ocean}) {
+  // Lift school primary slightly so accents stay visible on dark surfaces.
+  final darkPrimary = Color.lerp(primary, Colors.white, 0.18) ?? primary;
+  final base = ColorScheme.fromSeed(
+    seedColor: primary,
+    brightness: Brightness.dark,
+    primary: darkPrimary,
+    secondary: AppColors.coral,
+    surface: AppColors.darkCard,
+  ).copyWith(
+    onSurface: AppColors.darkInk,
+    onSurfaceVariant: AppColors.darkMuted,
+    outlineVariant: AppColors.darkLine,
+    surfaceContainerHighest: AppColors.darkCard,
+    onPrimary: Colors.white,
+  );
+
+  return _finishTheme(
+    brightness: Brightness.dark,
+    scheme: base,
+    primary: darkPrimary,
+    scaffold: AppColors.darkSand,
+    card: AppColors.darkCard,
+    line: AppColors.darkLine,
+    ink: AppColors.darkInk,
+    muted: AppColors.darkMuted,
+    navBg: AppColors.darkCream,
+    navIndicator: darkPrimary.withValues(alpha: 0.22),
+    inputFill: AppColors.darkCream,
+  );
+}
+
+ThemeData _finishTheme({
+  required Brightness brightness,
+  required ColorScheme scheme,
+  required Color primary,
+  required Color scaffold,
+  required Color card,
+  required Color line,
+  required Color ink,
+  required Color muted,
+  required Color navBg,
+  required Color navIndicator,
+  required Color inputFill,
+}) {
+  return ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scaffold,
+    textTheme: TextTheme(
+      headlineMedium: TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        color: ink,
+        letterSpacing: -0.3,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: ink,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 14.5,
+        fontWeight: FontWeight.w600,
+        color: ink,
+      ),
+      bodyLarge: TextStyle(fontSize: 13.5, height: 1.35, color: ink),
+      bodyMedium: TextStyle(fontSize: 12, height: 1.35, color: muted),
+      labelLarge: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ink),
+      labelMedium: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: muted),
+      labelSmall: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: muted,
+        letterSpacing: 0.2,
+      ),
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: scaffold,
+      foregroundColor: ink,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      centerTitle: false,
+      titleTextStyle: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: ink,
+      ),
+      iconTheme: IconThemeData(color: ink),
+    ),
+    cardTheme: CardThemeData(
+      color: card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: line),
+      ),
+      margin: EdgeInsets.zero,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: primary,
+      foregroundColor: Colors.white,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: navBg,
+      indicatorColor: navIndicator,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: selected ? primary : muted,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return IconThemeData(color: primary, size: 24);
+        }
+        return IconThemeData(color: muted, size: 22);
+      }),
+      height: 58,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: inputFill,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: line),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: primary, width: 2),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      labelStyle: TextStyle(color: muted),
+      hintStyle: TextStyle(color: muted),
+      isDense: true,
+    ),
+    dividerColor: line,
+    dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: card,
+      textStyle: TextStyle(color: ink),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return primary;
+        return null;
+      }),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    listTileTheme: ListTileThemeData(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+      minLeadingWidth: 28,
+      iconColor: muted,
+      textColor: ink,
+    ),
+  );
+}
+
+/// Soft rounded icon badge — rare feature callouts only (default 28).
+class ColorIcon extends StatelessWidget {
+  const ColorIcon(
+    this.icon, {
+    super.key,
+    this.color = AppColors.ocean,
+    this.size = 28,
+  });
+
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: context.isDark ? 0.22 : 0.14),
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Icon(icon, color: color, size: size * 0.5),
+    );
+  }
+}
+
+/// Rare elevated module (filters, forms). Not for list rows.
+class SoftCard extends StatelessWidget {
+  const SoftCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(12),
+    this.color,
+    this.accent,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final Color? color;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = color ?? context.cardBg;
+    final border = context.lineColor;
+    final radius = BorderRadius.circular(12);
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (accent != null)
+              Container(width: AppSpace.accentBar, color: accent),
+            Expanded(child: Padding(padding: padding, child: child)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Default dense list row: optional subject bar + content + hairline divider.
+class DenseListRow extends StatelessWidget {
+  const DenseListRow({
+    super.key,
+    required this.child,
+    this.accent,
+    this.onTap,
+    this.showDivider = true,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpace.page,
+      vertical: AppSpace.rowV,
+    ),
+  });
+
+  final Widget child;
+  final Color? accent;
+  final VoidCallback? onTap;
+  final bool showDivider;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (accent != null)
+                Container(width: AppSpace.accentBar, color: accent),
+              Expanded(child: Padding(padding: padding, child: child)),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!showDivider) return row;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        Divider(height: 1, indent: accent != null ? AppSpace.accentBar : 0),
+      ],
+    );
+  }
+}
+
+/// Plain section label (no big ColorIcon).
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(
+    this.title, {
+    super.key,
+    this.subtitle,
+    this.icon,
+    this.accent,
+    this.count,
+  });
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final Color? accent;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = context.mutedInk;
+    final label = count != null ? '$title · $count' : title;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md, top: AppSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: muted),
+                const SizedBox(width: AppSpace.sm),
+              ],
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
+                        color: muted,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Quiet empty state — no SoftCard / accent bar.
+class EmptyHint extends StatelessWidget {
+  const EmptyHint(
+    this.text, {
+    super.key,
+    this.icon = Icons.inbox_outlined,
+    this.color,
+  });
+  final String text;
+  final IconData icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = color ?? context.mutedInk;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.lg, horizontal: AppSpace.section),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 28, color: muted.withValues(alpha: 0.7)),
+          const SizedBox(height: AppSpace.md),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Flat WhatsApp-like header — same bg as body, no gradient chrome.
+class SchoolHomeHeader extends StatelessWidget {
+  const SchoolHomeHeader({
+    super.key,
+    required this.greeting,
+    this.subtitle,
+    this.fallbackTitle = 'eSchool',
+    this.actions = const [],
+  });
+
+  final String greeting;
+  final String? subtitle;
+  final String fallbackTitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final school =
+        brandingController.schoolName?.trim().isNotEmpty == true
+            ? brandingController.schoolName!.trim()
+            : fallbackTitle;
+    final topInset = MediaQuery.paddingOf(context).top;
+    final ink = context.ink;
+    final muted = context.mutedInk;
+
+    return Material(
+      color: context.pageBg,
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.page,
+              topInset + AppSpace.md,
+              AppSpace.sm,
+              AppSpace.md,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (brandingController.logoUrl != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpace.md),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        brandingController.logoUrl!,
+                        height: 36,
+                        width: 36,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _LogoFallback(ink: muted),
+                      ),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpace.md),
+                    child: _LogoFallback(ink: muted),
+                  ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        school,
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        greeting,
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: TextStyle(color: muted, fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+                ...actions.map((a) {
+                  if (a is IconButton) {
+                    return IconTheme(
+                      data: IconThemeData(color: ink, size: 24),
+                      child: a,
+                    );
+                  }
+                  return a;
+                }),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: context.lineColor),
+        ],
+      ),
+    );
+  }
+}
+
+class _LogoFallback extends StatelessWidget {
+  const _LogoFallback({required this.ink});
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 36,
+      width: 36,
+      decoration: BoxDecoration(
+        color: context.lineColor.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(Icons.school_rounded, color: ink, size: 20),
+    );
+  }
+}
+
+/// Monochrome nav destinations; selected color comes from NavigationBarTheme.
+NavigationDestination navDest({
+  required IconData icon,
+  required IconData selectedIcon,
+  required String label,
+}) {
+  return NavigationDestination(
+    icon: Icon(icon),
+    selectedIcon: Icon(selectedIcon),
+    label: label,
+  );
+}
+
+/// @Deprecated — use [navDest]; kept for any lingering call sites.
+NavigationDestination colorfulDest({
+  required IconData icon,
+  required IconData selectedIcon,
+  required String label,
+  required Color color,
+}) {
+  return navDest(icon: icon, selectedIcon: selectedIcon, label: label);
+}
+
+/// Initials avatar for people lists (messages).
+class InitialsAvatar extends StatelessWidget {
+  const InitialsAvatar({
+    super.key,
+    required this.name,
+    this.size = 36,
+    this.color,
+  });
+
+  final String name;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    String firstChar(String s) =>
+        s.isEmpty ? '' : String.fromCharCode(s.runes.first);
+    final initials = parts.isEmpty
+        ? '?'
+        : parts.length == 1
+            ? firstChar(parts.first).toUpperCase()
+            : '${firstChar(parts.first)}${firstChar(parts.last)}'.toUpperCase();
+    final bg = color ?? brandingController.primary;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg.withValues(alpha: context.isDark ? 0.28 : 0.16),
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        initials,
+        style: TextStyle(
+          fontSize: size * 0.36,
+          fontWeight: FontWeight.w700,
+          color: bg,
+        ),
+      ),
+    );
+  }
+}

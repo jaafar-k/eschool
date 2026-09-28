@@ -1,0 +1,695 @@
+import { PrismaClient, Role, AssignmentType, AttendanceStatus, AttachmentTargetType, CommentTargetType } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
+import * as fs from 'fs';
+import * as path from 'path';
+import { randomUUID } from 'crypto';
+
+const prisma = new PrismaClient();
+
+function utcDay(offsetDays: number) {
+  const d = new Date();
+  const start = new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()),
+  );
+  start.setUTCDate(start.getUTCDate() + offsetDays);
+  start.setUTCHours(12, 0, 0, 0);
+  return start;
+}
+
+function sessionAt(dayOffset: number, hour: number, minutes = 0) {
+  const d = utcDay(dayOffset);
+  d.setUTCHours(hour, minutes, 0, 0);
+  return d;
+}
+
+function endAt(start: Date, durationMins: number) {
+  return new Date(start.getTime() + durationMins * 60_000);
+}
+
+const FIRST_NAMES = [
+  'Ali', 'Sara', 'Omar', 'Lina', 'Youssef', 'Maya', 'Karim', 'Nora',
+  'Hassan', 'Rana', 'Tariq', 'Dina', 'Samir', 'Hala', 'Ziad', 'Farah',
+  'Nabil', 'Yara', 'Adel', 'Rania', 'Basel', 'Jana', 'Fadi', 'Mira',
+];
+const LAST_NAMES = [
+  'Hassan', 'Khoury', 'Nasser', 'Saleh', 'Farhat', 'Mansour', 'Haddad',
+  'Aoun', 'Rahal', 'Sabbagh', 'Karam', 'Daher', 'Saad', 'Bitar',
+];
+
+async function main() {
+  await prisma.attachment.deleteMany();
+  await prisma.comment.deleteMany();
+  await prisma.lesson.deleteMany();
+  await prisma.chapter.deleteMany();
+  await prisma.scheduleSession.deleteMany();
+  await prisma.course.deleteMany();
+  await prisma.assignmentCompletion.deleteMany();
+  await prisma.assignment.deleteMany();
+  await prisma.gradeEntry.deleteMany();
+  await prisma.semester.deleteMany();
+  await prisma.announcement.deleteMany();
+  await prisma.attendanceRecord.deleteMany();
+  await prisma.attendanceSession.deleteMany();
+  await prisma.message.deleteMany();
+  await prisma.conversation.deleteMany();
+  await prisma.enrollment.deleteMany();
+  await prisma.parentLink.deleteMany();
+  await prisma.refreshToken.deleteMany();
+  await prisma.classRoom.deleteMany();
+  await prisma.classGroup.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.school.deleteMany();
+
+  const school = await prisma.school.create({
+    data: {
+      name: 'Sunrise Academy',
+      timezone: 'UTC',
+      primaryColor: '#1A6B7A',
+      secondaryColor: '#E07A5F',
+      logoUrl: null,
+    },
+  });
+
+  const passwordHash = await bcrypt.hash('Password1', 10);
+
+  const admin = await prisma.user.create({
+    data: {
+      email: 'admin@eschool.test',
+      passwordHash,
+      firstName: 'Ada',
+      lastName: 'Admin',
+      role: Role.ADMIN,
+      schoolId: school.id,
+    },
+  });
+
+  type TeacherSpec = {
+    email: string;
+    firstName: string;
+    lastName: string;
+    key: string;
+  };
+  const teacherSpecs: TeacherSpec[] = [
+    { key: 'math', email: 'math-teacher@eschool.test', firstName: 'Mona', lastName: 'Math' },
+    { key: 'science', email: 'science-teacher@eschool.test', firstName: 'Samir', lastName: 'Science' },
+    { key: 'physics', email: 'physics-teacher@eschool.test', firstName: 'Paula', lastName: 'Physics' },
+    { key: 'english', email: 'english-teacher@eschool.test', firstName: 'Elena', lastName: 'English' },
+    { key: 'arabic', email: 'arabic-teacher@eschool.test', firstName: 'Amira', lastName: 'Arabic' },
+    {
+      key: 'history',
+      email: 'history-geography-teacher@eschool.test',
+      firstName: 'Hadi',
+      lastName: 'History',
+    },
+  ];
+
+  const teachers: Record<string, { id: string; email: string }> = {};
+  for (const t of teacherSpecs) {
+    const u = await prisma.user.create({
+      data: {
+        email: t.email,
+        passwordHash,
+        firstName: t.firstName,
+        lastName: t.lastName,
+        role: Role.TEACHER,
+        schoolId: school.id,
+      },
+    });
+    teachers[t.key] = { id: u.id, email: u.email };
+  }
+
+  const parent = await prisma.user.create({
+    data: {
+      email: 'parent@eschool.test',
+      passwordHash,
+      firstName: 'Pat',
+      lastName: 'Parent',
+      role: Role.PARENT,
+      schoolId: school.id,
+    },
+  });
+
+  const demoStudent = await prisma.user.create({
+    data: {
+      email: 'student@eschool.test',
+      passwordHash,
+      firstName: 'Sam',
+      lastName: 'Student',
+      role: Role.STUDENT,
+      schoolId: school.id,
+    },
+  });
+
+  // Optional homeroom: only 5A has one; others null (course teachers own subjects).
+  const grade5 = await prisma.classGroup.create({
+    data: {
+      name: 'Grade 5',
+      gradeLevel: '5',
+      sortOrder: 5,
+      schoolId: school.id,
+    },
+  });
+  const grade6 = await prisma.classGroup.create({
+    data: {
+      name: 'Grade 6',
+      gradeLevel: '6',
+      sortOrder: 6,
+      schoolId: school.id,
+    },
+  });
+
+  const g5a = await prisma.classRoom.create({
+    data: {
+      name: '5-A',
+      gradeLevel: '5',
+      sectionCode: 'A',
+      groupId: grade5.id,
+      schoolId: school.id,
+      teacherId: teachers.english.id,
+    },
+  });
+  const g5b = await prisma.classRoom.create({
+    data: {
+      name: '5-B',
+      gradeLevel: '5',
+      sectionCode: 'B',
+      groupId: grade5.id,
+      schoolId: school.id,
+      teacherId: null,
+    },
+  });
+  const g6a = await prisma.classRoom.create({
+    data: {
+      name: '6-A',
+      gradeLevel: '6',
+      sectionCode: 'A',
+      groupId: grade6.id,
+      schoolId: school.id,
+      teacherId: null,
+    },
+  });
+  const g6b = await prisma.classRoom.create({
+    data: {
+      name: '6-B',
+      gradeLevel: '6',
+      sectionCode: 'B',
+      groupId: grade6.id,
+      schoolId: school.id,
+      teacherId: teachers.arabic.id,
+    },
+  });
+
+  const classes = [
+    { cls: g5a, grade: '5', section: 'A' },
+    { cls: g5b, grade: '5', section: 'B' },
+    { cls: g6a, grade: '6', section: 'A' },
+    { cls: g6b, grade: '6', section: 'B' },
+  ];
+
+  // ~20 students per class (demo student in 5A + 19 generated)
+  const studentsByClass: Record<string, string[]> = {};
+  let studentSeq = 0;
+  for (const { cls, grade, section } of classes) {
+    const ids: string[] = [];
+    if (cls.id === g5a.id) ids.push(demoStudent.id);
+
+    const target = 20;
+    while (ids.length < target) {
+      const i = studentSeq++;
+      const first = FIRST_NAMES[i % FIRST_NAMES.length];
+      const last = LAST_NAMES[Math.floor(i / FIRST_NAMES.length) % LAST_NAMES.length];
+      const email = `student.g${grade}${section.toLowerCase()}.${i + 1}@eschool.test`;
+      const u = await prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          firstName: first,
+          lastName: last,
+          role: Role.STUDENT,
+          schoolId: school.id,
+        },
+      });
+      ids.push(u.id);
+    }
+    studentsByClass[cls.id] = ids;
+    await prisma.enrollment.createMany({
+      data: ids.map((studentId) => ({ classId: cls.id, studentId })),
+    });
+  }
+
+  await prisma.parentLink.create({
+    data: { parentId: parent.id, childId: demoStudent.id },
+  });
+
+  type CourseSpec = {
+    name: string;
+    description: string;
+    teacherKey: string;
+  };
+
+  const g5Courses: CourseSpec[] = [
+    { name: 'Math (G5)', description: 'Arithmetic and geometry', teacherKey: 'math' },
+    { name: 'Physics (G5)', description: 'Forces and motion for Grade 5', teacherKey: 'physics' },
+    { name: 'Chemistry (G5)', description: 'Matter and materials', teacherKey: 'science' },
+    { name: 'Biology (G5)', description: 'Living things', teacherKey: 'science' },
+    { name: 'Arabic (G5)', description: 'Arabic language arts', teacherKey: 'arabic' },
+    { name: 'English (G5)', description: 'Reading and writing', teacherKey: 'english' },
+  ];
+  const g6Courses: CourseSpec[] = [
+    { name: 'Math (G6)', description: 'Algebra foundations', teacherKey: 'math' },
+    { name: 'Physics (G6)', description: 'Energy and electricity for Grade 6', teacherKey: 'physics' },
+    { name: 'Chemistry (G6)', description: 'Atoms and reactions', teacherKey: 'science' },
+    { name: 'Geography (G6)', description: 'Maps and regions', teacherKey: 'history' },
+    { name: 'History (G6)', description: 'Ancient civilizations', teacherKey: 'history' },
+    { name: 'English (G6)', description: 'Literature and grammar', teacherKey: 'english' },
+    { name: 'Arabic (G6)', description: 'Arabic composition', teacherKey: 'arabic' },
+  ];
+
+  async function seedCourses(classId: string, specs: CourseSpec[]) {
+    const map: Record<string, string> = {};
+    for (const spec of specs) {
+      const course = await prisma.course.create({
+        data: {
+          name: spec.name,
+          description: spec.description,
+          classId,
+          teacherId: teachers[spec.teacherKey].id,
+        },
+      });
+      map[spec.name] = course.id;
+      const ch = await prisma.chapter.create({
+        data: { courseId: course.id, title: 'Unit 1', sortOrder: 0 },
+      });
+      await prisma.lesson.createMany({
+        data: [
+          {
+            chapterId: ch.id,
+            title: 'Introduction',
+            description: `Intro to ${spec.name}`,
+            sortOrder: 0,
+          },
+          {
+            chapterId: ch.id,
+            title: 'Practice',
+            description: 'Exercises and review',
+            sortOrder: 1,
+          },
+        ],
+      });
+    }
+    return map;
+  }
+
+  const courseMaps: Record<string, Record<string, string>> = {
+    [g5a.id]: await seedCourses(g5a.id, g5Courses),
+    [g5b.id]: await seedCourses(g5b.id, g5Courses),
+    [g6a.id]: await seedCourses(g6a.id, g6Courses),
+    [g6b.id]: await seedCourses(g6b.id, g6Courses),
+  };
+
+  const today = utcDay(0);
+
+  // Attendance for 5A (homeroom English teacher)
+  const session = await prisma.attendanceSession.create({
+    data: { classId: g5a.id, date: today },
+  });
+  await prisma.attendanceRecord.createMany({
+    data: studentsByClass[g5a.id].slice(0, 10).map((studentId, i) => ({
+      sessionId: session.id,
+      studentId,
+      status: i % 7 === 0 ? AttendanceStatus.LATE : AttendanceStatus.PRESENT,
+    })),
+  });
+
+  await prisma.announcement.create({
+    data: {
+      classId: g5a.id,
+      authorId: teachers.english.id,
+      title: 'Welcome back',
+      body: 'Please bring your reading book tomorrow.',
+    },
+  });
+
+  const fallSemester = await prisma.semester.create({
+    data: {
+      schoolId: school.id,
+      name: 'Fall 2025',
+      sortOrder: 0,
+      startsAt: utcDay(-90),
+      endsAt: utcDay(0),
+    },
+  });
+  const springSemester = await prisma.semester.create({
+    data: {
+      schoolId: school.id,
+      name: 'Spring 2026',
+      sortOrder: 1,
+      startsAt: utcDay(1),
+      endsAt: utcDay(120),
+    },
+  });
+
+  // Sample grades for demo student (split across semesters)
+  await prisma.gradeEntry.createMany({
+    data: [
+      {
+        classId: g5a.id,
+        studentId: demoStudent.id,
+        subject: 'Math (G5)',
+        courseId: courseMaps[g5a.id]['Math (G5)'],
+        semesterId: fallSemester.id,
+        score: 91,
+        letter: 'A-',
+        datedAt: today,
+      },
+      {
+        classId: g5a.id,
+        studentId: demoStudent.id,
+        subject: 'Physics (G5)',
+        courseId: courseMaps[g5a.id]['Physics (G5)'],
+        semesterId: fallSemester.id,
+        score: 88,
+        letter: 'B+',
+        datedAt: today,
+      },
+      {
+        classId: g5a.id,
+        studentId: demoStudent.id,
+        subject: 'English (G5)',
+        courseId: courseMaps[g5a.id]['English (G5)'],
+        semesterId: springSemester.id,
+        score: 94,
+        letter: 'A',
+        datedAt: today,
+      },
+    ],
+  });
+
+  type HwSpec = {
+    classId: string;
+    subject: string;
+    title: string;
+    day: number;
+    createdBy: string;
+    type?: AssignmentType;
+  };
+
+  const hw: HwSpec[] = [
+    // Math across all 4 classes (multi-class load)
+    { classId: g5a.id, subject: 'Math (G5)', title: 'Fractions worksheet', day: 0, createdBy: teachers.math.id },
+    { classId: g5b.id, subject: 'Math (G5)', title: 'Fractions worksheet', day: 0, createdBy: teachers.math.id },
+    { classId: g6a.id, subject: 'Math (G6)', title: 'Linear equations set A', day: 1, createdBy: teachers.math.id },
+    { classId: g6b.id, subject: 'Math (G6)', title: 'Linear equations set B', day: 1, createdBy: teachers.math.id },
+    { classId: g5a.id, subject: 'Math (G5)', title: 'Geometry quiz', day: 4, createdBy: teachers.math.id, type: AssignmentType.TEST },
+    { classId: g6a.id, subject: 'Math (G6)', title: 'Algebra mid-unit test', day: 5, createdBy: teachers.math.id, type: AssignmentType.TEST },
+    // Physics / science / languages
+    { classId: g5a.id, subject: 'Physics (G5)', title: 'Forces worksheet', day: 0, createdBy: teachers.physics.id },
+    { classId: g5b.id, subject: 'Physics (G5)', title: 'Motion lab notes', day: 2, createdBy: teachers.physics.id },
+    { classId: g6a.id, subject: 'Physics (G6)', title: 'Circuits homework', day: 1, createdBy: teachers.physics.id },
+    { classId: g5a.id, subject: 'Chemistry (G5)', title: 'States of matter lab notes', day: 1, createdBy: teachers.science.id },
+    { classId: g5a.id, subject: 'Biology (G5)', title: 'Plant cell diagram', day: 1, createdBy: teachers.science.id },
+    { classId: g5a.id, subject: 'English (G5)', title: 'Read pages 20–25', day: 2, createdBy: teachers.english.id },
+    { classId: g5a.id, subject: 'Arabic (G5)', title: 'Vocabulary list 4', day: 2, createdBy: teachers.arabic.id },
+    { classId: g6a.id, subject: 'Geography (G6)', title: 'Map labeling Africa', day: 2, createdBy: teachers.history.id },
+    { classId: g6a.id, subject: 'History (G6)', title: 'Egypt timeline', day: 3, createdBy: teachers.history.id },
+    { classId: g6b.id, subject: 'Arabic (G6)', title: 'Composition draft', day: 3, createdBy: teachers.arabic.id },
+  ];
+
+  for (const h of hw) {
+    await prisma.assignment.create({
+      data: {
+        type: h.type || AssignmentType.HOMEWORK,
+        title: h.title,
+        description: `Complete ${h.title}`,
+        subject: h.subject,
+        classId: h.classId,
+        createdById: h.createdBy,
+        dueAt: utcDay(h.day),
+      },
+    });
+  }
+
+  const firstHw = await prisma.assignment.findFirst({
+    where: { classId: g5a.id, title: 'Forces worksheet' },
+  });
+  let completionId: string | null = null;
+  if (firstHw) {
+    const completion = await prisma.assignmentCompletion.create({
+      data: {
+        assignmentId: firstHw.id,
+        studentId: demoStudent.id,
+        done: true,
+      },
+    });
+    completionId = completion.id;
+  }
+
+  // Sample attachment + comment metadata (tiny placeholder files on disk)
+  const uploadsDir = path.join(process.cwd(), 'uploads');
+  if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+  const introLesson = await prisma.lesson.findFirst({
+    where: {
+      title: 'Introduction',
+      chapter: { course: { classId: g5a.id, name: 'Physics (G5)' } },
+    },
+  });
+  if (introLesson) {
+    const storedName = `${randomUUID()}.txt`;
+    fs.writeFileSync(
+      path.join(uploadsDir, storedName),
+      'Sample lesson handout for Forces unit.\n',
+    );
+    await prisma.attachment.create({
+      data: {
+        targetType: AttachmentTargetType.LESSON,
+        targetId: introLesson.id,
+        filename: 'forces-intro.txt',
+        storedName,
+        mimeType: 'text/plain',
+        size: 40,
+        uploaderId: teachers.physics.id,
+      },
+    });
+    await prisma.comment.create({
+      data: {
+        targetType: CommentTargetType.LESSON,
+        targetId: introLesson.id,
+        body: 'Looking forward to the lab!',
+        authorId: demoStudent.id,
+      },
+    });
+  }
+
+  if (firstHw) {
+    const storedName = `${randomUUID()}.txt`;
+    fs.writeFileSync(
+      path.join(uploadsDir, storedName),
+      'Homework instructions: answer questions 1–5.\n',
+    );
+    await prisma.attachment.create({
+      data: {
+        targetType: AttachmentTargetType.ASSIGNMENT,
+        targetId: firstHw.id,
+        filename: 'forces-hw-instructions.txt',
+        storedName,
+        mimeType: 'text/plain',
+        size: 48,
+        uploaderId: teachers.physics.id,
+      },
+    });
+    await prisma.comment.create({
+      data: {
+        targetType: CommentTargetType.ASSIGNMENT,
+        targetId: firstHw.id,
+        body: 'Is the diagram required?',
+        authorId: demoStudent.id,
+      },
+    });
+  }
+
+  if (completionId) {
+    const storedName = `${randomUUID()}.txt`;
+    fs.writeFileSync(
+      path.join(uploadsDir, storedName),
+      'My worksheet answers (demo submission).\n',
+    );
+    await prisma.attachment.create({
+      data: {
+        targetType: AttachmentTargetType.SUBMISSION,
+        targetId: completionId,
+        filename: 'my-answers.txt',
+        storedName,
+        mimeType: 'text/plain',
+        size: 40,
+        uploaderId: demoStudent.id,
+      },
+    });
+  }
+
+  type Slot = {
+    classId: string;
+    day: number;
+    hour: number;
+    title: string;
+    subject: string;
+    courseKey: string;
+    room: string;
+  };
+
+  const slots: Slot[] = [
+    // Math multi-class weekly load
+    { classId: g5a.id, day: 0, hour: 8, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 10' },
+    { classId: g5b.id, day: 0, hour: 10, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 11' },
+    { classId: g6a.id, day: 0, hour: 12, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 20' },
+    { classId: g6b.id, day: 1, hour: 8, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 21' },
+    { classId: g5a.id, day: 2, hour: 8, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 10' },
+    { classId: g5b.id, day: 2, hour: 10, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 11' },
+    { classId: g6a.id, day: 3, hour: 9, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 20' },
+    { classId: g6b.id, day: 3, hour: 11, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 21' },
+    // Other subjects
+    { classId: g5a.id, day: 0, hour: 9, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
+    { classId: g5a.id, day: 0, hour: 11, title: 'English', subject: 'English (G5)', courseKey: 'English (G5)', room: 'Room 12' },
+    { classId: g5a.id, day: 0, hour: 13, title: 'Arabic', subject: 'Arabic (G5)', courseKey: 'Arabic (G5)', room: 'Room 14' },
+    { classId: g5a.id, day: -1, hour: 10, title: 'Biology', subject: 'Biology (G5)', courseKey: 'Biology (G5)', room: 'Lab B' },
+    { classId: g5a.id, day: 1, hour: 9, title: 'Chemistry', subject: 'Chemistry (G5)', courseKey: 'Chemistry (G5)', room: 'Lab A' },
+    { classId: g5a.id, day: 1, hour: 11, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
+    { classId: g5b.id, day: 1, hour: 13, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
+    { classId: g5a.id, day: 2, hour: 9, title: 'English', subject: 'English (G5)', courseKey: 'English (G5)', room: 'Room 12' },
+    { classId: g5a.id, day: 2, hour: 13, title: 'Biology', subject: 'Biology (G5)', courseKey: 'Biology (G5)', room: 'Lab B' },
+    { classId: g5a.id, day: 3, hour: 10, title: 'Arabic', subject: 'Arabic (G5)', courseKey: 'Arabic (G5)', room: 'Room 14' },
+    { classId: g6a.id, day: 0, hour: 10, title: 'Physics G6', subject: 'Physics (G6)', courseKey: 'Physics (G6)', room: 'Lab C' },
+    { classId: g6a.id, day: 0, hour: 14, title: 'History', subject: 'History (G6)', courseKey: 'History (G6)', room: 'Room 20' },
+    { classId: g6a.id, day: 1, hour: 9, title: 'Geography', subject: 'Geography (G6)', courseKey: 'Geography (G6)', room: 'Room 21' },
+    { classId: g6a.id, day: 2, hour: 11, title: 'Chemistry', subject: 'Chemistry (G6)', courseKey: 'Chemistry (G6)', room: 'Lab C' },
+    { classId: g6b.id, day: 2, hour: 13, title: 'Arabic', subject: 'Arabic (G6)', courseKey: 'Arabic (G6)', room: 'Room 14' },
+  ];
+
+  for (const s of slots) {
+    const startsAt = sessionAt(s.day, s.hour);
+    await prisma.scheduleSession.create({
+      data: {
+        classId: s.classId,
+        courseId: courseMaps[s.classId][s.courseKey],
+        title: s.title,
+        subject: s.subject,
+        room: s.room,
+        startsAt,
+        endsAt: endAt(startsAt, 45),
+      },
+    });
+  }
+
+  // Sample DMs so Messages UI isn't empty for demo student
+  const classmateId = studentsByClass[g5a.id].find((id) => id !== demoStudent.id)!;
+  const mathTeacherId = teachers.math.id;
+  const [pairStudentA, pairStudentB] =
+    demoStudent.id < classmateId
+      ? [demoStudent.id, classmateId]
+      : [classmateId, demoStudent.id];
+  const [pairMathA, pairMathB] =
+    demoStudent.id < mathTeacherId
+      ? [demoStudent.id, mathTeacherId]
+      : [mathTeacherId, demoStudent.id];
+
+  const classmateThread = await prisma.conversation.create({
+    data: {
+      schoolId: school.id,
+      participantAId: pairStudentA,
+      participantBId: pairStudentB,
+    },
+  });
+  await prisma.message.createMany({
+    data: [
+      {
+        conversationId: classmateThread.id,
+        senderId: classmateId,
+        body: 'Hey Sam, did you finish the science worksheet?',
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 26),
+      },
+      {
+        conversationId: classmateThread.id,
+        senderId: demoStudent.id,
+        body: 'Almost — want to review together after lunch?',
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 25),
+        readAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
+      },
+      {
+        conversationId: classmateThread.id,
+        senderId: classmateId,
+        body: 'Sure, library at 1:30?',
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5),
+      },
+    ],
+  });
+  await prisma.conversation.update({
+    where: { id: classmateThread.id },
+    data: { updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 5) },
+  });
+
+  const mathThread = await prisma.conversation.create({
+    data: {
+      schoolId: school.id,
+      participantAId: pairMathA,
+      participantBId: pairMathB,
+    },
+  });
+  await prisma.message.createMany({
+    data: [
+      {
+        conversationId: mathThread.id,
+        senderId: mathTeacherId,
+        body: 'Sam, great work on yesterday’s fractions quiz — keep it up!',
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48),
+      },
+      {
+        conversationId: mathThread.id,
+        senderId: demoStudent.id,
+        body: 'Thank you Ms. Math! Can I get a hint on problem 7?',
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 30),
+        readAt: new Date(Date.now() - 1000 * 60 * 60 * 28),
+      },
+      {
+        conversationId: mathThread.id,
+        senderId: mathTeacherId,
+        body: 'Try drawing the mixed numbers as bars first — then compare.',
+        createdAt: new Date(Date.now() - 1000 * 60 * 90),
+      },
+    ],
+  });
+  await prisma.conversation.update({
+    where: { id: mathThread.id },
+    data: { updatedAt: new Date(Date.now() - 1000 * 60 * 90) },
+  });
+
+  const totalStudents = Object.values(studentsByClass).reduce((n, a) => n + a.length, 0);
+
+  console.log(`Seeded Sunrise Academy (${totalStudents} students, 4 classes)`);
+  console.log('Password for all accounts: Password1');
+  console.log('');
+  console.log('Admin:   admin@eschool.test');
+  console.log('Parent:  parent@eschool.test  → child student@eschool.test (5-A)');
+  console.log('Student: student@eschool.test (5-A)');
+  console.log('');
+  console.log('Teachers (course-assigned; class teacher optional):');
+  console.log('  math-teacher@eschool.test              → Math G5A/B + G6A/B (4 classes)');
+  console.log('  science-teacher@eschool.test           → Chemistry + Biology (G5), Chemistry (G6)');
+  console.log('  physics-teacher@eschool.test           → Physics all sections');
+  console.log('  english-teacher@eschool.test           → English all + homeroom Grade 5A');
+  console.log('  arabic-teacher@eschool.test            → Arabic all + homeroom Grade 6B');
+  console.log('  history-geography-teacher@eschool.test → History + Geography (G6)');
+  console.log('');
+  console.log('Class groups: Grade 5 (5-A, 5-B), Grade 6 (6-A, 6-B)');
+  console.log('Homeroom: 5-A (English), 6-B (Arabic)');
+  console.log('Sample DMs: student@eschool.test ↔ classmate + math-teacher');
+  console.log(`School id: ${school.id} | Admin id: ${admin.id}`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

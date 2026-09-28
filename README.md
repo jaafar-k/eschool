@@ -1,0 +1,79 @@
+# eSchool
+
+Monorepo for the eSchool MVP: NestJS API, React admin panel, and Flutter mobile app.
+
+**Architecture:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for modules, domain model, clients, roles, libraries, and how the apps talk over REST `/api/v1`.
+
+## Structure
+
+```
+apps/
+  api/      NestJS + Prisma (SQLite locally; Postgres via Docker optional)
+  admin/    React (Vite) + Tailwind
+  mobile/   Flutter (students / parents / teachers)
+packages/
+  shared/   Shared TypeScript types
+docs/
+  ARCHITECTURE.md
+```
+
+## Quick start
+
+### 1. Database
+
+**Local (default):** SQLite — no Docker required. `apps/api/.env` uses `DATABASE_URL="file:./dev.db"`.
+
+**Optional Postgres:**
+
+```bash
+docker compose up -d
+```
+
+Then set `DATABASE_URL="postgresql://eschool:eschool@localhost:5432/eschool"` and change `provider` in `apps/api/prisma/schema.prisma` to `postgresql`.
+
+### 2. API
+
+```bash
+cd apps/api
+cp .env.example .env
+npm install
+npx prisma migrate dev
+npm run seed
+npm run start:dev
+```
+
+API: `http://localhost:3000/api/v1`
+
+### 3. Admin
+
+```bash
+cd apps/admin
+npm install
+npm run dev
+```
+
+Admin: `http://localhost:5173`
+
+### 4. Mobile
+
+Install [Flutter](https://docs.flutter.dev/get-started/install), then:
+
+```bash
+cd apps/mobile
+flutter create . --project-name eschool_mobile
+flutter pub get
+flutter run
+```
+
+For Android emulator, set API base to `http://10.0.2.2:3000/api/v1` via `--dart-define=API_BASE=...` or edit `lib/config.dart`.
+
+## Demo accounts (after seed)
+
+| Role    | Email                        | Password  |
+|---------|------------------------------|-----------|
+| Admin   | admin@eschool.test           | Password1 |
+| Teacher | math-teacher@eschool.test    | Password1 |
+| Parent  | parent@eschool.test          | Password1 |
+| Student | student@eschool.test         | Password1 |
+
+More subject teachers and seed details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

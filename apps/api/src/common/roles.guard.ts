@@ -1,0 +1,37 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  mixin,
+  Type,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { Role } from '@prisma/client';
+import { ROLES_KEY } from './decorators';
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(private reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const required = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!required?.length) return true;
+    const { user } = context.switchToHttp().getRequest();
+    return !!user && required.includes(user.role);
+  }
+}
+
+/** Optional helper if you prefer explicit role lists without Reflector metadata */
+export function RolesGuardOf(...roles: Role[]): Type<CanActivate> {
+  @Injectable()
+  class MixinRolesGuard implements CanActivate {
+    canActivate(context: ExecutionContext): boolean {
+      const { user } = context.switchToHttp().getRequest();
+      return !!user && roles.includes(user.role);
+    }
+  }
+  return mixin(MixinRolesGuard);
+}

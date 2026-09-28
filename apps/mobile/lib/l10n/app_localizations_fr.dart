@@ -1,0 +1,498 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for French (`fr`).
+class AppLocalizationsFr extends AppLocalizations {
+  AppLocalizationsFr([String locale = 'fr']) : super(locale);
+
+  @override
+  String get appTitle => 'eSchool';
+
+  @override
+  String get loginSubtitle =>
+      'Actualités scolaires simples pour familles et enseignants';
+
+  @override
+  String get email => 'E-mail';
+
+  @override
+  String get password => 'Mot de passe';
+
+  @override
+  String get signIn => 'Se connecter';
+
+  @override
+  String get pleaseWait => 'Patientez…';
+
+  @override
+  String get signOut => 'Déconnexion';
+
+  @override
+  String get settings => 'Paramètres';
+
+  @override
+  String get settingsPreferences => 'Préférences';
+
+  @override
+  String get language => 'Langue';
+
+  @override
+  String get themeAppearance => 'Apparence';
+
+  @override
+  String get themeLight => 'Clair';
+
+  @override
+  String get themeDark => 'Sombre';
+
+  @override
+  String get themeSystem => 'Système';
+
+  @override
+  String get fontSizeTitle => 'Taille du texte';
+
+  @override
+  String get fontSizeSmall => 'Petite';
+
+  @override
+  String get fontSizeMedium => 'Moyenne';
+
+  @override
+  String get fontSizeLarge => 'Grande';
+
+  @override
+  String get fontSizeVeryLarge => 'Très grande';
+
+  @override
+  String hiUser(String name) {
+    return '$name';
+  }
+
+  @override
+  String get studentSubtitle => 'Voici ce qui arrive';
+
+  @override
+  String get parentSubtitle => 'Suivez l\'école de votre enfant';
+
+  @override
+  String get tabDashboard => 'Accueil';
+
+  @override
+  String get tabHomework => 'Devoirs';
+
+  @override
+  String get tabCourses => 'Cours';
+
+  @override
+  String get tabTimetable => 'Emploi du temps';
+
+  @override
+  String get tabMessages => 'Messages';
+
+  @override
+  String get menu => 'Menu';
+
+  @override
+  String get uncategorizedGrades => 'Non classées';
+
+  @override
+  String get scheduleTitle => 'Emploi du temps';
+
+  @override
+  String get coursesTitle => 'Vos cours';
+
+  @override
+  String get coursesSubtitle =>
+      'Touchez un cours pour voir les chapitres et le travail restant';
+
+  @override
+  String get teacherQuickActions => 'Actions rapides';
+
+  @override
+  String get addHomework => 'Ajouter un devoir';
+
+  @override
+  String get addTest => 'Ajouter un test';
+
+  @override
+  String get comingUp => 'À venir pour vos classes';
+
+  @override
+  String get myClasses => 'Mes classes';
+
+  @override
+  String studentsCount(int count) {
+    return '$count élèves';
+  }
+
+  @override
+  String get students => 'Élèves';
+
+  @override
+  String get progress => 'Progression';
+
+  @override
+  String get grades => 'Notes';
+
+  @override
+  String get semester => 'Semestre';
+
+  @override
+  String get done => 'Fait';
+
+  @override
+  String get notDone => 'À faire';
+
+  @override
+  String get addGrade => 'Ajouter une note';
+
+  @override
+  String get subject => 'Matière';
+
+  @override
+  String get score => 'Score';
+
+  @override
+  String get letter => 'Lettre';
+
+  @override
+  String get save => 'Enregistrer';
+
+  @override
+  String get title => 'Titre';
+
+  @override
+  String get noStudents => 'Aucun élève inscrit';
+
+  @override
+  String get noAssignments => 'Pas encore de devoirs';
+
+  @override
+  String get noGrades => 'Pas encore de notes';
+
+  @override
+  String get adminWebOnly => 'Les admins utilisent le panneau web.';
+
+  @override
+  String get child => 'Enfant';
+
+  @override
+  String get nothingDue => 'Rien à venir bientôt';
+
+  @override
+  String get week => 'Semaine';
+
+  @override
+  String get month => 'Mois';
+
+  @override
+  String get today => 'Aujourd\'hui';
+
+  @override
+  String get tomorrow => 'Demain';
+
+  @override
+  String get thisWeek => 'Cette semaine';
+
+  @override
+  String get upcomingTests => 'Tests à venir';
+
+  @override
+  String get nothingToShow => 'Rien à afficher pour l\'instant';
+
+  @override
+  String get nothingDueTomorrow => 'Rien pour demain';
+
+  @override
+  String get noOtherHomeworkThisWeek => 'Pas d\'autres devoirs cette semaine';
+
+  @override
+  String get noUpcomingTests => 'Pas de tests à venir';
+
+  @override
+  String dueLabel(String date) {
+    return 'Pour le $date';
+  }
+
+  @override
+  String get dashboardTitle => 'Tableau de bord';
+
+  @override
+  String get summaryHomework => 'Devoirs à venir';
+
+  @override
+  String get summaryUnfinished => 'Non terminés';
+
+  @override
+  String get summaryTests => 'Tests à venir';
+
+  @override
+  String get summaryClasses => 'Mes classes';
+
+  @override
+  String get summaryCourses => 'Cours';
+
+  @override
+  String get tomorrowHighlight => 'Pour demain';
+
+  @override
+  String get allHomework => 'Tous les devoirs à venir';
+
+  @override
+  String get filterStatus => 'Statut';
+
+  @override
+  String get filterCourse => 'Cours';
+
+  @override
+  String get filterDate => 'À partir du';
+
+  @override
+  String get filterAll => 'Tous';
+
+  @override
+  String get filterFinished => 'Terminés';
+
+  @override
+  String get filterUnfinished => 'Non terminés';
+
+  @override
+  String get pickDate => 'Choisir une date';
+
+  @override
+  String get noSessionsToday => 'Aucune séance ce jour';
+
+  @override
+  String get noCourses => 'Aucun cours assigné';
+
+  @override
+  String get teacherLabel => 'Enseignant';
+
+  @override
+  String chaptersCount(int count) {
+    return '$count chapitres';
+  }
+
+  @override
+  String get chapters => 'Chapitres';
+
+  @override
+  String get noChapters => 'Pas encore de chapitres';
+
+  @override
+  String lessonsCount(int count) {
+    return '$count leçons';
+  }
+
+  @override
+  String get noLessons => 'Pas encore de leçons dans ce chapitre';
+
+  @override
+  String get unfinishedWork => 'Devoirs non terminés';
+
+  @override
+  String get courseHomework => 'Tous les devoirs';
+
+  @override
+  String courseHomeworkTitle(String course) {
+    return 'Devoirs · $course';
+  }
+
+  @override
+  String unfinishedCount(int count) {
+    return '$count non terminés';
+  }
+
+  @override
+  String get announcements => 'Annonces';
+
+  @override
+  String get noAnnouncements => 'Aucune annonce';
+
+  @override
+  String get attendance => 'Présences';
+
+  @override
+  String get noAttendance => 'Pas encore de présences';
+
+  @override
+  String get classLabel => 'Classe';
+
+  @override
+  String get dueDate => 'Échéance';
+
+  @override
+  String get messages => 'Messages';
+
+  @override
+  String get messagesSubtitle => 'Discutez avec camarades et enseignants';
+
+  @override
+  String get newMessage => 'Nouveau message';
+
+  @override
+  String get noConversations => 'Pas encore de conversations';
+
+  @override
+  String get noMessagesYet => 'Dites bonjour pour commencer';
+
+  @override
+  String get noContacts => 'Aucun contact disponible';
+
+  @override
+  String get searchContacts => 'Rechercher des contacts';
+
+  @override
+  String get messageHint => 'Écrire un message…';
+
+  @override
+  String get contactClassmate => 'Camarade';
+
+  @override
+  String get contactTeacher => 'Enseignant';
+
+  @override
+  String get contactHomeroom => 'Professeur principal';
+
+  @override
+  String get contactStudent => 'Élève';
+
+  @override
+  String get attachments => 'Pièces jointes';
+
+  @override
+  String get noAttachments => 'Aucune pièce jointe';
+
+  @override
+  String get uploadAttachment => 'Téléverser';
+
+  @override
+  String fileSaved(String path) {
+    return 'Enregistré dans $path';
+  }
+
+  @override
+  String get comments => 'Commentaires';
+
+  @override
+  String get noComments => 'Aucun commentaire';
+
+  @override
+  String get commentHint => 'Ajouter un commentaire…';
+
+  @override
+  String get editLesson => 'Modifier la leçon';
+
+  @override
+  String get editChapter => 'Modifier le chapitre';
+
+  @override
+  String get editAssignment => 'Modifier le devoir';
+
+  @override
+  String get lesson => 'Leçon';
+
+  @override
+  String get assignment => 'Devoir';
+
+  @override
+  String get descriptionLabel => 'Description';
+
+  @override
+  String get noDescription => 'Pas de description';
+
+  @override
+  String get cancel => 'Annuler';
+
+  @override
+  String get markDone => 'Marquer terminé';
+
+  @override
+  String get mySubmission => 'Ma remise';
+
+  @override
+  String get searchHint => 'Rechercher…';
+
+  @override
+  String get searchStudents => 'Rechercher des élèves';
+
+  @override
+  String get studentStatus => 'Statut des élèves';
+
+  @override
+  String finishedOfTotal(int done, int total) {
+    return '$done sur $total terminés';
+  }
+
+  @override
+  String get upcomingSessions => 'Séances à venir';
+
+  @override
+  String get noUpcomingSessions => 'Aucune séance à venir';
+
+  @override
+  String get filterClass => 'Classe';
+
+  @override
+  String filterWholeClass(String name) {
+    return '$name (toutes les sections)';
+  }
+
+  @override
+  String get dayView => 'Jour';
+
+  @override
+  String get assignmentsSection => 'Devoirs';
+
+  @override
+  String get testsSection => 'Contrôles';
+
+  @override
+  String get noAssignmentsInRange => 'Rien à rendre sur cette période';
+
+  @override
+  String get noHomeworkInRange => 'Aucun devoir à rendre';
+
+  @override
+  String get noTestsInRange => 'Aucun contrôle';
+
+  @override
+  String get expectedMinutes => 'Temps prévu (minutes)';
+
+  @override
+  String get expectedMinutesHint => 'ex. 30';
+
+  @override
+  String expectedTimeLabel(String time) {
+    return 'Environ $time';
+  }
+
+  @override
+  String totalExpectedTime(String time) {
+    return 'Total ~ $time';
+  }
+
+  @override
+  String get steps => 'Étapes';
+
+  @override
+  String get addStep => 'Ajouter une étape';
+
+  @override
+  String get editStep => 'Modifier l\'étape';
+
+  @override
+  String get stepHint => 'ex. Regarder la vidéo sur la loi de Hooke';
+
+  @override
+  String get noSteps => 'Aucune étape';
+
+  @override
+  String get cannotPreviewFile => 'Aperçu indisponible pour ce type de fichier';
+
+  @override
+  String get mediaLoadFailed => 'Impossible de charger le média';
+}

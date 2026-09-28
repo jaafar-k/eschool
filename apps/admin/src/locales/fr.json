@@ -1,0 +1,109 @@
+{
+  "nav": {
+    "dashboard": "Tableau de bord",
+    "users": "Utilisateurs",
+    "classes": "Classes",
+    "attendance": "Présences",
+    "announcements": "Annonces",
+    "grades": "Notes",
+    "semesters": "Semestres",
+    "homework": "Devoirs",
+    "branding": "Identité",
+    "adminPanel": "Administration",
+    "signOut": "Déconnexion"
+  },
+  "login": {
+    "title": "Admin eSchool",
+    "subtitle": "Connectez-vous pour continuer",
+    "email": "E-mail",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
+    "submitting": "Connexion…",
+    "failed": "Échec de connexion"
+  },
+  "common": {
+    "loading": "Chargement…",
+    "save": "Enregistrer",
+    "create": "Créer",
+    "error": "Une erreur est survenue",
+    "language": "Langue",
+    "theme": "Thème",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
+    "themeSystem": "Système"
+  },
+  "dashboard": {
+    "title": "Tableau de bord",
+    "students": "Élèves",
+    "classes": "Classes",
+    "attendanceToday": "Sessions d'aujourd'hui",
+    "homeworkTomorrow": "Devoirs pour demain",
+    "testsThisWeek": "Tests cette semaine"
+  },
+  "users": {
+    "title": "Utilisateurs",
+    "create": "Créer un utilisateur",
+    "email": "E-mail",
+    "password": "Mot de passe",
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "role": "Rôle"
+  },
+  "classes": {
+    "title": "Classes",
+    "create": "Créer une classe",
+    "name": "Nom",
+    "gradeLevel": "Niveau",
+    "teacher": "Professeur principal (optionnel)",
+    "enroll": "Inscrire un élève",
+    "linkParent": "Lier un parent",
+    "students": "élèves",
+    "classCol": "Classe",
+    "gradeCol": "Niveau"
+  },
+  "attendance": {
+    "title": "Présences"
+  },
+  "announcements": {
+    "title": "Annonces",
+    "create": "Créer une annonce",
+    "titleLabel": "Titre",
+    "body": "Contenu"
+  },
+  "grades": {
+    "title": "Notes",
+    "create": "Ajouter une note",
+    "subject": "Matière",
+    "score": "Score",
+    "letter": "Lettre",
+    "noSemester": "Sans semestre"
+  },
+  "semesters": {
+    "title": "Semestres",
+    "subtitle": "Noms personnalisés pour regrouper les notes (ex. Automne 2025)",
+    "create": "Ajouter un semestre",
+    "name": "Nom",
+    "sortOrder": "Ordre",
+    "actions": "Actions",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "cancel": "Annuler"
+  },
+  "homework": {
+    "title": "Devoirs et tests",
+    "create": "Créer un devoir",
+    "type": "Type",
+    "due": "Échéance",
+    "attachments": "Pièces jointes",
+    "noAttachments": "Aucune pièce jointe"
+  },
+  "branding": {
+    "title": "Identité de l'école",
+    "subtitle": "Logo et couleurs pour l'admin et le mobile",
+    "schoolName": "Nom de l'école",
+    "logoUrl": "URL du logo",
+    "primaryColor": "Couleur principale",
+    "secondaryColor": "Couleur secondaire",
+    "saved": "Identité enregistrée"
+  }
+}

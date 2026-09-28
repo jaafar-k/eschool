@@ -1,0 +1,23 @@
+{
+  "name": "eschool",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/admin",
+    "packages/shared"
+  ],
+  "scripts": {
+    "api": "npm run start:dev -w apps/api",
+    "admin": "npm run dev -w apps/admin",
+    "seed": "npm run seed -w apps/api",
+    "db:migrate": "npm run prisma:migrate -w apps/api",
+    "db:generate": "npm run prisma:generate -w apps/api"
+  },
+  "dependencies": {
+    "@babel/core": "^7.29.7",
+    "@babel/types": "^8.0.6",
+    "body-parser": "^2.3.0",
+    "debug": "^4.4.3",
+    "express": "^5.2.1"
+  }
+}

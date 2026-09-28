@@ -1,0 +1,218 @@
+{
+  "@@locale": "en",
+  "appTitle": "eSchool",
+  "loginSubtitle": "Simple school updates for families and teachers",
+  "email": "Email",
+  "password": "Password",
+  "signIn": "Sign in",
+  "pleaseWait": "Please wait…",
+  "signOut": "Sign out",
+  "settings": "Settings",
+  "settingsPreferences": "Preferences",
+  "language": "Language",
+  "themeAppearance": "Appearance",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeSystem": "System",
+  "fontSizeTitle": "Text size",
+  "fontSizeSmall": "Small",
+  "fontSizeMedium": "Medium",
+  "fontSizeLarge": "Large",
+  "fontSizeVeryLarge": "Very large",
+  "hiUser": "{name}",
+  "@hiUser": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "studentSubtitle": "Here’s what’s coming up",
+  "parentSubtitle": "Stay on top of school for your child",
+  "tabDashboard": "Home",
+  "tabHomework": "Homework",
+  "tabCourses": "Courses",
+  "tabTimetable": "Timetable",
+  "tabMessages": "Messages",
+  "menu": "Menu",
+  "uncategorizedGrades": "Uncategorized",
+  "scheduleTitle": "Timetable",
+  "coursesTitle": "Your courses",
+  "coursesSubtitle": "Tap a course to see chapters and unfinished work",
+  "teacherQuickActions": "Quick actions",
+  "addHomework": "Add homework",
+  "addTest": "Add test",
+  "comingUp": "Coming up for your classes",
+  "myClasses": "My classes",
+  "studentsCount": "{count} students",
+  "@studentsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "students": "Students",
+  "progress": "Progress",
+  "grades": "Grades",
+  "semester": "Semester",
+  "done": "Done",
+  "notDone": "Not done",
+  "addGrade": "Add grade",
+  "subject": "Subject",
+  "score": "Score",
+  "letter": "Letter",
+  "save": "Save",
+  "title": "Title",
+  "noStudents": "No students enrolled",
+  "noAssignments": "No assignments yet",
+  "noGrades": "No grades yet",
+  "adminWebOnly": "Admins use the web control panel.",
+  "child": "Child",
+  "nothingDue": "Nothing due soon",
+  "week": "Week",
+  "month": "Month",
+  "today": "Today",
+  "tomorrow": "Tomorrow",
+  "thisWeek": "This week",
+  "upcomingTests": "Upcoming tests",
+  "nothingToShow": "Nothing to show yet",
+  "nothingDueTomorrow": "Nothing due tomorrow",
+  "noOtherHomeworkThisWeek": "No other homework this week",
+  "noUpcomingTests": "No upcoming tests",
+  "dueLabel": "Due {date}",
+  "@dueLabel": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "dashboardTitle": "Dashboard",
+  "summaryHomework": "Homework",
+  "summaryUnfinished": "Unfinished",
+  "summaryTests": "Tests",
+  "summaryClasses": "My classes",
+  "summaryCourses": "Courses",
+  "tomorrowHighlight": "Due tomorrow",
+  "allHomework": "All upcoming homework",
+  "filterStatus": "Status",
+  "filterCourse": "Course",
+  "filterDate": "From date",
+  "filterAll": "All",
+  "filterFinished": "Finished",
+  "filterUnfinished": "Unfinished",
+  "pickDate": "Pick date",
+  "noSessionsToday": "No sessions this day",
+  "noCourses": "No courses assigned yet",
+  "teacherLabel": "Teacher",
+  "chaptersCount": "{count} chapters",
+  "@chaptersCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "chapters": "Chapters",
+  "noChapters": "No chapters yet",
+  "lessonsCount": "{count} lessons",
+  "@lessonsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noLessons": "No lessons in this chapter yet",
+  "unfinishedWork": "Unfinished assignments",
+  "courseHomework": "All homework",
+  "courseHomeworkTitle": "{course} homework",
+  "@courseHomeworkTitle": {
+    "placeholders": {
+      "course": { "type": "String" }
+    }
+  },
+  "unfinishedCount": "{count} unfinished",
+  "@unfinishedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "announcements": "Announcements",
+  "noAnnouncements": "No announcements",
+  "attendance": "Attendance",
+  "noAttendance": "No attendance yet",
+  "classLabel": "Class",
+  "dueDate": "Due",
+  "messages": "Messages",
+  "messagesSubtitle": "Chat with classmates and teachers",
+  "newMessage": "New message",
+  "noConversations": "No conversations yet",
+  "noMessagesYet": "Say hello to start the chat",
+  "noContacts": "No contacts available",
+  "searchContacts": "Search contacts",
+  "messageHint": "Type a message…",
+  "contactClassmate": "Classmate",
+  "contactTeacher": "Teacher",
+  "contactHomeroom": "Homeroom teacher",
+  "contactStudent": "Student",
+  "attachments": "Attachments",
+  "noAttachments": "No attachments yet",
+  "uploadAttachment": "Upload",
+  "fileSaved": "Saved to {path}",
+  "@fileSaved": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "comments": "Comments",
+  "noComments": "No comments yet",
+  "commentHint": "Add a comment…",
+  "editLesson": "Edit lesson",
+  "editChapter": "Edit chapter",
+  "editAssignment": "Edit assignment",
+  "lesson": "Lesson",
+  "assignment": "Assignment",
+  "descriptionLabel": "Description",
+  "noDescription": "No description",
+  "cancel": "Cancel",
+  "markDone": "Mark done",
+  "mySubmission": "My submission",
+  "searchHint": "Search…",
+  "searchStudents": "Search students",
+  "studentStatus": "Student status",
+  "finishedOfTotal": "{done} of {total} finished",
+  "@finishedOfTotal": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "upcomingSessions": "Upcoming sessions",
+  "noUpcomingSessions": "No upcoming sessions",
+  "filterClass": "Class",
+  "filterWholeClass": "{name} (all sections)",
+  "@filterWholeClass": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "dayView": "Day",
+  "assignmentsSection": "Assignments",
+  "testsSection": "Tests",
+  "noAssignmentsInRange": "Nothing due in this period",
+  "noHomeworkInRange": "No assignments due",
+  "noTestsInRange": "No tests due",
+  "expectedMinutes": "Expected time (minutes)",
+  "expectedMinutesHint": "e.g. 30",
+  "expectedTimeLabel": "About {time}",
+  "@expectedTimeLabel": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "totalExpectedTime": "Total ~ {time}",
+  "@totalExpectedTime": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "steps": "Steps",
+  "addStep": "Add step",
+  "editStep": "Edit step",
+  "stepHint": "e.g. Watch the video about Hooke's Law",
+  "noSteps": "No steps yet",
+  "cannotPreviewFile": "Preview not available for this file type",
+  "mediaLoadFailed": "Couldn’t load media"
+}

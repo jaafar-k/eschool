@@ -1,0 +1,109 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "users": "Users",
+    "classes": "Classes",
+    "attendance": "Attendance",
+    "announcements": "Announcements",
+    "grades": "Grades",
+    "semesters": "Semesters",
+    "homework": "Homework",
+    "branding": "Branding",
+    "adminPanel": "Admin panel",
+    "signOut": "Sign out"
+  },
+  "login": {
+    "title": "eSchool Admin",
+    "subtitle": "Sign in to continue",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "failed": "Login failed"
+  },
+  "common": {
+    "loading": "Loading…",
+    "save": "Save",
+    "create": "Create",
+    "error": "Something went wrong",
+    "language": "Language",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "students": "Students",
+    "classes": "Classes",
+    "attendanceToday": "Today's attendance sessions",
+    "homeworkTomorrow": "Homework due tomorrow",
+    "testsThisWeek": "Tests this week"
+  },
+  "users": {
+    "title": "Users",
+    "create": "Create user",
+    "email": "Email",
+    "password": "Password",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "role": "Role"
+  },
+  "classes": {
+    "title": "Classes",
+    "create": "Create class",
+    "name": "Name",
+    "gradeLevel": "Grade level",
+    "teacher": "Homeroom teacher (optional)",
+    "enroll": "Enroll student",
+    "linkParent": "Link parent",
+    "students": "students",
+    "classCol": "Class",
+    "gradeCol": "Grade"
+  },
+  "attendance": {
+    "title": "Attendance"
+  },
+  "announcements": {
+    "title": "Announcements",
+    "create": "Create announcement",
+    "titleLabel": "Title",
+    "body": "Body"
+  },
+  "grades": {
+    "title": "Grades",
+    "create": "Add grade",
+    "subject": "Subject",
+    "score": "Score",
+    "letter": "Letter",
+    "noSemester": "No semester"
+  },
+  "semesters": {
+    "title": "Semesters",
+    "subtitle": "Custom term names for grouping grades (e.g. Fall 2025)",
+    "create": "Add semester",
+    "name": "Name",
+    "sortOrder": "Sort order",
+    "actions": "Actions",
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel"
+  },
+  "homework": {
+    "title": "Homework & tests",
+    "create": "Create assignment",
+    "type": "Type",
+    "due": "Due",
+    "attachments": "Attachments",
+    "noAttachments": "No attachments yet"
+  },
+  "branding": {
+    "title": "School branding",
+    "subtitle": "Logo and colors for admin and mobile",
+    "schoolName": "School name",
+    "logoUrl": "Logo URL",
+    "primaryColor": "Primary color",
+    "secondaryColor": "Secondary color",
+    "saved": "Branding saved"
+  }
+}

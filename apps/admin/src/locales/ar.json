@@ -1,0 +1,109 @@
+{
+  "nav": {
+    "dashboard": "لوحة التحكم",
+    "users": "المستخدمون",
+    "classes": "الفصول",
+    "attendance": "الحضور",
+    "announcements": "الإعلانات",
+    "grades": "الدرجات",
+    "semesters": "الفصول الدراسية",
+    "homework": "الواجبات",
+    "branding": "الهوية",
+    "adminPanel": "لوحة الإدارة",
+    "signOut": "تسجيل الخروج"
+  },
+  "login": {
+    "title": "إدارة eSchool",
+    "subtitle": "سجّل الدخول للمتابعة",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "submit": "تسجيل الدخول",
+    "submitting": "جاري الدخول…",
+    "failed": "فشل تسجيل الدخول"
+  },
+  "common": {
+    "loading": "جاري التحميل…",
+    "save": "حفظ",
+    "create": "إنشاء",
+    "error": "حدث خطأ",
+    "language": "اللغة",
+    "theme": "المظهر",
+    "themeLight": "فاتح",
+    "themeDark": "داكن",
+    "themeSystem": "النظام"
+  },
+  "dashboard": {
+    "title": "لوحة التحكم",
+    "students": "الطلاب",
+    "classes": "الفصول",
+    "attendanceToday": "جلسات الحضور اليوم",
+    "homeworkTomorrow": "واجبات غداً",
+    "testsThisWeek": "اختبارات هذا الأسبوع"
+  },
+  "users": {
+    "title": "المستخدمون",
+    "create": "إنشاء مستخدم",
+    "email": "البريد",
+    "password": "كلمة المرور",
+    "firstName": "الاسم الأول",
+    "lastName": "اسم العائلة",
+    "role": "الدور"
+  },
+  "classes": {
+    "title": "الفصول",
+    "create": "إنشاء فصل",
+    "name": "الاسم",
+    "gradeLevel": "المستوى",
+    "teacher": "معلم الصف (اختياري)",
+    "enroll": "تسجيل طالب",
+    "linkParent": "ربط ولي أمر",
+    "students": "طلاب",
+    "classCol": "الفصل",
+    "gradeCol": "المستوى"
+  },
+  "attendance": {
+    "title": "الحضور"
+  },
+  "announcements": {
+    "title": "الإعلانات",
+    "create": "إنشاء إعلان",
+    "titleLabel": "العنوان",
+    "body": "المحتوى"
+  },
+  "grades": {
+    "title": "الدرجات",
+    "create": "إضافة درجة",
+    "subject": "المادة",
+    "score": "الدرجة",
+    "letter": "التقدير",
+    "noSemester": "بدون فصل"
+  },
+  "semesters": {
+    "title": "الفصول الدراسية",
+    "subtitle": "أسماء مخصصة لتجميع الدرجات (مثل خريف 2025)",
+    "create": "إضافة فصل",
+    "name": "الاسم",
+    "sortOrder": "ترتيب العرض",
+    "actions": "إجراءات",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "cancel": "إلغاء"
+  },
+  "homework": {
+    "title": "الواجبات والاختبارات",
+    "create": "إنشاء مهمة",
+    "type": "النوع",
+    "due": "الاستحقاق",
+    "attachments": "المرفقات",
+    "noAttachments": "لا توجد مرفقات بعد"
+  },
+  "branding": {
+    "title": "هوية المدرسة",
+    "subtitle": "الشعار والألوان للوحة والهاتف",
+    "schoolName": "اسم المدرسة",
+    "logoUrl": "رابط الشعار",
+    "primaryColor": "اللون الأساسي",
+    "secondaryColor": "اللون الثانوي",
+    "saved": "تم الحفظ"
+  }
+}
