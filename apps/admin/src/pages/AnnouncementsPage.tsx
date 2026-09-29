@@ -1,6 +1,17 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Megaphone } from 'lucide-react';
 import { api } from '../lib/api';
+import { PageHeader } from '../components/PageHeader';
+import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import {
+  BulkDeleteBar,
+  DeleteRowButton,
+  RowCheckbox,
+  SelectAllTh,
+} from '../components/BulkActions';
+import { useListQuery } from '../hooks/useListQuery';
+import { useRowSelection } from '../hooks/useRowSelection';
 
 type Announcement = {
   id: string;
@@ -14,31 +25,74 @@ type Announcement = {
 export function AnnouncementsPage() {
   const { t } = useTranslation();
   const [items, setItems] = useState<Announcement[]>([]);
-  const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
-  const [classId, setClassId] = useState('');
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
   const [error, setError] = useState('');
 
   async function load() {
-    const [a, c] = await Promise.all([
-      api.announcements.list(),
-      api.classes.list(),
-    ]);
-    setItems(a as Announcement[]);
-    setClasses(c);
+    setItems((await api.announcements.list()) as Announcement[]);
   }
 
   useEffect(() => {
     load().catch((e) => setError(e.message));
   }, []);
 
-  async function onCreate(e: FormEvent) {
-    e.preventDefault();
+  const searchKeys = useCallback(
+    (a: Announcement) => [
+      a.title,
+      a.body,
+      a.class?.name,
+      a.author ? `${a.author.firstName} ${a.author.lastName}` : '',
+    ],
+    [],
+  );
+  const getSortValue = useCallback((a: Announcement, key: string) => {
+    switch (key) {
+      case 'title':
+        return a.title;
+      case 'class':
+        return a.class?.name ?? '';
+      case 'date':
+        return new Date(a.createdAt).getTime();
+      default:
+        return '';
+    }
+  }, []);
+
+  const list = useListQuery({
+    items,
+    searchKeys,
+    getSortValue,
+    defaultSortKey: 'date',
+    defaultSortDir: 'desc',
+  });
+
+  const pageIds = useMemo(
+    () => list.pageItems.map((a) => a.id),
+    [list.pageItems],
+  );
+  const sel = useRowSelection(pageIds);
+
+  async function onDelete(id: string) {
+    if (!window.confirm(t('common.confirmDelete'))) return;
     try {
-      await api.announcements.create({ classId, title, body });
-      setTitle('');
-      setBody('');
+      await api.announcements.remove(id);
+      sel.clear();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    }
+  }
+
+  async function onBulkDelete() {
+    if (
+      !window.confirm(
+        t('common.confirmBulkDelete', { count: sel.selectedIds.length }),
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.announcements.bulkRemove(sel.selectedIds);
+      sel.clear();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
@@ -46,64 +100,94 @@ export function AnnouncementsPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">{t('announcements.title')}</h1>
-      {error && <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
-
-      <form
-        onSubmit={onCreate}
-        className="es-card p-5 space-y-3 max-w-xl"
-      >
-        <h2 className="font-medium">New announcement</h2>
-        <select
-          className="w-full es-input"
-          value={classId}
-          onChange={(e) => setClassId(e.target.value)}
-          required
-        >
-          <option value="">Class</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <input
-          className="w-full es-input"
-          placeholder="Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-        <textarea
-          className="w-full es-input"
-          placeholder="Message"
-          rows={3}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          required
-        />
-        <button type="submit" className="es-btn">
-          Post
-        </button>
-      </form>
-
-      <div className="space-y-3">
-        {items.map((a) => (
-          <div
-            key={a.id}
-            className="es-card p-5"
-          >
-            <div className="font-medium">{a.title}</div>
-            <div className="text-xs es-muted mt-1">
-              {a.class?.name} · {a.author?.firstName} {a.author?.lastName} ·{' '}
-              {new Date(a.createdAt).toLocaleString()}
-            </div>
-            <p className="mt-2 text-sm whitespace-pre-wrap">
-              {a.body}
-            </p>
-          </div>
-        ))}
+    <div>
+      <PageHeader
+        title={t('announcements.title')}
+        icon={Megaphone}
+        createTo="/announcements/new"
+        createLabel={t('announcements.create')}
+      />
+      {error && <p className="es-error mb-4">{error}</p>}
+      <ListToolbar
+        query={list.query}
+        onQueryChange={list.setQuery}
+        searchPlaceholder={t('common.search')}
+        page={list.page}
+        pageCount={list.pageCount}
+        total={list.total}
+        onPageChange={list.setPage}
+        pageSize={list.pageSize}
+      />
+      <BulkDeleteBar
+        selectedCount={sel.selectedIds.length}
+        onBulkDelete={onBulkDelete}
+      />
+      <div className="es-table-wrap">
+        <table className="w-full text-sm">
+          <thead className="es-thead">
+            <tr>
+              <SelectAllTh
+                checked={sel.allPageSelected}
+                indeterminate={sel.somePageSelected}
+                onChange={sel.toggleAllOnPage}
+              />
+              <SortableTh
+                label={t('announcements.titleLabel')}
+                sortKey="title"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('classes.classCol')}
+                sortKey="class"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('common.date')}
+                sortKey="date"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <th className="px-4 py-3">{t('common.actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.pageItems.map((a) => (
+              <tr key={a.id} className="es-tr">
+                <RowCheckbox
+                  checked={sel.isSelected(a.id)}
+                  onChange={() => sel.toggle(a.id)}
+                />
+                <td className="px-4 py-3">
+                  <div className="font-medium">{a.title}</div>
+                  <div className="text-xs es-muted mt-0.5 line-clamp-2">
+                    {a.body}
+                  </div>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {a.class?.name ?? '—'}
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap es-muted">
+                  {new Date(a.createdAt).toLocaleString()}
+                </td>
+                <td className="px-4 py-3">
+                  <DeleteRowButton onClick={() => onDelete(a.id)} />
+                </td>
+              </tr>
+            ))}
+            {list.total === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center es-muted">
+                  {t('common.noResults')}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

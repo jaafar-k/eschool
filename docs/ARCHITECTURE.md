@@ -18,7 +18,8 @@ eschool/
 │   └── shared/       Shared TypeScript types (@eschool/shared)
 ├── docker-compose.yml   Optional Postgres 16
 └── docs/
-    └── ARCHITECTURE.md  ← this file
+    ├── ARCHITECTURE.md  ← this file
+    └── DESIGN.md          Shared UI design system (mobile + admin)
 ```
 
 | Piece | Role |
@@ -150,6 +151,7 @@ Also creates extra students per class, courses/chapters/lessons, schedule, grade
 - **Tailwind CSS 4** (`@tailwindcss/vite`)
 - **react-router-dom 7**, **i18next** / **react-i18next**
 - Dev proxy: `/api` → `http://127.0.0.1:3000` (`vite.config.ts`)
+- **UI:** shared design tokens/patterns in [DESIGN.md](./DESIGN.md); CSS vars in `src/index.css` (aligned with mobile `AppColors`)
 
 ### Structure
 
@@ -197,6 +199,7 @@ Protected layout (sidebar + outlet). Login rejects non-`ADMIN` users.
 ### Stack
 
 - **Flutter** (SDK ≥3.3), Material 3
+- **UI:** [DESIGN.md](./DESIGN.md) — tokens in `lib/theme.dart` (`AppColors`, `AppSpace`, `DenseListRow`, …)
 - **http**, **shared_preferences**, **intl** + **flutter_localizations**
 - Codegen l10n from ARB (`l10n.yaml` → `lib/l10n/`)
 

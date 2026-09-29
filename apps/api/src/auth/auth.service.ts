@@ -23,7 +23,11 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
     });
-    if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
+    if (
+      !user ||
+      user.deletedAt ||
+      !(await bcrypt.compare(dto.password, user.passwordHash))
+    ) {
       throw new UnauthorizedException('Invalid email or password');
     }
     return this.issueTokens(user.id);
@@ -34,7 +38,7 @@ export class AuthService {
       where: { token: refreshToken },
       include: { user: true },
     });
-    if (!stored || stored.expiresAt < new Date()) {
+    if (!stored || stored.expiresAt < new Date() || stored.user.deletedAt) {
       if (stored) {
         await this.prisma.refreshToken.delete({ where: { id: stored.id } });
       }
@@ -46,7 +50,7 @@ export class AuthService {
 
   async me(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new BadRequestException('User not found');
+    if (!user || user.deletedAt) throw new BadRequestException('User not found');
     return sanitizeUser(user);
   }
 
@@ -54,6 +58,7 @@ export class AuthService {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
+    if (user.deletedAt) throw new UnauthorizedException('Invalid email or password');
     const payload = { sub: user.id, email: user.email, role: user.role };
     const accessToken = await this.jwt.signAsync(payload, {
       secret: this.config.get('JWT_SECRET'),

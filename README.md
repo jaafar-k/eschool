@@ -4,6 +4,8 @@ Monorepo for the eSchool MVP: NestJS API, React admin panel, and Flutter mobile 
 
 **Architecture:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for modules, domain model, clients, roles, libraries, and how the apps talk over REST `/api/v1`.
 
+**Design:** see [docs/DESIGN.md](docs/DESIGN.md) for the shared visual system (tokens, lists, branding) for mobile and admin.
+
 ## Structure
 
 ```
@@ -15,6 +17,7 @@ packages/
   shared/   Shared TypeScript types
 docs/
   ARCHITECTURE.md
+  DESIGN.md
 ```
 
 ## Quick start

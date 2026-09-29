@@ -1,7 +1,17 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AnnouncementsService } from './announcements.service';
 import { AnnouncementQueryDto, CreateAnnouncementDto } from './dto';
+import { BulkIdsDto } from '../common/bulk-ids.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles, CurrentUser, AuthUser } from '../common/decorators';
@@ -17,8 +27,20 @@ export class AnnouncementsController {
     return this.announcements.create(dto, user);
   }
 
+  @Post('bulk-delete')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  bulkRemove(@Body() dto: BulkIdsDto, @CurrentUser() user: AuthUser) {
+    return this.announcements.bulkRemove(dto.ids, user);
+  }
+
   @Get()
   list(@Query() query: AnnouncementQueryDto, @CurrentUser() user: AuthUser) {
     return this.announcements.list(query, user);
+  }
+
+  @Delete(':id')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.announcements.remove(id, user);
   }
 }

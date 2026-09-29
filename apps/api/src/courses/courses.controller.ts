@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -19,6 +20,7 @@ import {
   UpdateCourseDto,
   UpdateLessonDto,
 } from './dto';
+import { BulkIdsDto } from '../common/bulk-ids.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles, CurrentUser, AuthUser } from '../common/decorators';
@@ -31,6 +33,12 @@ export class CoursesController {
   @Get()
   list(@Query() query: CourseQueryDto, @CurrentUser() user: AuthUser) {
     return this.courses.list(query, user);
+  }
+
+  @Post('bulk-delete')
+  @Roles(Role.ADMIN)
+  bulkRemove(@Body() dto: BulkIdsDto, @CurrentUser() user: AuthUser) {
+    return this.courses.bulkRemove(dto.ids, user);
   }
 
   @Get(':id')
@@ -56,6 +64,12 @@ export class CoursesController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.courses.update(id, dto, user);
+  }
+
+  @Delete(':id')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.courses.remove(id, user);
   }
 
   @Post(':id/chapters')

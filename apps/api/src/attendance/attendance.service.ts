@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
@@ -14,11 +18,11 @@ export class AttendanceService {
   }
 
   async upsertSession(dto: CreateAttendanceSessionDto, actor: AuthUser) {
-    // Class-wide: homeroom teacher preferred; course teachers also allowed when assigned to class.
     const cls = await this.prisma.classRoom.findFirst({
       where: {
         id: dto.classId,
         schoolId: actor.schoolId,
+        deletedAt: null,
         ...(actor.role === Role.TEACHER
           ? teacherOwnsClassOrCourse(actor.id)
           : {}),
@@ -26,17 +30,28 @@ export class AttendanceService {
     });
     if (!cls) throw new ForbiddenException('Class not found');
     const date = this.startOfDay(new Date(dto.date));
-    const session = await this.prisma.attendanceSession.upsert({
+
+    // Reopen soft-deleted session for the same class/date if present
+    let session = await this.prisma.attendanceSession.findUnique({
       where: { classId_date: { classId: dto.classId, date } },
-      create: { classId: dto.classId, date },
-      update: {},
     });
+    if (session) {
+      session = await this.prisma.attendanceSession.update({
+        where: { id: session.id },
+        data: { deletedAt: null },
+      });
+    } else {
+      session = await this.prisma.attendanceSession.create({
+        data: { classId: dto.classId, date },
+      });
+    }
+
     await this.prisma.attendanceRecord.deleteMany({
       where: { sessionId: session.id },
     });
     await this.prisma.attendanceRecord.createMany({
       data: dto.records.map((r) => ({
-        sessionId: session.id,
+        sessionId: session!.id,
         studentId: r.studentId,
         status: r.status,
       })),
@@ -75,8 +90,11 @@ export class AttendanceService {
       return this.prisma.attendanceRecord.findMany({
         where: {
           studentId,
-          ...(date ? { session: { date } } : {}),
-          ...(query.classId ? { session: { classId: query.classId, ...(date ? { date } : {}) } } : {}),
+          session: {
+            deletedAt: null,
+            ...(date ? { date } : {}),
+            ...(query.classId ? { classId: query.classId } : {}),
+          },
         },
         include: {
           session: { include: { class: true } },
@@ -88,10 +106,12 @@ export class AttendanceService {
 
     return this.prisma.attendanceSession.findMany({
       where: {
+        deletedAt: null,
         ...(query.classId ? { classId: query.classId } : {}),
         ...(date ? { date } : {}),
         class: {
           schoolId: actor.schoolId,
+          deletedAt: null,
           ...(actor.role === Role.TEACHER
             ? teacherOwnsClassOrCourse(actor.id)
             : {}),
@@ -110,5 +130,56 @@ export class AttendanceService {
       orderBy: { date: 'desc' },
       take: 30,
     });
+  }
+
+  async remove(id: string, actor: AuthUser) {
+    const session = await this.prisma.attendanceSession.findFirst({
+      where: {
+        id,
+        deletedAt: null,
+        class: {
+          schoolId: actor.schoolId,
+          deletedAt: null,
+          ...(actor.role === Role.TEACHER
+            ? teacherOwnsClassOrCourse(actor.id)
+            : {}),
+        },
+      },
+    });
+    if (!session) throw new NotFoundException('Attendance session not found');
+    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+      throw new ForbiddenException();
+    }
+    await this.prisma.attendanceSession.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+    return { ok: true };
+  }
+
+  async bulkRemove(ids: string[], actor: AuthUser) {
+    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+      throw new ForbiddenException();
+    }
+    const where =
+      actor.role === Role.ADMIN
+        ? {
+            id: { in: ids },
+            deletedAt: null,
+            class: { schoolId: actor.schoolId },
+          }
+        : {
+            id: { in: ids },
+            deletedAt: null,
+            class: {
+              schoolId: actor.schoolId,
+              ...teacherOwnsClassOrCourse(actor.id),
+            },
+          };
+    const result = await this.prisma.attendanceSession.updateMany({
+      where,
+      data: { deletedAt: new Date() },
+    });
+    return { ok: true, count: result.count };
   }
 }

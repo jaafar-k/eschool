@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -17,6 +18,7 @@ import {
   UpdateClassDto,
   UpdateClassGroupDto,
 } from './dto';
+import { BulkIdsDto } from '../common/bulk-ids.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles, CurrentUser, AuthUser } from '../common/decorators';
@@ -47,6 +49,12 @@ export class ClassesController {
     return this.classes.createGroup(dto, user);
   }
 
+  @Post('groups/bulk-delete')
+  @Roles(Role.ADMIN)
+  bulkRemoveGroups(@Body() dto: BulkIdsDto, @CurrentUser() user: AuthUser) {
+    return this.classes.bulkRemoveGroups(dto.ids, user);
+  }
+
   @Patch('groups/:id')
   @Roles(Role.ADMIN)
   updateGroup(
@@ -55,6 +63,12 @@ export class ClassesController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.classes.updateGroup(id, dto, user);
+  }
+
+  @Delete('groups/:id')
+  @Roles(Role.ADMIN)
+  removeGroup(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.classes.removeGroup(id, user);
   }
 
   @Get('my-children')
@@ -67,6 +81,12 @@ export class ClassesController {
   @Roles(Role.ADMIN)
   linkParent(@Body() dto: ParentLinkDto, @CurrentUser() user: AuthUser) {
     return this.classes.linkParent(dto, user);
+  }
+
+  @Post('bulk-delete')
+  @Roles(Role.ADMIN)
+  bulkRemove(@Body() dto: BulkIdsDto, @CurrentUser() user: AuthUser) {
+    return this.classes.bulkRemove(dto.ids, user);
   }
 
   @Get(':id/students')
@@ -107,6 +127,12 @@ export class ClassesController {
     return this.classes.update(id, dto, user);
   }
 
+  @Delete(':id')
+  @Roles(Role.ADMIN)
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.classes.remove(id, user);
+  }
+
   @Post(':id/enrollments')
   @Roles(Role.ADMIN)
   enroll(
@@ -115,5 +141,15 @@ export class ClassesController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.classes.enroll(id, dto, user);
+  }
+
+  @Delete(':id/enrollments/:studentId')
+  @Roles(Role.ADMIN)
+  unenroll(
+    @Param('id') id: string,
+    @Param('studentId') studentId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.classes.unenroll(id, studentId, user);
   }
 }

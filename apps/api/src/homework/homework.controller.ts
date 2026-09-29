@@ -20,6 +20,7 @@ import {
   UpdateAssignmentDto,
   UpdateStepDto,
 } from './dto';
+import { BulkIdsDto } from '../common/bulk-ids.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles, CurrentUser, AuthUser } from '../common/decorators';
@@ -32,6 +33,12 @@ export class HomeworkController {
   @Get('focus')
   focus(@Query() query: FocusQueryDto, @CurrentUser() user: AuthUser) {
     return this.homework.focus(query, user);
+  }
+
+  @Post('bulk-delete')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  bulkRemove(@Body() dto: BulkIdsDto, @CurrentUser() user: AuthUser) {
+    return this.homework.bulkRemove(dto.ids, user);
   }
 
   @Get()
@@ -70,6 +77,12 @@ export class HomeworkController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.homework.update(id, dto, user);
+  }
+
+  @Delete(':id')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.homework.remove(id, user);
   }
 
   @Post(':id/steps')

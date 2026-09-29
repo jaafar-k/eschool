@@ -19,6 +19,55 @@ export type School = {
   secondaryColor?: string | null;
 };
 
+export type ScheduleSessionKind = 'LESSON' | 'BREAK';
+
+export type ScheduleSession = {
+  id: string;
+  classId: string;
+  courseId?: string | null;
+  kind: ScheduleSessionKind;
+  title: string;
+  subject: string;
+  room: string;
+  startsAt: string;
+  endsAt: string;
+  class?: {
+    id: string;
+    name: string;
+    sectionCode?: string | null;
+    group?: { id: string; name: string } | null;
+  };
+  course?: { id: string; name: string } | null;
+};
+
+export type ScheduleSessionInput = {
+  classId: string;
+  kind: ScheduleSessionKind;
+  courseId?: string | null;
+  title: string;
+  subject?: string;
+  room?: string;
+  startsAt: string;
+  endsAt: string;
+};
+
+export type ScheduleHoliday = {
+  id: string;
+  schoolId: string;
+  classId: string | null;
+  /** UTC midnight ISO; use the first 10 chars as the calendar date. */
+  date: string;
+  name: string;
+  class?: { id: string; name: string } | null;
+};
+
+export type ScheduleHolidayInput = {
+  /** YYYY-MM-DD */
+  date: string;
+  name: string;
+  classId: string | null;
+};
+
 function authHeaders(): HeadersInit {
   const token = localStorage.getItem('accessToken');
   return token
@@ -62,10 +111,38 @@ export const api = {
       homeworkTomorrow: number;
       testsThisWeek: number;
     }>('/dashboard/stats'),
+  charts: () =>
+    request<{
+      usersByRole: { role: string; count: number }[];
+      assignmentsByType: { type: string; count: number }[];
+      assignmentsDueThisWeek: { type: string; count: number }[];
+      attendanceTrend: {
+        date: string;
+        sessions: number;
+        present: number;
+        absent: number;
+        late: number;
+        excused: number;
+      }[];
+      gradesDistribution: { range: string; count: number }[];
+      homeworkCompletion: { done: number; pending: number; total: number };
+    }>('/dashboard/charts'),
   users: {
     list: () => request<User[]>('/users'),
+    get: (id: string) => request<User>(`/users/${id}`),
     create: (data: Record<string, unknown>) =>
       request<User>('/users', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: Record<string, unknown>) =>
+      request<User>(`/users/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    remove: (id: string) => request(`/users/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/users/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
   },
   classes: {
     list: () =>
@@ -82,6 +159,62 @@ export const api = {
           _count?: { enrollments: number };
         }[]
       >('/classes'),
+    get: (id: string) =>
+      request<{
+        id: string;
+        name: string;
+        gradeLevel?: string | null;
+        sectionCode?: string | null;
+        groupId?: string | null;
+        teacherId?: string | null;
+        group?: { id: string; name: string; gradeLevel?: string | null };
+        teacher?: { id: string; firstName: string; lastName: string };
+        enrollments?: {
+          studentId: string;
+          student: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            email: string;
+          };
+        }[];
+      }>(`/classes/${id}`),
+    students: (classId: string) =>
+      request<
+        {
+          id: string;
+          firstName: string;
+          lastName: string;
+          email: string;
+        }[]
+      >(`/classes/${classId}/students`),
+    progress: (classId: string, studentId: string) =>
+      request<{
+        student: {
+          id: string;
+          firstName: string;
+          lastName: string;
+          email: string;
+        };
+        class: { id: string; name: string };
+        assignments: {
+          id: string;
+          type: string;
+          title: string;
+          subject?: string | null;
+          dueAt: string;
+          done: boolean;
+          completionId: string | null;
+        }[];
+        grades: {
+          id: string;
+          score?: number | null;
+          letter?: string | null;
+          datedAt: string;
+          course?: { id: string; name: string } | null;
+          semester?: { id: string; name: string } | null;
+        }[];
+      }>(`/classes/${classId}/students/${studentId}/progress`),
     groups: () =>
       request<
         {
@@ -102,12 +235,39 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+    updateGroup: (id: string, data: Record<string, unknown>) =>
+      request(`/classes/groups/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
     create: (data: Record<string, unknown>) =>
       request('/classes', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: Record<string, unknown>) =>
+      request(`/classes/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    remove: (id: string) => request(`/classes/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/classes/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
+    removeGroup: (id: string) =>
+      request(`/classes/groups/${id}`, { method: 'DELETE' }),
+    bulkRemoveGroups: (ids: string[]) =>
+      request('/classes/groups/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
     enroll: (classId: string, studentId: string) =>
       request(`/classes/${classId}/enrollments`, {
         method: 'POST',
         body: JSON.stringify({ studentId }),
+      }),
+    unenroll: (classId: string, studentId: string) =>
+      request(`/classes/${classId}/enrollments/${studentId}`, {
+        method: 'DELETE',
       }),
     linkParent: (parentId: string, childId: string) =>
       request('/classes/parent-links', {
@@ -115,9 +275,58 @@ export const api = {
         body: JSON.stringify({ parentId, childId }),
       }),
   },
+  courses: {
+    list: () =>
+      request<
+        {
+          id: string;
+          name: string;
+          description: string;
+          classId: string;
+          teacherId: string;
+          teacher?: { id: string; firstName: string; lastName: string };
+          class?: {
+            id: string;
+            name: string;
+            sectionCode?: string | null;
+            group?: { id: string; name: string } | null;
+          };
+          _count?: { chapters: number };
+        }[]
+      >('/courses'),
+    get: (id: string) =>
+      request<{
+        id: string;
+        name: string;
+        description: string;
+        classId: string;
+        teacherId: string;
+        teacher?: { id: string; firstName: string; lastName: string };
+        class?: { id: string; name: string };
+      }>(`/courses/${id}`),
+    create: (data: Record<string, unknown>) =>
+      request('/courses', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: Record<string, unknown>) =>
+      request(`/courses/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    remove: (id: string) => request(`/courses/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/courses/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
+  },
   attendance: {
     list: (params?: string) =>
       request(`/attendance${params ? `?${params}` : ''}`),
+    remove: (id: string) => request(`/attendance/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/attendance/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
   },
   announcements: {
     list: () => request<unknown[]>('/announcements'),
@@ -126,11 +335,116 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+    remove: (id: string) =>
+      request(`/announcements/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/announcements/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
   },
   grades: {
     list: () => request<unknown[]>('/grades'),
+    listStudents: () =>
+      request<
+        {
+          id: string;
+          firstName: string;
+          lastName: string;
+          email: string;
+          gradeCount: number;
+          primaryClass: {
+            id: string;
+            name: string;
+            sectionCode?: string | null;
+            group?: { id: string; name: string } | null;
+          } | null;
+          classes: {
+            id: string;
+            name: string;
+            sectionCode?: string | null;
+            group?: { id: string; name: string } | null;
+          }[];
+        }[]
+      >('/grades/students'),
+    studentSheet: (studentId: string, classId?: string) => {
+      const q = classId ? `?classId=${encodeURIComponent(classId)}` : '';
+      return request<{
+        student: {
+          id: string;
+          firstName: string;
+          lastName: string;
+          email: string;
+        };
+        class: {
+          id: string;
+          name: string;
+          sectionCode?: string | null;
+          group?: { id: string; name: string } | null;
+        };
+        classes: {
+          id: string;
+          name: string;
+          sectionCode?: string | null;
+          group?: { id: string; name: string } | null;
+        }[];
+        courses: {
+          id: string;
+          name: string;
+          teacher?: { id: string; firstName: string; lastName: string };
+        }[];
+        semesters: { id: string; name: string; sortOrder: number }[];
+        cells: {
+          courseId: string;
+          semesterId: string;
+          grade: {
+            id: string;
+            score: number | null;
+            letter: string | null;
+            subject: string;
+            datedAt: string;
+          } | null;
+        }[];
+        totals: {
+          bySemester: {
+            semesterId: string;
+            average: number | null;
+            count: number;
+          }[];
+          overall: number | null;
+          overallCount: number;
+        };
+      }>(`/grades/students/${studentId}/sheet${q}`);
+    },
+    get: (id: string) =>
+      request<{
+        id: string;
+        classId: string;
+        studentId: string;
+        subject: string;
+        score?: number | null;
+        letter?: string | null;
+        courseId?: string | null;
+        semesterId?: string | null;
+        datedAt: string;
+        student?: { id: string; firstName: string; lastName: string };
+        class?: { id: string; name: string };
+        course?: { id: string; name: string } | null;
+        semester?: { id: string; name: string } | null;
+      }>(`/grades/${id}`),
     create: (data: Record<string, unknown>) =>
       request('/grades', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: Record<string, unknown>) =>
+      request(`/grades/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    remove: (id: string) => request(`/grades/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/grades/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
   },
   semesters: {
     list: () =>
@@ -152,6 +466,11 @@ export const api = {
       }),
     remove: (id: string) =>
       request(`/semesters/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/semesters/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
   },
   assignments: {
     list: (params?: string) =>
@@ -176,6 +495,61 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(data),
       }),
+    remove: (id: string) =>
+      request(`/assignments/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/assignments/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
+  },
+  schedule: {
+    list: (params?: string) =>
+      request<{
+        range: string;
+        date: string;
+        from: string;
+        to: string;
+        sessions: ScheduleSession[];
+        days: { date: string; sessions: ScheduleSession[] }[];
+      }>(`/schedule${params ? `?${params}` : ''}`),
+    get: (id: string) => request<ScheduleSession>(`/schedule/${id}`),
+    create: (data: ScheduleSessionInput) =>
+      request<ScheduleSession>('/schedule', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (id: string, data: Partial<ScheduleSessionInput>) =>
+      request<ScheduleSession>(`/schedule/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    remove: (id: string) => request(`/schedule/${id}`, { method: 'DELETE' }),
+    bulkRemove: (ids: string[]) =>
+      request('/schedule/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      }),
+    holidays: {
+      /** from/to are YYYY-MM-DD (inclusive); classId adds that section's holidays. */
+      list: (from: string, to: string, classId?: string) => {
+        const q = new URLSearchParams({ from, to });
+        if (classId) q.set('classId', classId);
+        return request<ScheduleHoliday[]>(`/schedule/holidays?${q}`);
+      },
+      create: (data: ScheduleHolidayInput) =>
+        request<ScheduleHoliday>('/schedule/holidays', {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      update: (id: string, data: Partial<ScheduleHolidayInput>) =>
+        request<ScheduleHoliday>(`/schedule/holidays/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(data),
+        }),
+      remove: (id: string) =>
+        request(`/schedule/holidays/${id}`, { method: 'DELETE' }),
+    },
   },
   attachments: {
     list: (targetType: string, targetId: string) =>

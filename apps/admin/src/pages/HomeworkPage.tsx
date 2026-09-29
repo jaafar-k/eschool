@@ -1,6 +1,24 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  ClipboardList,
+  Pencil,
+  Paperclip,
+  Check,
+  X,
+  Trash2,
+} from 'lucide-react';
 import { api } from '../lib/api';
+import { PageHeader } from '../components/PageHeader';
+import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import {
+  BulkDeleteBar,
+  DeleteRowButton,
+  RowCheckbox,
+  SelectAllTh,
+} from '../components/BulkActions';
+import { useListQuery } from '../hooks/useListQuery';
+import { useRowSelection } from '../hooks/useRowSelection';
 
 type Assignment = {
   id: string;
@@ -22,16 +40,6 @@ type Attachment = {
 export function HomeworkPage() {
   const { t } = useTranslation();
   const [items, setItems] = useState<Assignment[]>([]);
-  const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
-  const [filterType, setFilterType] = useState('');
-  const [form, setForm] = useState({
-    type: 'HOMEWORK',
-    title: '',
-    description: '',
-    subject: '',
-    classId: '',
-    dueAt: '',
-  });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
     title: '',
@@ -44,48 +52,54 @@ export function HomeworkPage() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [error, setError] = useState('');
 
-  async function load() {
-    const params = filterType ? `type=${filterType}` : '';
-    const [a, c] = await Promise.all([
-      api.assignments.list(params),
-      api.classes.list(),
-    ]);
-    setItems(a);
-    setClasses(c);
+  async function load(typeFilter = '') {
+    const params = typeFilter ? `type=${typeFilter}` : '';
+    setItems(await api.assignments.list(params));
   }
 
   useEffect(() => {
     load().catch((e) => setError(e.message));
-  }, [filterType]);
-
-  const tomorrowIso = useMemo(() => {
-    const d = new Date();
-    d.setUTCDate(d.getUTCDate() + 1);
-    return d.toISOString().slice(0, 10);
   }, []);
 
-  async function onCreate(e: FormEvent) {
-    e.preventDefault();
-    try {
-      const dueAt = new Date(form.dueAt);
-      dueAt.setUTCHours(12, 0, 0, 0);
-      await api.assignments.create({
-        ...form,
-        dueAt: dueAt.toISOString(),
-      });
-      setForm({
-        type: 'HOMEWORK',
-        title: '',
-        description: '',
-        subject: '',
-        classId: form.classId,
-        dueAt: tomorrowIso,
-      });
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+  const searchKeys = useCallback(
+    (a: Assignment) => [a.title, a.subject, a.type, a.class?.name],
+    [],
+  );
+  const filterFn = useCallback(
+    (a: Assignment, f: string) => a.type === f,
+    [],
+  );
+  const getSortValue = useCallback((a: Assignment, key: string) => {
+    switch (key) {
+      case 'type':
+        return a.type;
+      case 'title':
+        return a.title;
+      case 'subject':
+        return a.subject;
+      case 'class':
+        return a.class?.name ?? '';
+      case 'due':
+        return new Date(a.dueAt).getTime();
+      default:
+        return '';
     }
-  }
+  }, []);
+
+  const list = useListQuery({
+    items,
+    searchKeys,
+    filterFn,
+    getSortValue,
+    defaultSortKey: 'due',
+    defaultSortDir: 'asc',
+  });
+
+  const pageIds = useMemo(
+    () => list.pageItems.map((a) => a.id),
+    [list.pageItems],
+  );
+  const sel = useRowSelection(pageIds);
 
   function startEdit(a: Assignment) {
     setEditingId(a.id);
@@ -110,7 +124,35 @@ export function HomeworkPage() {
         dueAt: dueAt.toISOString(),
       });
       setEditingId(null);
-      await load();
+      await load(list.filter);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    }
+  }
+
+  async function onDelete(id: string) {
+    if (!window.confirm(t('common.confirmDelete'))) return;
+    try {
+      await api.assignments.remove(id);
+      sel.clear();
+      await load(list.filter);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    }
+  }
+
+  async function onBulkDelete() {
+    if (
+      !window.confirm(
+        t('common.confirmBulkDelete', { count: sel.selectedIds.length }),
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.assignments.bulkRemove(sel.selectedIds);
+      sel.clear();
+      await load(list.filter);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     }
@@ -150,96 +192,93 @@ export function HomeworkPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <h1 className="text-2xl font-semibold">{t('homework.title')}</h1>
-        <select
-          className="es-input text-sm"
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-        >
-          <option value="">All types</option>
-          <option value="HOMEWORK">Homework</option>
-          <option value="TEST">Tests</option>
-        </select>
-      </div>
-      {error && <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
-
-      <form
-        onSubmit={onCreate}
-        className="es-card p-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        <h2 className="sm:col-span-2 lg:col-span-3 font-medium">
-          {t('homework.create')}
-        </h2>
-        <select
-          className="es-input"
-          value={form.type}
-          onChange={(e) => setForm({ ...form, type: e.target.value })}
-        >
-          <option value="HOMEWORK">Homework</option>
-          <option value="TEST">Test</option>
-        </select>
-        <select
-          className="es-input"
-          value={form.classId}
-          onChange={(e) => setForm({ ...form, classId: e.target.value })}
-          required
-        >
-          <option value="">Class</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <input
-          className="es-input"
-          type="date"
-          value={form.dueAt || tomorrowIso}
-          onChange={(e) => setForm({ ...form, dueAt: e.target.value })}
-          required
-        />
-        <input
-          className="es-input"
-          placeholder="Title"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-          required
-        />
-        <input
-          className="es-input"
-          placeholder="Subject"
-          value={form.subject}
-          onChange={(e) => setForm({ ...form, subject: e.target.value })}
-          required
-        />
-        <input
-          className="es-input sm:col-span-2 lg:col-span-1"
-          placeholder="Description"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-        />
-        <button type="submit" className="es-btn w-fit">
-          {t('common.create')}
-        </button>
-      </form>
-
-      <div className="es-table-wrap">
+    <div>
+      <PageHeader
+        title={t('homework.title')}
+        icon={ClipboardList}
+        createTo="/homework/new"
+        createLabel={t('homework.create')}
+      />
+      {error && <p className="es-error mb-4">{error}</p>}
+      <ListToolbar
+        query={list.query}
+        onQueryChange={list.setQuery}
+        searchPlaceholder={t('common.search')}
+        filter={list.filter}
+        onFilterChange={(v) => {
+          list.setFilter(v);
+          load(v).catch((e) => setError(e.message));
+        }}
+        filterLabel={t('homework.type')}
+        filterOptions={[
+          { value: '', label: t('common.all') },
+          { value: 'HOMEWORK', label: t('homework.homework') },
+          { value: 'TEST', label: t('homework.test') },
+        ]}
+        page={list.page}
+        pageCount={list.pageCount}
+        total={list.total}
+        onPageChange={list.setPage}
+        pageSize={list.pageSize}
+      />
+      <BulkDeleteBar
+        selectedCount={sel.selectedIds.length}
+        onBulkDelete={onBulkDelete}
+      />
+      <div className="es-table-wrap overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="es-thead">
             <tr>
-              <th className="px-4 py-3">{t('homework.type')}</th>
-              <th className="px-4 py-3">Title</th>
-              <th className="px-4 py-3">Subject</th>
-              <th className="px-4 py-3">Class</th>
-              <th className="px-4 py-3">{t('homework.due')}</th>
+              <SelectAllTh
+                checked={sel.allPageSelected}
+                indeterminate={sel.somePageSelected}
+                onChange={sel.toggleAllOnPage}
+              />
+              <SortableTh
+                label={t('homework.type')}
+                sortKey="type"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('common.title')}
+                sortKey="title"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('grades.subject')}
+                sortKey="subject"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('classes.classCol')}
+                sortKey="class"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('homework.due')}
+                sortKey="due"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
               <th className="px-4 py-3">{t('semesters.actions')}</th>
             </tr>
           </thead>
           <tbody>
-            {items.map((a) => (
+            {list.pageItems.map((a) => (
               <tr key={a.id} className="es-tr">
+                <RowCheckbox
+                  checked={sel.isSelected(a.id)}
+                  onChange={() => sel.toggle(a.id)}
+                />
                 {editingId === a.id ? (
                   <>
                     <td className="px-4 py-3">
@@ -250,8 +289,8 @@ export function HomeworkPage() {
                           setEditForm({ ...editForm, type: e.target.value })
                         }
                       >
-                        <option value="HOMEWORK">Homework</option>
-                        <option value="TEST">Test</option>
+                        <option value="HOMEWORK">{t('homework.homework')}</option>
+                        <option value="TEST">{t('homework.test')}</option>
                       </select>
                     </td>
                     <td className="px-4 py-3">
@@ -283,66 +322,85 @@ export function HomeworkPage() {
                         }
                       />
                     </td>
-                    <td className="px-4 py-3 space-x-2">
-                      <button
-                        type="button"
-                        className="es-btn"
-                        onClick={() => onSaveEdit(a.id)}
-                      >
-                        {t('common.save')}
-                      </button>
-                      <button
-                        type="button"
-                        className="text-sm underline"
-                        onClick={() => setEditingId(null)}
-                      >
-                        {t('semesters.cancel')}
-                      </button>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          className="es-btn inline-flex items-center gap-1 text-xs py-1.5 px-2.5"
+                          onClick={() => onSaveEdit(a.id)}
+                        >
+                          <Check size={14} />
+                          {t('common.save')}
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-xs es-muted"
+                          onClick={() => setEditingId(null)}
+                        >
+                          <X size={14} />
+                          {t('common.cancel')}
+                        </button>
+                      </div>
                     </td>
                   </>
                 ) : (
                   <>
                     <td className="px-4 py-3">{a.type}</td>
-                    <td className="px-4 py-3">{a.title}</td>
+                    <td className="px-4 py-3 font-medium">{a.title}</td>
                     <td className="px-4 py-3">{a.subject}</td>
                     <td className="px-4 py-3">{a.class?.name}</td>
                     <td className="px-4 py-3">
                       {new Date(a.dueAt).toLocaleDateString()}
                     </td>
-                    <td className="px-4 py-3 space-x-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        className="text-sm underline"
-                        onClick={() => startEdit(a)}
-                      >
-                        {t('semesters.edit')}
-                      </button>
-                      <button
-                        type="button"
-                        className="text-sm underline"
-                        onClick={() => openAttachments(a.id)}
-                      >
-                        {t('homework.attachments')}
-                      </button>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-primary)]"
+                          onClick={() => startEdit(a)}
+                        >
+                          <Pencil size={13} />
+                          {t('semesters.edit')}
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-primary)]"
+                          onClick={() => openAttachments(a.id)}
+                        >
+                          <Paperclip size={13} />
+                          {t('homework.attachments')}
+                        </button>
+                        <DeleteRowButton onClick={() => onDelete(a.id)} />
+                      </div>
                     </td>
                   </>
                 )}
               </tr>
             ))}
+            {list.total === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center es-muted">
+                  {t('common.noResults')}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
 
       {attachFor && (
-        <div className="es-card p-5 space-y-3">
+        <div className="es-card p-5 space-y-3 mt-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-medium">{t('homework.attachments')}</h2>
+            <h2 className="font-medium inline-flex items-center gap-2">
+              <Paperclip size={16} />
+              {t('homework.attachments')}
+            </h2>
             <button
               type="button"
-              className="text-sm underline"
+              className="text-sm es-muted"
               onClick={() => setAttachFor(null)}
             >
-              {t('semesters.cancel')}
+              {t('common.cancel')}
             </button>
           </div>
           <input
@@ -374,10 +432,10 @@ export function HomeworkPage() {
                     );
                     const blob = await res.blob();
                     const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = att.filename;
-                    a.click();
+                    const aEl = document.createElement('a');
+                    aEl.href = url;
+                    aEl.download = att.filename;
+                    aEl.click();
                     URL.revokeObjectURL(url);
                   }}
                 >
@@ -385,9 +443,10 @@ export function HomeworkPage() {
                 </a>
                 <button
                   type="button"
-                  className="text-red-600 dark:text-red-400 text-sm"
+                  className="inline-flex items-center gap-1 text-xs text-[color:var(--brand-secondary)]"
                   onClick={() => onRemoveAttachment(att.id)}
                 >
+                  <Trash2 size={13} />
                   {t('semesters.delete')}
                 </button>
               </li>

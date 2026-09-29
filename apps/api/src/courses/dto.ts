@@ -80,6 +80,14 @@ export class UpdateCourseDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  @IsOptional()
+  @IsString()
+  classId?: string;
+
+  @IsOptional()
+  @IsString()
+  teacherId?: string;
 }
 
 export class CourseQueryDto {

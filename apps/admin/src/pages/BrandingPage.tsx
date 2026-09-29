@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Palette } from 'lucide-react';
 import { api } from '../lib/api';
 import { useBranding } from '../branding';
+import { PageHeader } from '../components/PageHeader';
 
 export function BrandingPage() {
   const { t } = useTranslation();
@@ -45,16 +47,16 @@ export function BrandingPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold mb-1">{t('branding.title')}</h1>
-      <p className="es-muted text-sm mb-6">{t('branding.subtitle')}</p>
-      {error && <p className="text-red-600 dark:text-red-400 text-sm mb-4">{error}</p>}
-      {msg && <p className="text-emerald-700 dark:text-emerald-400 text-sm mb-4">{msg}</p>}
-      <form
-        onSubmit={onSubmit}
-        className="max-w-md space-y-4 es-card p-6"
-      >
-        <label className="block text-sm font-medium">
-          {t('branding.schoolName')}
+      <PageHeader
+        title={t('branding.title')}
+        subtitle={t('branding.subtitle')}
+        icon={Palette}
+      />
+      {error && <p className="es-error mb-4">{error}</p>}
+      {msg && <p className="es-success mb-4">{msg}</p>}
+      <form onSubmit={onSubmit} className="max-w-md space-y-4 es-card p-6">
+        <label className="block text-sm">
+          <span className="es-label">{t('branding.schoolName')}</span>
           <input
             className="mt-1 w-full es-input"
             value={name}
@@ -62,8 +64,8 @@ export function BrandingPage() {
             required
           />
         </label>
-        <label className="block text-sm font-medium">
-          {t('branding.logoUrl')}
+        <label className="block text-sm">
+          <span className="es-label">{t('branding.logoUrl')}</span>
           <input
             className="mt-1 w-full es-input"
             value={logoUrl}
@@ -71,8 +73,8 @@ export function BrandingPage() {
             placeholder="https://…"
           />
         </label>
-        <label className="block text-sm font-medium">
-          {t('branding.primaryColor')}
+        <label className="block text-sm">
+          <span className="es-label">{t('branding.primaryColor')}</span>
           <div className="mt-1 flex gap-2 items-center">
             <input
               type="color"
@@ -88,8 +90,8 @@ export function BrandingPage() {
             />
           </div>
         </label>
-        <label className="block text-sm font-medium">
-          {t('branding.secondaryColor')}
+        <label className="block text-sm">
+          <span className="es-label">{t('branding.secondaryColor')}</span>
           <div className="mt-1 flex gap-2 items-center">
             <input
               type="color"
@@ -105,11 +107,7 @@ export function BrandingPage() {
             />
           </div>
         </label>
-        <button
-          type="submit"
-          disabled={busy}
-          className="bg-[var(--brand-primary,#1A6B7A)] text-white rounded-md px-4 py-2 text-sm font-medium disabled:opacity-60"
-        >
+        <button type="submit" disabled={busy} className="es-btn">
           {t('common.save')}
         </button>
       </form>

@@ -1,13 +1,27 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { api, type User } from '../lib/api';
-
-type ClassGroup = {
-  id: string;
-  name: string;
-  gradeLevel?: string | null;
-  sections: ClassRow[];
-};
+import {
+  School,
+  Plus,
+  UserPlus,
+  Link2,
+  Layers,
+  Users,
+  CalendarClock,
+} from 'lucide-react';
+import { api } from '../lib/api';
+import { PageHeader } from '../components/PageHeader';
+import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import {
+  BulkDeleteBar,
+  DeleteRowButton,
+  EditRowLink,
+  RowCheckbox,
+  SelectAllTh,
+} from '../components/BulkActions';
+import { useListQuery } from '../hooks/useListQuery';
+import { useRowSelection } from '../hooks/useRowSelection';
 
 type ClassRow = {
   id: string;
@@ -23,284 +37,255 @@ type ClassRow = {
 export function ClassesPage() {
   const { t } = useTranslation();
   const [classes, setClasses] = useState<ClassRow[]>([]);
-  const [groups, setGroups] = useState<ClassGroup[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [name, setName] = useState('');
-  const [gradeLevel, setGradeLevel] = useState('');
-  const [sectionCode, setSectionCode] = useState('');
-  const [groupId, setGroupId] = useState('');
-  const [teacherId, setTeacherId] = useState('');
-  const [groupName, setGroupName] = useState('');
-  const [groupGrade, setGroupGrade] = useState('');
-  const [enrollClassId, setEnrollClassId] = useState('');
-  const [studentId, setStudentId] = useState('');
-  const [parentId, setParentId] = useState('');
-  const [childId, setChildId] = useState('');
   const [error, setError] = useState('');
-  const [msg, setMsg] = useState('');
 
   async function load() {
-    const [c, g, u] = await Promise.all([
-      api.classes.list(),
-      api.classes.groups(),
-      api.users.list(),
-    ]);
-    setClasses(c);
-    setGroups(g);
-    setUsers(u);
+    setClasses(await api.classes.list());
   }
 
   useEffect(() => {
     load().catch((e) => setError(e.message));
   }, []);
 
-  const teachers = users.filter((u) => u.role === 'TEACHER');
-  const students = users.filter((u) => u.role === 'STUDENT');
-  const parents = users.filter((u) => u.role === 'PARENT');
+  const searchKeys = useCallback(
+    (c: ClassRow) => [
+      c.name,
+      c.gradeLevel,
+      c.sectionCode,
+      c.group?.name,
+      c.teacher ? `${c.teacher.firstName} ${c.teacher.lastName}` : '',
+    ],
+    [],
+  );
+  const getSortValue = useCallback((c: ClassRow, key: string) => {
+    switch (key) {
+      case 'group':
+        return c.group?.name ?? '';
+      case 'section':
+        return c.name;
+      case 'grade':
+        return c.gradeLevel ?? '';
+      case 'teacher':
+        return c.teacher
+          ? `${c.teacher.firstName} ${c.teacher.lastName}`
+          : '';
+      case 'students':
+        return c._count?.enrollments ?? 0;
+      default:
+        return '';
+    }
+  }, []);
 
-  async function createGroup(e: FormEvent) {
-    e.preventDefault();
-    setError('');
+  const list = useListQuery({
+    items: classes,
+    searchKeys,
+    getSortValue,
+    defaultSortKey: 'group',
+  });
+
+  const pageIds = useMemo(
+    () => list.pageItems.map((c) => c.id),
+    [list.pageItems],
+  );
+  const sel = useRowSelection(pageIds);
+
+  async function onDeactivate(id: string) {
+    if (!window.confirm(t('common.confirmDeactivate'))) return;
     try {
-      await api.classes.createGroup({
-        name: groupName,
-        gradeLevel: groupGrade || undefined,
-      });
-      setGroupName('');
-      setGroupGrade('');
+      await api.classes.remove(id);
+      sel.clear();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     }
   }
 
-  async function createClass(e: FormEvent) {
-    e.preventDefault();
-    setError('');
-    try {
-      await api.classes.create({
-        name,
-        gradeLevel: gradeLevel || undefined,
-        sectionCode: sectionCode || undefined,
-        groupId: groupId || undefined,
-        teacherId: teacherId || undefined,
-      });
-      setName('');
-      setGradeLevel('');
-      setSectionCode('');
-      setGroupId('');
-      setTeacherId('');
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+  async function onBulkDeactivate() {
+    if (
+      !window.confirm(
+        t('common.confirmBulkDeactivate', { count: sel.selectedIds.length }),
+      )
+    ) {
+      return;
     }
-  }
-
-  async function enroll(e: FormEvent) {
-    e.preventDefault();
-    setMsg('');
     try {
-      await api.classes.enroll(enrollClassId, studentId);
-      setMsg('Student enrolled');
+      await api.classes.bulkRemove(sel.selectedIds);
+      sel.clear();
       await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
-    }
-  }
-
-  async function linkParent(e: FormEvent) {
-    e.preventDefault();
-    setMsg('');
-    try {
-      await api.classes.linkParent(parentId, childId);
-      setMsg('Parent linked');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
     }
   }
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">{t('classes.title')}</h1>
-      {error && <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
-      {msg && <p className="text-emerald-700 dark:text-emerald-400 text-sm">{msg}</p>}
-
-      <form
-        onSubmit={createGroup}
-        className="es-card p-5 grid gap-3 sm:grid-cols-3"
-      >
-        <h2 className="sm:col-span-3 font-medium">
-          {t('classes.createGroup', 'Create main class')}
-        </h2>
-        <input
-          className="es-input"
-          placeholder={t('classes.groupName', 'e.g. Grade 5')}
-          value={groupName}
-          onChange={(e) => setGroupName(e.target.value)}
-          required
-        />
-        <input
-          className="es-input"
-          placeholder={t('classes.gradeLevel')}
-          value={groupGrade}
-          onChange={(e) => setGroupGrade(e.target.value)}
-        />
-        <button type="submit" className="es-btn w-fit">
-          {t('common.create')}
-        </button>
-      </form>
-
-      <form
-        onSubmit={createClass}
-        className="es-card p-5 grid gap-3 sm:grid-cols-3"
-      >
-        <h2 className="sm:col-span-3 font-medium">
-          {t('classes.createSection', 'Create section')}
-        </h2>
-        <select
-          className="es-input"
-          value={groupId}
-          onChange={(e) => setGroupId(e.target.value)}
-        >
-          <option value="">{t('classes.mainClass', 'Main class')}</option>
-          {groups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-        <input
-          className="es-input"
-          placeholder={t('classes.sectionName', 'e.g. 5-A')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-        <input
-          className="es-input"
-          placeholder={t('classes.sectionCode', 'Section code (A)')}
-          value={sectionCode}
-          onChange={(e) => setSectionCode(e.target.value)}
-        />
-        <input
-          className="es-input"
-          placeholder={t('classes.gradeLevel')}
-          value={gradeLevel}
-          onChange={(e) => setGradeLevel(e.target.value)}
-        />
-        <select
-          className="es-input"
-          value={teacherId}
-          onChange={(e) => setTeacherId(e.target.value)}
-        >
-          <option value="">{t('classes.teacher')}</option>
-          {teachers.map((tch) => (
-            <option key={tch.id} value={tch.id}>
-              {tch.firstName} {tch.lastName}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="es-btn w-fit">
-          {t('common.create')}
-        </button>
-      </form>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <form onSubmit={enroll} className="es-card p-5 space-y-3">
-          <h2 className="font-medium">{t('classes.enroll')}</h2>
-          <select
-            className="es-input w-full"
-            value={enrollClassId}
-            onChange={(e) => setEnrollClassId(e.target.value)}
-            required
-          >
-            <option value="">{t('classes.classCol')}</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.group ? `${c.group.name} · ${c.name}` : c.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="es-input w-full"
-            value={studentId}
-            onChange={(e) => setStudentId(e.target.value)}
-            required
-          >
-            <option value="">{t('nav.users')}</option>
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.firstName} {s.lastName}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="es-btn">
-            {t('classes.enroll')}
-          </button>
-        </form>
-
-        <form onSubmit={linkParent} className="es-card p-5 space-y-3">
-          <h2 className="font-medium">{t('classes.linkParent')}</h2>
-          <select
-            className="es-input w-full"
-            value={parentId}
-            onChange={(e) => setParentId(e.target.value)}
-            required
-          >
-            <option value="">Parent</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.firstName} {p.lastName}
-              </option>
-            ))}
-          </select>
-          <select
-            className="es-input w-full"
-            value={childId}
-            onChange={(e) => setChildId(e.target.value)}
-            required
-          >
-            <option value="">Child</option>
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.firstName} {s.lastName}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="es-btn">
-            {t('classes.linkParent')}
-          </button>
-        </form>
-      </div>
-
-      <div className="es-card overflow-x-auto">
+    <div>
+      <PageHeader
+        title={t('classes.title')}
+        icon={School}
+        actions={
+          <>
+            <Link
+              to="/classes/new-group"
+              className="es-btn es-btn--ghost inline-flex items-center gap-1.5"
+            >
+              <Layers size={15} />
+              {t('classes.createGroup')}
+            </Link>
+            <Link
+              to="/classes/new-section"
+              className="es-btn inline-flex items-center gap-1.5"
+            >
+              <Plus size={15} />
+              {t('classes.createSection')}
+            </Link>
+            <Link
+              to="/classes/enroll"
+              className="es-btn es-btn--ghost inline-flex items-center gap-1.5"
+            >
+              <UserPlus size={15} />
+              {t('classes.enroll')}
+            </Link>
+            <Link
+              to="/classes/link-parent"
+              className="es-btn es-btn--ghost inline-flex items-center gap-1.5"
+            >
+              <Link2 size={15} />
+              {t('classes.linkParent')}
+            </Link>
+          </>
+        }
+      />
+      {error && <p className="es-error mb-4">{error}</p>}
+      <ListToolbar
+        query={list.query}
+        onQueryChange={list.setQuery}
+        searchPlaceholder={t('common.search')}
+        page={list.page}
+        pageCount={list.pageCount}
+        total={list.total}
+        onPageChange={list.setPage}
+        pageSize={list.pageSize}
+      />
+      <BulkDeleteBar
+        selectedCount={sel.selectedIds.length}
+        onBulkDelete={onBulkDeactivate}
+        labelKey="common.deactivateSelected"
+      />
+      <div className="es-table-wrap overflow-x-auto">
         <table className="w-full text-sm text-left">
-          <thead className="border-b border-slate-200 dark:border-slate-700 text-slate-500">
+          <thead className="es-thead">
             <tr>
-              <th className="px-4 py-3">{t('classes.mainClass', 'Main class')}</th>
-              <th className="px-4 py-3">{t('classes.section', 'Section')}</th>
-              <th className="px-4 py-3">{t('classes.gradeCol')}</th>
-              <th className="px-4 py-3">{t('classes.teacher')}</th>
-              <th className="px-4 py-3">{t('classes.students')}</th>
+              <SelectAllTh
+                checked={sel.allPageSelected}
+                indeterminate={sel.somePageSelected}
+                onChange={sel.toggleAllOnPage}
+              />
+              <SortableTh
+                label={t('classes.mainClass')}
+                sortKey="group"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('classes.section')}
+                sortKey="section"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('classes.gradeCol')}
+                sortKey="grade"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('classes.teacher')}
+                sortKey="teacher"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('classes.students')}
+                sortKey="students"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <th className="px-4 py-3">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
-            {classes.map((c) => (
-              <tr
-                key={c.id}
-                className="border-b border-slate-100 dark:border-slate-800"
-              >
+            {list.pageItems.map((c) => (
+              <tr key={c.id} className="es-tr">
+                <RowCheckbox
+                  checked={sel.isSelected(c.id)}
+                  onChange={() => sel.toggle(c.id)}
+                />
                 <td className="px-4 py-3">{c.group?.name ?? '—'}</td>
-                <td className="px-4 py-3 font-medium">{c.name}</td>
+                <td className="px-4 py-3 font-medium">
+                  <div className="flex flex-col gap-0.5">
+                    <span>{c.name}</span>
+                    {c.groupId ? (
+                      <Link
+                        to={`/classes/groups/${c.groupId}/edit`}
+                        className="text-xs font-normal text-[color:var(--brand-primary)]"
+                      >
+                        {t('classes.editGroup')}
+                      </Link>
+                    ) : null}
+                  </div>
+                </td>
                 <td className="px-4 py-3">{c.gradeLevel ?? '—'}</td>
                 <td className="px-4 py-3">
                   {c.teacher
                     ? `${c.teacher.firstName} ${c.teacher.lastName}`
                     : '—'}
                 </td>
-                <td className="px-4 py-3">{c._count?.enrollments ?? 0}</td>
+                <td className="px-4 py-3">
+                  <Link
+                    to={`/classes/${c.id}/roster`}
+                    className="inline-flex items-center gap-1 text-[color:var(--brand-primary)] font-medium"
+                  >
+                    <Users size={14} />
+                    {c._count?.enrollments ?? 0}
+                  </Link>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <Link
+                      to={`/classes/${c.id}/roster`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)]"
+                    >
+                      <Users size={13} />
+                      {t('classes.roster')}
+                    </Link>
+                    <Link
+                      to={`/schedule?classId=${c.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)]"
+                    >
+                      <CalendarClock size={13} />
+                      {t('nav.schedule')}
+                    </Link>
+                    <EditRowLink to={`/classes/${c.id}/edit`} />
+                    <DeleteRowButton
+                      onClick={() => onDeactivate(c.id)}
+                      labelKey="common.deactivate"
+                    />
+                  </div>
+                </td>
               </tr>
             ))}
+            {list.total === 0 && (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center es-muted">
+                  {t('common.noResults')}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

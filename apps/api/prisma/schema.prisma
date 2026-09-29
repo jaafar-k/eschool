@@ -53,6 +53,7 @@ model School {
   classes        ClassRoom[]
   classGroups    ClassGroup[]
   semesters      Semester[]
+  holidays       ScheduleHoliday[]
 }
 
 model Semester {
@@ -63,6 +64,7 @@ model Semester {
   sortOrder Int       @default(0)
   startsAt  DateTime?
   endsAt    DateTime?
+  deletedAt DateTime?
   createdAt DateTime  @default(now())
   grades    GradeEntry[]
 
@@ -70,16 +72,17 @@ model Semester {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   phone        String?
   passwordHash String
   firstName    String
   lastName     String
   role         Role
   schoolId     String
-  school       School   @relation(fields: [schoolId], references: [id])
-  createdAt    DateTime @default(now())
+  school       School    @relation(fields: [schoolId], references: [id])
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
 
   enrollments           Enrollment[]
   parentLinks           ParentLink[]           @relation("Parent")
@@ -116,6 +119,7 @@ model ClassGroup {
   name       String
   gradeLevel String?
   sortOrder  Int         @default(0)
+  deletedAt  DateTime?
   createdAt  DateTime    @default(now())
   sections   ClassRoom[]
 
@@ -134,6 +138,7 @@ model ClassRoom {
   school      School      @relation(fields: [schoolId], references: [id])
   teacherId   String?
   teacher     User?       @relation("ClassTeacher", fields: [teacherId], references: [id])
+  deletedAt   DateTime?
   createdAt   DateTime    @default(now())
 
   enrollments         Enrollment[]
@@ -143,6 +148,7 @@ model ClassRoom {
   assignments         Assignment[]
   courses             Course[]
   scheduleSessions    ScheduleSession[]
+  holidays            ScheduleHoliday[]
 
   @@index([groupId])
 }
@@ -174,6 +180,7 @@ model AttendanceSession {
   classId   String
   class     ClassRoom          @relation(fields: [classId], references: [id], onDelete: Cascade)
   date      DateTime
+  deletedAt DateTime?
   createdAt DateTime           @default(now())
   records   AttendanceRecord[]
 
@@ -199,6 +206,7 @@ model Announcement {
   author    User      @relation(fields: [authorId], references: [id])
   title     String
   body      String
+  deletedAt DateTime?
   createdAt DateTime  @default(now())
 }
 
@@ -216,6 +224,7 @@ model GradeEntry {
   score      Float?
   letter     String?
   datedAt    DateTime  @default(now())
+  deletedAt  DateTime?
   createdAt  DateTime  @default(now())
 }
 
@@ -232,6 +241,7 @@ model Assignment {
   dueAt            DateTime
   /** Optional estimated minutes to finish (teacher-set). */
   expectedMinutes  Int?
+  deletedAt        DateTime?
   createdAt        DateTime       @default(now())
   completions      AssignmentCompletion[]
   steps            AssignmentStep[]
@@ -261,17 +271,21 @@ model AssignmentCompletion {
 }
 
 model Course {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   name        String
-  description String   @default("")
+  description String    @default("")
   classId     String
   class       ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
   teacherId   String
-  teacher     User     @relation("CourseTeacher", fields: [teacherId], references: [id])
-  createdAt   DateTime @default(now())
+  teacher     User      @relation("CourseTeacher", fields: [teacherId], references: [id])
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
   chapters    Chapter[]
   sessions    ScheduleSession[]
   gradeEntries GradeEntry[]
+
+  @@index([classId])
+  @@index([teacherId])
 }
 
 model Chapter {
@@ -294,18 +308,47 @@ model Lesson {
   createdAt   DateTime @default(now())
 }
 
+enum ScheduleSessionKind {
+  LESSON
+  BREAK
+}
+
 model ScheduleSession {
-  id        String    @id @default(cuid())
+  id        String              @id @default(cuid())
   classId   String
-  class     ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  class     ClassRoom           @relation(fields: [classId], references: [id], onDelete: Cascade)
   courseId  String?
-  course    Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  course    Course?             @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  kind      ScheduleSessionKind @default(LESSON)
+  /** Lesson title, or the break name for BREAK sessions. */
   title     String
+  /** Empty for BREAK sessions. */
   subject   String
-  room      String    @default("")
+  room      String              @default("")
   startsAt  DateTime
   endsAt    DateTime
-  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+  createdAt DateTime            @default(now())
+
+  @@index([classId])
+  @@index([startsAt])
+}
+
+/** Day off; classId null = whole school. `date` is UTC midnight (date-only). */
+model ScheduleHoliday {
+  id        String     @id @default(cuid())
+  schoolId  String
+  school    School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classId   String?
+  class     ClassRoom? @relation(fields: [classId], references: [id], onDelete: Cascade)
+  date      DateTime
+  name      String
+  deletedAt DateTime?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([schoolId, date])
+  @@index([classId])
 }
 
 /** 1:1 DM thread. participantAId < participantBId (lexicographic) for unique pairs. */

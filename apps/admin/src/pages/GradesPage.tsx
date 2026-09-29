@@ -1,184 +1,176 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { api, type User } from '../lib/api';
+import { ChevronRight, GraduationCap } from 'lucide-react';
+import { api } from '../lib/api';
+import { PageHeader } from '../components/PageHeader';
+import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import { useListQuery } from '../hooks/useListQuery';
 
-type Grade = {
+type GradeStudent = {
   id: string;
-  subject: string;
-  score?: number | null;
-  letter?: string | null;
-  datedAt: string;
-  student?: { firstName: string; lastName: string };
-  class?: { name: string };
-  semester?: { id: string; name: string } | null;
+  firstName: string;
+  lastName: string;
+  email: string;
+  gradeCount: number;
+  primaryClass: {
+    id: string;
+    name: string;
+    sectionCode?: string | null;
+    group?: { id: string; name: string } | null;
+  } | null;
+  classes: {
+    id: string;
+    name: string;
+    sectionCode?: string | null;
+  }[];
 };
 
-type Semester = { id: string; name: string; sortOrder: number };
+function classLabel(
+  c: {
+    name: string;
+    sectionCode?: string | null;
+    group?: { name: string } | null;
+  } | null,
+) {
+  if (!c) return '—';
+  if (c.group?.name) return `${c.group.name} · ${c.name}`;
+  return c.name;
+}
 
 export function GradesPage() {
   const { t } = useTranslation();
-  const [grades, setGrades] = useState<Grade[]>([]);
-  const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
-  const [students, setStudents] = useState<User[]>([]);
-  const [semesters, setSemesters] = useState<Semester[]>([]);
-  const [form, setForm] = useState({
-    classId: '',
-    studentId: '',
-    subject: '',
-    score: '',
-    letter: '',
-    semesterId: '',
-  });
+  const [students, setStudents] = useState<GradeStudent[]>([]);
   const [error, setError] = useState('');
 
-  async function load() {
-    const [g, c, u, s] = await Promise.all([
-      api.grades.list(),
-      api.classes.list(),
-      api.users.list(),
-      api.semesters.list(),
-    ]);
-    setGrades(g as Grade[]);
-    setClasses(c);
-    setStudents(u.filter((x) => x.role === 'STUDENT'));
-    setSemesters(s);
-  }
-
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    api.grades
+      .listStudents()
+      .then(setStudents)
+      .catch((e) => setError(e instanceof Error ? e.message : 'Failed'));
   }, []);
 
-  async function onCreate(e: FormEvent) {
-    e.preventDefault();
-    try {
-      await api.grades.create({
-        classId: form.classId,
-        studentId: form.studentId,
-        subject: form.subject,
-        score: form.score ? Number(form.score) : undefined,
-        letter: form.letter || undefined,
-        semesterId: form.semesterId || undefined,
-      });
-      setForm({
-        classId: form.classId,
-        studentId: '',
-        subject: '',
-        score: '',
-        letter: '',
-        semesterId: form.semesterId,
-      });
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+  const searchKeys = useCallback(
+    (s: GradeStudent) => [
+      s.firstName,
+      s.lastName,
+      s.email,
+      s.primaryClass?.name,
+      s.primaryClass?.group?.name,
+      ...s.classes.map((c) => c.name),
+    ],
+    [],
+  );
+  const getSortValue = useCallback((s: GradeStudent, key: string) => {
+    switch (key) {
+      case 'name':
+        return `${s.lastName} ${s.firstName}`;
+      case 'email':
+        return s.email;
+      case 'class':
+        return classLabel(s.primaryClass);
+      case 'grades':
+        return s.gradeCount;
+      default:
+        return '';
     }
-  }
+  }, []);
+
+  const list = useListQuery({
+    items: students,
+    searchKeys,
+    getSortValue,
+    defaultSortKey: 'name',
+  });
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">{t('grades.title')}</h1>
-      {error && <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
-
-      <form
-        onSubmit={onCreate}
-        className="es-card p-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        <h2 className="sm:col-span-2 lg:col-span-3 font-medium">
-          {t('grades.create')}
-        </h2>
-        <select
-          className="es-input"
-          value={form.classId}
-          onChange={(e) => setForm({ ...form, classId: e.target.value })}
-          required
-        >
-          <option value="">{t('classes.classCol')}</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select
-          className="es-input"
-          value={form.studentId}
-          onChange={(e) => setForm({ ...form, studentId: e.target.value })}
-          required
-        >
-          <option value="">Student</option>
-          {students.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.firstName} {s.lastName}
-            </option>
-          ))}
-        </select>
-        <select
-          className="es-input"
-          value={form.semesterId}
-          onChange={(e) => setForm({ ...form, semesterId: e.target.value })}
-        >
-          <option value="">{t('grades.noSemester')}</option>
-          {semesters.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <input
-          className="es-input"
-          placeholder={t('grades.subject')}
-          value={form.subject}
-          onChange={(e) => setForm({ ...form, subject: e.target.value })}
-          required
-        />
-        <input
-          className="es-input"
-          placeholder={t('grades.score')}
-          value={form.score}
-          onChange={(e) => setForm({ ...form, score: e.target.value })}
-          type="number"
-        />
-        <input
-          className="es-input"
-          placeholder={t('grades.letter')}
-          value={form.letter}
-          onChange={(e) => setForm({ ...form, letter: e.target.value })}
-        />
-        <button type="submit" className="es-btn w-fit">
-          {t('common.save')}
-        </button>
-      </form>
-
-      <div className="es-table-wrap">
+    <div>
+      <PageHeader
+        title={t('grades.title')}
+        subtitle={t('grades.listSubtitle')}
+        icon={GraduationCap}
+        createTo="/grades/new"
+        createLabel={t('grades.create')}
+      />
+      {error && <p className="es-error mb-4">{error}</p>}
+      <ListToolbar
+        query={list.query}
+        onQueryChange={list.setQuery}
+        searchPlaceholder={t('common.search')}
+        page={list.page}
+        pageCount={list.pageCount}
+        total={list.total}
+        onPageChange={list.setPage}
+        pageSize={list.pageSize}
+      />
+      <div className="es-table-wrap overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="es-thead">
             <tr>
-              <th className="px-4 py-3">Student</th>
-              <th className="px-4 py-3">{t('grades.subject')}</th>
-              <th className="px-4 py-3">{t('grades.score')}</th>
-              <th className="px-4 py-3">{t('nav.semesters')}</th>
-              <th className="px-4 py-3">{t('classes.classCol')}</th>
-              <th className="px-4 py-3">Date</th>
+              <SortableTh
+                label={t('common.student')}
+                sortKey="name"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('users.email')}
+                sortKey="email"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('classes.classCol')}
+                sortKey="class"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('grades.gradeCount')}
+                sortKey="grades"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <th className="px-4 py-3 w-12" />
             </tr>
           </thead>
           <tbody>
-            {grades.map((g) => (
-              <tr key={g.id} className="es-tr">
+            {list.pageItems.map((s) => (
+              <tr key={s.id} className="es-tr">
                 <td className="px-4 py-3">
-                  {g.student?.firstName} {g.student?.lastName}
+                  <Link
+                    to={`/grades/students/${s.id}`}
+                    className="font-medium hover:underline"
+                    style={{ color: 'var(--brand-primary)' }}
+                  >
+                    {s.firstName} {s.lastName}
+                  </Link>
                 </td>
-                <td className="px-4 py-3">{g.subject}</td>
-                <td className="px-4 py-3">
-                  {g.score ?? '—'} {g.letter ? `(${g.letter})` : ''}
-                </td>
-                <td className="px-4 py-3">
-                  {g.semester?.name ?? t('grades.noSemester')}
-                </td>
-                <td className="px-4 py-3">{g.class?.name}</td>
-                <td className="px-4 py-3">
-                  {new Date(g.datedAt).toLocaleDateString()}
+                <td className="px-4 py-3 es-muted">{s.email}</td>
+                <td className="px-4 py-3">{classLabel(s.primaryClass)}</td>
+                <td className="px-4 py-3">{s.gradeCount}</td>
+                <td className="px-4 py-3 text-end">
+                  <Link
+                    to={`/grades/students/${s.id}`}
+                    className="inline-flex items-center es-muted hover:text-[var(--page-fg)]"
+                    aria-label={t('grades.openSheet')}
+                  >
+                    <ChevronRight size={16} />
+                  </Link>
                 </td>
               </tr>
             ))}
+            {list.total === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center es-muted">
+                  {t('common.noResults')}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

@@ -45,17 +45,21 @@ export class CoursesService {
 
   async list(query: CourseQueryDto, actor: AuthUser) {
     let where: Record<string, unknown> = {
-      class: { schoolId: actor.schoolId },
+      deletedAt: null,
+      class: { schoolId: actor.schoolId, deletedAt: null },
     };
 
     if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
       const studentId = await this.resolveStudentId(actor, query.childId);
       const classIds = await this.classIdsForStudent(studentId!);
-      where = { classId: { in: classIds.length ? classIds : ['__none__'] } };
-    } else if (actor.role === Role.TEACHER) {
-      // Prefer courses they teach; also include courses in classes they homeroom.
       where = {
-        class: { schoolId: actor.schoolId },
+        deletedAt: null,
+        classId: { in: classIds.length ? classIds : ['__none__'] },
+      };
+    } else if (actor.role === Role.TEACHER) {
+      where = {
+        deletedAt: null,
+        class: { schoolId: actor.schoolId, deletedAt: null },
         OR: [
           { teacherId: actor.id },
           { class: { teacherId: actor.id } },
@@ -91,7 +95,16 @@ export class CoursesService {
     const assignments = await this.prisma.assignment.findMany({
       where: {
         classId: { in: classIds },
-        dueAt: { gte: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate())) },
+        deletedAt: null,
+        dueAt: {
+          gte: new Date(
+            Date.UTC(
+              new Date().getUTCFullYear(),
+              new Date().getUTCMonth(),
+              new Date().getUTCDate(),
+            ),
+          ),
+        },
       },
       include: {
         completions: {
@@ -125,7 +138,7 @@ export class CoursesService {
 
   async getOne(id: string, actor: AuthUser, childId?: string) {
     const course = await this.prisma.course.findFirst({
-      where: { id, class: { schoolId: actor.schoolId } },
+      where: { id, deletedAt: null, class: { schoolId: actor.schoolId } },
       include: {
         teacher: {
           select: { id: true, firstName: true, lastName: true },
@@ -159,6 +172,7 @@ export class CoursesService {
         where: {
           classId: course.classId,
           subject: course.name,
+          deletedAt: null,
           dueAt: { gte: today },
         },
         include: {
@@ -193,7 +207,7 @@ export class CoursesService {
 
   async create(dto: CreateCourseDto, actor: AuthUser) {
     const cls = await this.prisma.classRoom.findFirst({
-      where: { id: dto.classId, schoolId: actor.schoolId },
+      where: { id: dto.classId, schoolId: actor.schoolId, deletedAt: null },
     });
     if (!cls) throw new ForbiddenException('Class not found');
     const teacherId =
@@ -212,6 +226,23 @@ export class CoursesService {
 
   async update(id: string, dto: UpdateCourseDto, actor: AuthUser) {
     await this.assertCanEdit(id, actor);
+    if (dto.classId) {
+      const cls = await this.prisma.classRoom.findFirst({
+        where: { id: dto.classId, schoolId: actor.schoolId, deletedAt: null },
+      });
+      if (!cls) throw new ForbiddenException('Class not found');
+    }
+    if (dto.teacherId) {
+      const teacher = await this.prisma.user.findFirst({
+        where: {
+          id: dto.teacherId,
+          schoolId: actor.schoolId,
+          role: Role.TEACHER,
+          deletedAt: null,
+        },
+      });
+      if (!teacher) throw new NotFoundException('Teacher not found');
+    }
     return this.prisma.course.update({
       where: { id },
       data: {
@@ -219,8 +250,34 @@ export class CoursesService {
         ...(dto.description !== undefined
           ? { description: dto.description }
           : {}),
+        ...(dto.classId !== undefined ? { classId: dto.classId } : {}),
+        ...(dto.teacherId !== undefined ? { teacherId: dto.teacherId } : {}),
       },
     });
+  }
+
+  async remove(id: string, actor: AuthUser) {
+    await this.assertCanEdit(id, actor);
+    await this.prisma.course.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+    return { ok: true };
+  }
+
+  async bulkRemove(ids: string[], actor: AuthUser) {
+    if (actor.role !== Role.ADMIN) {
+      throw new ForbiddenException();
+    }
+    const result = await this.prisma.course.updateMany({
+      where: {
+        id: { in: ids },
+        deletedAt: null,
+        class: { schoolId: actor.schoolId },
+      },
+      data: { deletedAt: new Date() },
+    });
+    return { ok: true, count: result.count };
   }
 
   async addChapter(courseId: string, dto: CreateChapterDto, actor: AuthUser) {
@@ -241,7 +298,10 @@ export class CoursesService {
     actor: AuthUser,
   ) {
     const chapter = await this.prisma.chapter.findFirst({
-      where: { id: chapterId, course: { class: { schoolId: actor.schoolId } } },
+      where: {
+        id: chapterId,
+        course: { deletedAt: null, class: { schoolId: actor.schoolId } },
+      },
     });
     if (!chapter) throw new NotFoundException('Chapter not found');
     await this.assertCanEdit(chapter.courseId, actor);
@@ -256,7 +316,10 @@ export class CoursesService {
 
   async addLesson(chapterId: string, dto: CreateLessonDto, actor: AuthUser) {
     const chapter = await this.prisma.chapter.findFirst({
-      where: { id: chapterId, course: { class: { schoolId: actor.schoolId } } },
+      where: {
+        id: chapterId,
+        course: { deletedAt: null, class: { schoolId: actor.schoolId } },
+      },
       include: { course: true },
     });
     if (!chapter) throw new NotFoundException('Chapter not found');
@@ -276,7 +339,9 @@ export class CoursesService {
     const lesson = await this.prisma.lesson.findFirst({
       where: {
         id: lessonId,
-        chapter: { course: { class: { schoolId: actor.schoolId } } },
+        chapter: {
+          course: { deletedAt: null, class: { schoolId: actor.schoolId } },
+        },
       },
       include: { chapter: true },
     });
@@ -296,13 +361,14 @@ export class CoursesService {
 
   private async assertCanEdit(courseId: string, actor: AuthUser) {
     const course = await this.prisma.course.findFirst({
-      where: { id: courseId, class: { schoolId: actor.schoolId } },
+      where: {
+        id: courseId,
+        deletedAt: null,
+        class: { schoolId: actor.schoolId },
+      },
     });
     if (!course) throw new NotFoundException('Course not found');
-    if (
-      actor.role === Role.TEACHER &&
-      course.teacherId !== actor.id
-    ) {
+    if (actor.role === Role.TEACHER && course.teacherId !== actor.id) {
       throw new ForbiddenException('Not your course');
     }
     if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {

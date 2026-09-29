@@ -38,6 +38,33 @@ export class CreateGradeDto {
   semesterId?: string;
 }
 
+export class UpdateGradeDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  subject?: string;
+
+  @IsOptional()
+  @IsNumber()
+  score?: number | null;
+
+  @IsOptional()
+  @IsString()
+  letter?: string | null;
+
+  @IsOptional()
+  @IsDateString()
+  datedAt?: string;
+
+  @IsOptional()
+  @IsString()
+  courseId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  semesterId?: string | null;
+}
+
 export class GradeQueryDto {
   @IsOptional()
   @IsString()
@@ -50,4 +77,10 @@ export class GradeQueryDto {
   @IsOptional()
   @IsString()
   childId?: string;
+}
+
+export class StudentSheetQueryDto {
+  @IsOptional()
+  @IsString()
+  classId?: string;
 }

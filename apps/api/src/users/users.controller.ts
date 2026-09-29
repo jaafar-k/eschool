@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -10,6 +11,7 @@ import {
 import { Role } from '@prisma/client';
 import { UsersService } from './users.service';
 import { CreateUserDto, UpdateUserDto } from './dto';
+import { BulkIdsDto } from '../common/bulk-ids.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles, CurrentUser, AuthUser } from '../common/decorators';
@@ -25,16 +27,22 @@ export class UsersController {
     return this.users.findAll(user);
   }
 
-  @Get(':id')
-  @Roles(Role.ADMIN)
-  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.users.findOne(id, user);
-  }
-
   @Post()
   @Roles(Role.ADMIN)
   create(@Body() dto: CreateUserDto, @CurrentUser() user: AuthUser) {
     return this.users.create(dto, user);
+  }
+
+  @Post('bulk-delete')
+  @Roles(Role.ADMIN)
+  bulkRemove(@Body() dto: BulkIdsDto, @CurrentUser() user: AuthUser) {
+    return this.users.bulkRemove(dto.ids, user);
+  }
+
+  @Get(':id')
+  @Roles(Role.ADMIN)
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.findOne(id, user);
   }
 
   @Patch(':id')
@@ -45,5 +53,11 @@ export class UsersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.users.update(id, dto, user);
+  }
+
+  @Delete(':id')
+  @Roles(Role.ADMIN)
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.remove(id, user);
   }
 }

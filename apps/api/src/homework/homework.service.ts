@@ -71,6 +71,7 @@ export class HomeworkService {
       where: {
         id: dto.classId,
         schoolId: actor.schoolId,
+        deletedAt: null,
         ...(actor.role === Role.TEACHER
           ? teacherOwnsClassOrCourse(actor.id)
           : {}),
@@ -94,7 +95,7 @@ export class HomeworkService {
 
   async update(id: string, dto: UpdateAssignmentDto, actor: AuthUser) {
     const existing = await this.prisma.assignment.findFirst({
-      where: { id, class: { schoolId: actor.schoolId } },
+      where: { id, deletedAt: null, class: { schoolId: actor.schoolId } },
     });
     if (!existing) throw new NotFoundException('Assignment not found');
     if (actor.role === Role.TEACHER) {
@@ -102,6 +103,7 @@ export class HomeworkService {
         where: {
           id: existing.classId,
           schoolId: actor.schoolId,
+          deletedAt: null,
           ...teacherOwnsClassOrCourse(actor.id),
         },
       });
@@ -121,9 +123,48 @@ export class HomeworkService {
     });
   }
 
+  async remove(id: string, actor: AuthUser) {
+    await this.assertCanEditAssignment(id, actor);
+    await this.prisma.assignment.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+    return { ok: true };
+  }
+
+  async bulkRemove(ids: string[], actor: AuthUser) {
+    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+      throw new ForbiddenException();
+    }
+    const where =
+      actor.role === Role.ADMIN
+        ? {
+            id: { in: ids },
+            deletedAt: null,
+            class: { schoolId: actor.schoolId },
+          }
+        : {
+            id: { in: ids },
+            deletedAt: null,
+            class: {
+              schoolId: actor.schoolId,
+              ...teacherOwnsClassOrCourse(actor.id),
+            },
+          };
+    const result = await this.prisma.assignment.updateMany({
+      where,
+      data: { deletedAt: new Date() },
+    });
+    return { ok: true, count: result.count };
+  }
+
   async getOne(id: string, actor: AuthUser, childId?: string) {
     const assignment = await this.prisma.assignment.findFirst({
-      where: { id, class: { schoolId: actor.schoolId } },
+      where: {
+        id,
+        deletedAt: null,
+        class: { schoolId: actor.schoolId },
+      },
       include: {
         class: {
           select: {
@@ -152,6 +193,7 @@ export class HomeworkService {
         where: {
           id: assignment.classId,
           schoolId: actor.schoolId,
+          deletedAt: null,
           ...teacherOwnsClassOrCourse(actor.id),
         },
       });
@@ -202,7 +244,7 @@ export class HomeworkService {
 
   private async assertCanEditAssignment(id: string, actor: AuthUser) {
     const existing = await this.prisma.assignment.findFirst({
-      where: { id, class: { schoolId: actor.schoolId } },
+      where: { id, deletedAt: null, class: { schoolId: actor.schoolId } },
     });
     if (!existing) throw new NotFoundException('Assignment not found');
     if (actor.role === Role.ADMIN) return existing;
@@ -211,6 +253,7 @@ export class HomeworkService {
         where: {
           id: existing.classId,
           schoolId: actor.schoolId,
+          deletedAt: null,
           ...teacherOwnsClassOrCourse(actor.id),
         },
       });
@@ -267,7 +310,7 @@ export class HomeworkService {
   /** Per-student completion status for an assignment (teacher/admin). */
   async listStudentStatuses(id: string, actor: AuthUser) {
     const assignment = await this.prisma.assignment.findFirst({
-      where: { id, class: { schoolId: actor.schoolId } },
+      where: { id, deletedAt: null, class: { schoolId: actor.schoolId } },
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
 
@@ -276,6 +319,7 @@ export class HomeworkService {
         where: {
           id: assignment.classId,
           schoolId: actor.schoolId,
+          deletedAt: null,
           ...teacherOwnsClassOrCourse(actor.id),
         },
       });
@@ -285,7 +329,7 @@ export class HomeworkService {
     }
 
     const enrollments = await this.prisma.enrollment.findMany({
-      where: { classId: assignment.classId },
+      where: { classId: assignment.classId, student: { deletedAt: null } },
       include: {
         student: {
           select: {
@@ -318,7 +362,7 @@ export class HomeworkService {
 
   async list(query: AssignmentQueryDto, actor: AuthUser) {
     let studentId: string | null = null;
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { deletedAt: null };
 
     if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
       studentId = await this.resolveStudentId(actor, query.childId);
@@ -327,10 +371,11 @@ export class HomeworkService {
     } else if (actor.role === Role.TEACHER) {
       where.class = {
         schoolId: actor.schoolId,
+        deletedAt: null,
         ...teacherOwnsClassOrCourse(actor.id),
       };
     } else {
-      where.class = { schoolId: actor.schoolId };
+      where.class = { schoolId: actor.schoolId, deletedAt: null };
     }
 
     if (query.classId) where.classId = query.classId;
@@ -338,7 +383,7 @@ export class HomeworkService {
       where.class = {
         ...(typeof where.class === 'object' && where.class !== null
           ? (where.class as object)
-          : { schoolId: actor.schoolId }),
+          : { schoolId: actor.schoolId, deletedAt: null }),
         groupId: query.classGroupId,
       };
     }
@@ -435,6 +480,7 @@ export class HomeworkService {
       const classes = await this.prisma.classRoom.findMany({
         where: {
           schoolId: actor.schoolId,
+          deletedAt: null,
           ...teacherOwnsClassOrCourse(actor.id),
         },
         select: { id: true },
@@ -443,8 +489,8 @@ export class HomeworkService {
     }
 
     const classFilter = classIds
-      ? { classId: { in: classIds } }
-      : { class: { schoolId: actor.schoolId } };
+      ? { classId: { in: classIds }, deletedAt: null }
+      : { class: { schoolId: actor.schoolId, deletedAt: null }, deletedAt: null };
 
     const include = {
       class: true,
@@ -510,7 +556,11 @@ export class HomeworkService {
     actor: AuthUser,
   ) {
     const assignment = await this.prisma.assignment.findFirst({
-      where: { id: assignmentId, class: { schoolId: actor.schoolId } },
+      where: {
+        id: assignmentId,
+        deletedAt: null,
+        class: { schoolId: actor.schoolId },
+      },
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
 
@@ -534,6 +584,7 @@ export class HomeworkService {
         where: {
           id: assignment.classId,
           schoolId: actor.schoolId,
+          deletedAt: null,
           ...teacherOwnsClassOrCourse(actor.id),
         },
       });

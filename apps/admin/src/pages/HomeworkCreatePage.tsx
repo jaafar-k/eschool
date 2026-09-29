@@ -1,0 +1,142 @@
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { ClipboardList } from 'lucide-react';
+import { api } from '../lib/api';
+import { PageHeader } from '../components/PageHeader';
+
+export function HomeworkCreatePage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const tomorrowIso = useMemo(() => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  }, []);
+  const [form, setForm] = useState({
+    type: 'HOMEWORK',
+    title: '',
+    description: '',
+    subject: '',
+    classId: '',
+    dueAt: '',
+  });
+
+  useEffect(() => {
+    api.classes
+      .list()
+      .then(setClasses)
+      .catch((e) => setError(e.message));
+  }, []);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const dueAt = new Date(form.dueAt || tomorrowIso);
+      dueAt.setUTCHours(12, 0, 0, 0);
+      await api.assignments.create({
+        ...form,
+        dueAt: dueAt.toISOString(),
+      });
+      navigate('/homework');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="max-w-xl">
+      <PageHeader
+        title={t('homework.create')}
+        icon={ClipboardList}
+        backTo="/homework"
+        backLabel={t('homework.title')}
+      />
+      {error && <p className="es-error mb-4">{error}</p>}
+      <form onSubmit={onSubmit} className="es-card p-5 grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">
+          <span className="es-label">{t('homework.type')}</span>
+          <select
+            className="mt-1 w-full es-input"
+            value={form.type}
+            onChange={(e) => setForm({ ...form, type: e.target.value })}
+          >
+            <option value="HOMEWORK">{t('homework.homework')}</option>
+            <option value="TEST">{t('homework.test')}</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="es-label">{t('classes.classCol')}</span>
+          <select
+            className="mt-1 w-full es-input"
+            value={form.classId}
+            onChange={(e) => setForm({ ...form, classId: e.target.value })}
+            required
+          >
+            <option value="">—</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="es-label">{t('homework.due')}</span>
+          <input
+            className="mt-1 w-full es-input"
+            type="date"
+            value={form.dueAt || tomorrowIso}
+            onChange={(e) => setForm({ ...form, dueAt: e.target.value })}
+            required
+          />
+        </label>
+        <label className="text-sm">
+          <span className="es-label">{t('grades.subject')}</span>
+          <input
+            className="mt-1 w-full es-input"
+            value={form.subject}
+            onChange={(e) => setForm({ ...form, subject: e.target.value })}
+            required
+          />
+        </label>
+        <label className="text-sm sm:col-span-2">
+          <span className="es-label">{t('common.title')}</span>
+          <input
+            className="mt-1 w-full es-input"
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            required
+          />
+        </label>
+        <label className="text-sm sm:col-span-2">
+          <span className="es-label">{t('announcements.body')}</span>
+          <input
+            className="mt-1 w-full es-input"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+        </label>
+        <div className="sm:col-span-2 flex gap-2 pt-2">
+          <button type="submit" className="es-btn" disabled={busy}>
+            {busy ? t('common.loading') : t('common.create')}
+          </button>
+          <button
+            type="button"
+            className="es-btn es-btn--ghost"
+            onClick={() => navigate('/homework')}
+          >
+            {t('common.cancel')}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

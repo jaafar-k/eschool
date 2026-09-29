@@ -14,7 +14,7 @@ export class SemestersService {
 
   list(actor: AuthUser) {
     return this.prisma.semester.findMany({
-      where: { schoolId: actor.schoolId },
+      where: { schoolId: actor.schoolId, deletedAt: null },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
   }
@@ -35,7 +35,7 @@ export class SemestersService {
   async update(id: string, dto: UpdateSemesterDto, actor: AuthUser) {
     if (actor.role !== Role.ADMIN) throw new ForbiddenException();
     const existing = await this.prisma.semester.findFirst({
-      where: { id, schoolId: actor.schoolId },
+      where: { id, schoolId: actor.schoolId, deletedAt: null },
     });
     if (!existing) throw new NotFoundException('Semester not found');
 
@@ -57,10 +57,26 @@ export class SemestersService {
   async remove(id: string, actor: AuthUser) {
     if (actor.role !== Role.ADMIN) throw new ForbiddenException();
     const existing = await this.prisma.semester.findFirst({
-      where: { id, schoolId: actor.schoolId },
+      where: { id, schoolId: actor.schoolId, deletedAt: null },
     });
     if (!existing) throw new NotFoundException('Semester not found');
-    await this.prisma.semester.delete({ where: { id } });
+    await this.prisma.semester.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
     return { ok: true };
+  }
+
+  async bulkRemove(ids: string[], actor: AuthUser) {
+    if (actor.role !== Role.ADMIN) throw new ForbiddenException();
+    const result = await this.prisma.semester.updateMany({
+      where: {
+        id: { in: ids },
+        schoolId: actor.schoolId,
+        deletedAt: null,
+      },
+      data: { deletedAt: new Date() },
+    });
+    return { ok: true, count: result.count };
   }
 }

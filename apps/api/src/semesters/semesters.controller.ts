@@ -11,6 +11,7 @@ import {
 import { Role } from '@prisma/client';
 import { SemestersService } from './semesters.service';
 import { CreateSemesterDto, UpdateSemesterDto } from './dto';
+import { BulkIdsDto } from '../common/bulk-ids.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles, CurrentUser, AuthUser } from '../common/decorators';
@@ -29,6 +30,12 @@ export class SemestersController {
   @Roles(Role.ADMIN)
   create(@Body() dto: CreateSemesterDto, @CurrentUser() user: AuthUser) {
     return this.semesters.create(dto, user);
+  }
+
+  @Post('bulk-delete')
+  @Roles(Role.ADMIN)
+  bulkRemove(@Body() dto: BulkIdsDto, @CurrentUser() user: AuthUser) {
+    return this.semesters.bulkRemove(dto.ids, user);
   }
 
   @Patch(':id')

@@ -1,125 +1,189 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Users } from 'lucide-react';
 import { api, type User } from '../lib/api';
-
-const roles = ['ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] as const;
+import { PageHeader } from '../components/PageHeader';
+import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import {
+  BulkDeleteBar,
+  DeleteRowButton,
+  EditRowLink,
+  RowCheckbox,
+  SelectAllTh,
+} from '../components/BulkActions';
+import { useListQuery } from '../hooks/useListQuery';
+import { useRowSelection } from '../hooks/useRowSelection';
 
 export function UsersPage() {
   const { t } = useTranslation();
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({
-    email: '',
-    password: 'Password1',
-    firstName: '',
-    lastName: '',
-    role: 'STUDENT' as (typeof roles)[number],
-  });
 
   async function load() {
-    try {
-      setUsers(await api.users.list());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed');
-    }
+    setUsers(await api.users.list());
   }
 
   useEffect(() => {
-    void load();
+    load().catch((e) => setError(e instanceof Error ? e.message : 'Failed'));
   }, []);
 
-  async function onCreate(e: FormEvent) {
-    e.preventDefault();
-    setError('');
+  const searchKeys = useCallback(
+    (u: User) => [u.firstName, u.lastName, u.email, u.role],
+    [],
+  );
+  const getSortValue = useCallback((u: User, key: string) => {
+    switch (key) {
+      case 'name':
+        return `${u.firstName} ${u.lastName}`;
+      case 'email':
+        return u.email;
+      case 'role':
+        return u.role;
+      default:
+        return '';
+    }
+  }, []);
+  const filterFn = useCallback((u: User, f: string) => u.role === f, []);
+
+  const list = useListQuery({
+    items: users,
+    searchKeys,
+    filterFn,
+    getSortValue,
+    defaultSortKey: 'name',
+  });
+
+  const pageIds = useMemo(
+    () => list.pageItems.map((u) => u.id),
+    [list.pageItems],
+  );
+  const sel = useRowSelection(pageIds);
+
+  async function onDeactivate(id: string) {
+    if (!window.confirm(t('common.confirmDeactivate'))) return;
     try {
-      await api.users.create(form);
-      setForm({
-        email: '',
-        password: 'Password1',
-        firstName: '',
-        lastName: '',
-        role: 'STUDENT',
-      });
+      await api.users.remove(id);
+      sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Create failed');
+      setError(err instanceof Error ? err.message : 'Failed');
+    }
+  }
+
+  async function onBulkDeactivate() {
+    if (
+      !window.confirm(
+        t('common.confirmBulkDeactivate', { count: sel.selectedIds.length }),
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.users.bulkRemove(sel.selectedIds);
+      sel.clear();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
     }
   }
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-2xl font-semibold">{t('users.title')}</h1>
-      {error && <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
-
-      <form
-        onSubmit={onCreate}
-        className="es-card p-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        <h2 className="sm:col-span-2 lg:col-span-3 font-medium">{t('users.create')}</h2>
-        {(
-          [
-            ['firstName', 'users.firstName'],
-            ['lastName', 'users.lastName'],
-            ['email', 'users.email'],
-            ['password', 'users.password'],
-          ] as const
-        ).map(([key, labelKey]) => (
-          <label key={key} className="text-sm">
-            <span className="es-label">{t(labelKey)}</span>
-            <input
-              className="mt-1 w-full es-input"
-              value={form[key]}
-              onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-              required
-              type={key === 'password' ? 'password' : key === 'email' ? 'email' : 'text'}
-            />
-          </label>
-        ))}
-        <label className="text-sm">
-          <span className="es-label">{t('users.role')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={form.role}
-            onChange={(e) =>
-              setForm({ ...form, role: e.target.value as (typeof roles)[number] })
-            }
-          >
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="sm:col-span-2 lg:col-span-3">
-          <button
-            type="submit"
-            className="es-btn"
-          >
-            {t('common.create')}
-          </button>
-        </div>
-      </form>
-
+    <div>
+      <PageHeader
+        title={t('users.title')}
+        icon={Users}
+        createTo="/users/new"
+        createLabel={t('users.create')}
+      />
+      {error && <p className="es-error mb-4">{error}</p>}
+      <ListToolbar
+        query={list.query}
+        onQueryChange={list.setQuery}
+        searchPlaceholder={t('common.search')}
+        filter={list.filter}
+        onFilterChange={list.setFilter}
+        filterLabel={t('users.role')}
+        filterOptions={[
+          { value: '', label: t('common.all') },
+          { value: 'ADMIN', label: 'ADMIN' },
+          { value: 'TEACHER', label: 'TEACHER' },
+          { value: 'PARENT', label: 'PARENT' },
+          { value: 'STUDENT', label: 'STUDENT' },
+        ]}
+        page={list.page}
+        pageCount={list.pageCount}
+        total={list.total}
+        onPageChange={list.setPage}
+        pageSize={list.pageSize}
+      />
+      <BulkDeleteBar
+        selectedCount={sel.selectedIds.length}
+        onBulkDelete={onBulkDeactivate}
+        labelKey="common.deactivateSelected"
+      />
       <div className="es-table-wrap">
         <table className="w-full text-sm">
           <thead className="es-thead">
             <tr>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Role</th>
+              <SelectAllTh
+                checked={sel.allPageSelected}
+                indeterminate={sel.somePageSelected}
+                onChange={sel.toggleAllOnPage}
+              />
+              <SortableTh
+                label={t('common.name')}
+                sortKey="name"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('users.email')}
+                sortKey="email"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <SortableTh
+                label={t('users.role')}
+                sortKey="role"
+                activeKey={list.sortKey}
+                dir={list.sortDir}
+                onSort={list.toggleSort}
+              />
+              <th className="px-4 py-3">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
+            {list.pageItems.map((u) => (
               <tr key={u.id} className="es-tr">
-                <td className="px-4 py-3">
+                <RowCheckbox
+                  checked={sel.isSelected(u.id)}
+                  onChange={() => sel.toggle(u.id)}
+                />
+                <td className="px-4 py-3 font-medium">
                   {u.firstName} {u.lastName}
                 </td>
                 <td className="px-4 py-3">{u.email}</td>
                 <td className="px-4 py-3">{u.role}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <EditRowLink to={`/users/${u.id}/edit`} />
+                    <DeleteRowButton
+                      onClick={() => onDeactivate(u.id)}
+                      labelKey="common.deactivate"
+                    />
+                  </div>
+                </td>
               </tr>
             ))}
+            {list.total === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center es-muted">
+                  {t('common.noResults')}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
