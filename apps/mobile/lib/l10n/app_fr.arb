@@ -174,5 +174,26 @@
   "stepHint": "ex. Regarder la vidéo sur la loi de Hooke",
   "noSteps": "Aucune étape",
   "cannotPreviewFile": "Aperçu indisponible pour ce type de fichier",
-  "mediaLoadFailed": "Impossible de charger le média"
+  "mediaLoadFailed": "Impossible de charger le média",
+  "offlineBanner": "Hors ligne — données enregistrées affichées. Tirez pour actualiser une fois reconnecté.",
+  "timetableScope": "Afficher",
+  "myTeachingSessions": "Mes séances d’enseignement",
+  "sectionTimetable": "{section} — emploi du temps complet",
+  "@sectionTimetable": {
+    "placeholders": {
+      "section": { "type": "String" }
+    }
+  },
+  "prevWeek": "Semaine précédente",
+  "nextWeek": "Semaine suivante",
+  "room": "Salle",
+  "noSessionsThisWeek": "Aucune séance cette semaine",
+  "viewDay": "Jour",
+  "viewWeek": "Semaine",
+  "filters": "Filtres",
+  "filterView": "Affichage",
+  "filterUnfinishedOnly": "Non terminés seulement",
+  "filterUnfinishedOnlyHint": "Masquer les devoirs déjà marqués comme faits",
+  "resetFilters": "Réinitialiser",
+  "applyFilters": "Appliquer"
 }

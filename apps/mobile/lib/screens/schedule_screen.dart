@@ -4,41 +4,97 @@ import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../main.dart';
 import '../theme.dart';
-import '../widgets/list_search_bar.dart';
+import '../widgets/week_timetable.dart';
+
+/// Sentinel for "my sessions across all sections" in the teacher scope picker.
+const _kMineScope = '__mine__';
+
+enum _TimetableView { day, week }
 
 class ScheduleScreen extends StatefulWidget {
-  const ScheduleScreen({super.key, this.childId});
+  const ScheduleScreen({
+    super.key,
+    this.childId,
+    this.role = 'STUDENT',
+  });
 
   final String? childId;
+
+  /// STUDENT / PARENT / TEACHER — teachers get a my-sessions vs section picker.
+  final String role;
 
   @override
   State<ScheduleScreen> createState() => _ScheduleScreenState();
 }
 
 class _ScheduleScreenState extends State<ScheduleScreen> {
-  DateTime selected = DateTime.now();
-  Map<String, dynamic>? data;
+  _TimetableView view = _TimetableView.day;
+  late DateTime selected;
+  late DateTime weekStart;
+  List<Map<String, dynamic>> sessions = [];
+  List<Map<String, dynamic>> holidays = [];
   bool loading = true;
   String? error;
-  String query = '';
 
-  String get _dateParam {
-    final y = selected.year.toString().padLeft(4, '0');
-    final m = selected.month.toString().padLeft(2, '0');
-    final d = selected.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
-  }
+  /// Teacher scope: [_kMineScope] or a ClassRoom id.
+  String scope = _kMineScope;
+  List<Map<String, dynamic>> sections = [];
+  bool sectionsLoading = false;
+
+  bool get _isTeacher => widget.role == 'TEACHER';
 
   @override
   void initState() {
     super.initState();
+    selected = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
+    weekStart = mondayOf(selected);
+    if (_isTeacher) {
+      _loadSections();
+    }
     _load();
   }
 
   @override
   void didUpdateWidget(covariant ScheduleScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.childId != widget.childId) _load();
+    if (oldWidget.childId != widget.childId ||
+        oldWidget.role != widget.role) {
+      if (_isTeacher) _loadSections();
+      _load();
+    }
+  }
+
+  Future<void> _loadSections() async {
+    setState(() => sectionsLoading = true);
+    try {
+      final groups = await api.get('/classes/groups') as List<dynamic>;
+      final out = <Map<String, dynamic>>[];
+      for (final g in groups) {
+        final group = g as Map<String, dynamic>;
+        final groupName = group['name'] as String? ?? '';
+        for (final s in (group['sections'] as List? ?? [])) {
+          final section = Map<String, dynamic>.from(s as Map);
+          section['_groupName'] = groupName;
+          final name = section['name'] as String? ?? '';
+          section['_label'] =
+              groupName.isNotEmpty ? '$groupName · $name' : name;
+          out.add(section);
+        }
+      }
+      out.sort(
+        (a, b) =>
+            (a['_label'] as String).compareTo(b['_label'] as String),
+      );
+      if (mounted) setState(() => sections = out);
+    } catch (_) {
+      // Scope picker stays on "My sessions" if sections fail to load.
+    } finally {
+      if (mounted) setState(() => sectionsLoading = false);
+    }
   }
 
   Future<void> _load() async {
@@ -47,10 +103,61 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       error = null;
     });
     try {
-      final parts = <String>['date=$_dateParam'];
+      final DateTime from;
+      final DateTime to;
+      final String holidayFrom;
+      final String holidayTo;
+      if (view == _TimetableView.day) {
+        from = selected;
+        to = addDays(selected, 1);
+        holidayFrom = ymd(selected);
+        holidayTo = ymd(selected);
+      } else {
+        from = weekStart;
+        to = addDays(weekStart, 7);
+        holidayFrom = ymd(weekStart);
+        holidayTo = ymd(addDays(weekStart, 6));
+      }
+
+      final parts = <String>[
+        'from=${from.toUtc().toIso8601String()}',
+        'to=${to.toUtc().toIso8601String()}',
+        'kind=all',
+      ];
       if (widget.childId != null) parts.add('childId=${widget.childId}');
-      data = await api.get('/schedule?${parts.join('&')}')
+      String? holidayClassId;
+      if (_isTeacher) {
+        if (scope == _kMineScope) {
+          parts.add('myCourses=true');
+        } else {
+          parts.add('classId=$scope');
+          parts.add('myCourses=false');
+          holidayClassId = scope;
+        }
+      }
+
+      final holidayQs = <String>[
+        'from=$holidayFrom',
+        'to=$holidayTo',
+      ];
+      if (holidayClassId != null) {
+        holidayQs.add('classId=$holidayClassId');
+      }
+
+      final schedule = await api.get('/schedule?${parts.join('&')}')
           as Map<String, dynamic>;
+      sessions = ((schedule['sessions'] as List?) ?? [])
+          .cast<Map<String, dynamic>>();
+
+      try {
+        final holidayList =
+            await api.get('/schedule/holidays?${holidayQs.join('&')}');
+        holidays = holidayList is List
+            ? holidayList.cast<Map<String, dynamic>>()
+            : <Map<String, dynamic>>[];
+      } catch (_) {
+        holidays = [];
+      }
     } catch (e) {
       error = e.toString().replaceFirst('Exception: ', '');
     } finally {
@@ -58,53 +165,255 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }
   }
 
-  void _shift(int days) {
+  void _setView(_TimetableView next) {
+    if (next == view) return;
     setState(() {
-      selected = selected.add(Duration(days: days));
+      view = next;
+      if (next == _TimetableView.week) {
+        weekStart = mondayOf(selected);
+      } else {
+        // Keep the focused day inside the week we were browsing.
+        final weekEnd = addDays(weekStart, 6);
+        if (selected.isBefore(weekStart) || selected.isAfter(weekEnd)) {
+          selected = weekStart;
+        }
+      }
+    });
+    _load();
+  }
+
+  void _shift(int delta) {
+    setState(() {
+      if (view == _TimetableView.day) {
+        selected = addDays(selected, delta);
+        weekStart = mondayOf(selected);
+      } else {
+        weekStart = addDays(weekStart, delta * 7);
+        selected = weekStart;
+      }
     });
     _load();
   }
 
   Future<void> _pickDate() async {
+    final initial =
+        view == _TimetableView.day ? selected : weekStart;
     final picked = await showDatePicker(
       context: context,
       firstDate: DateTime.now().subtract(const Duration(days: 60)),
       lastDate: DateTime.now().add(const Duration(days: 120)),
-      initialDate: selected,
+      initialDate: initial,
     );
     if (picked != null) {
-      setState(() => selected = picked);
+      setState(() {
+        selected = DateTime(picked.year, picked.month, picked.day);
+        weekStart = mondayOf(selected);
+      });
       await _load();
     }
   }
 
-  bool _isNow(Map<String, dynamic> s) {
-    try {
-      final start = DateTime.parse(s['startsAt'] as String).toLocal();
-      final end = DateTime.parse(s['endsAt'] as String).toLocal();
-      final now = DateTime.now();
-      return !now.isBefore(start) && now.isBefore(end);
-    } catch (_) {
-      return false;
-    }
+  bool get _isToday {
+    final now = DateTime.now();
+    return ymd(selected) == ymd(now);
+  }
+
+  bool get _isThisWeek {
+    return ymd(weekStart) == ymd(mondayOf(DateTime.now()));
+  }
+
+  String _classLabel(Map<String, dynamic> s) => classLabelOf(s);
+
+  void _showSession(Map<String, dynamic> s) {
+    final l10n = AppLocalizations.of(context)!;
+    final isBreak = s['kind'] == 'BREAK';
+    final subject = s['subject'] as String? ?? '';
+    final courseName = s['course']?['name'] as String? ?? '';
+    final room = s['room'] as String? ?? '';
+    final classLabel = _classLabel(s);
+    final start = DateTime.parse(s['startsAt'] as String).toLocal();
+    final muted = context.mutedInk;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.section,
+            0,
+            AppSpace.section,
+            AppSpace.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    isBreak
+                        ? Icons.coffee_outlined
+                        : Icons.menu_book_outlined,
+                    size: 20,
+                    color: muted,
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Text(
+                      s['title'] as String? ?? '',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.md),
+              Text(
+                '${DateFormat.EEEE().add_MMMd().format(start)}'
+                ' · ${formatTime(s['startsAt'] as String)}'
+                '–${formatTime(s['endsAt'] as String)}',
+                style: TextStyle(fontSize: 13.5, color: muted),
+              ),
+              if (!isBreak && courseName.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(courseName, style: TextStyle(color: muted)),
+              ],
+              if (!isBreak && subject.isNotEmpty && subject != courseName) ...[
+                const SizedBox(height: 4),
+                Text(subject, style: TextStyle(color: muted)),
+              ],
+              if (classLabel.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(classLabel, style: TextStyle(color: muted)),
+              ],
+              if (room.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '${l10n.room}: $room',
+                  style: TextStyle(color: muted),
+                ),
+              ],
+              const SizedBox(height: AppSpace.section),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(l10n.cancel),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final label = formatDayHeader(
-      _dateParam,
+    final muted = context.mutedInk;
+    final primary = Theme.of(context).colorScheme.primary;
+    final showClass = _isTeacher && scope == _kMineScope;
+    final weekEnd = addDays(weekStart, 6);
+    final weekLabel =
+        '${DateFormat.MMMd().format(weekStart)} – ${DateFormat.MMMd().format(weekEnd)}';
+    final dayLabel = formatDayHeader(
+      ymd(selected),
       todayLabel: l10n.today,
       tomorrowLabel: l10n.tomorrow,
     );
-    final muted = context.mutedInk;
 
     return Column(
       children: [
+        if (_isTeacher)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.page,
+              AppSpace.md,
+              AppSpace.page,
+              0,
+            ),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey('scope-$scope-${sections.length}'),
+              initialValue: scope,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: l10n.timetableScope,
+                prefixIcon: const Icon(Icons.filter_list_rounded, size: 20),
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: _kMineScope,
+                  child: Text(
+                    l10n.myTeachingSessions,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                ...sections.map(
+                  (s) => DropdownMenuItem(
+                    value: s['id'] as String,
+                    child: Text(
+                      l10n.sectionTimetable(s['_label'] as String),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+              onChanged: sectionsLoading
+                  ? null
+                  : (v) {
+                      if (v == null) return;
+                      setState(() => scope = v);
+                      _load();
+                    },
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.page,
+            AppSpace.md,
+            AppSpace.page,
+            0,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<_TimetableView>(
+                  segments: [
+                    ButtonSegment(
+                      value: _TimetableView.day,
+                      label: Text(l10n.viewDay),
+                      icon: const Icon(Icons.view_day_outlined, size: 18),
+                    ),
+                    ButtonSegment(
+                      value: _TimetableView.week,
+                      label: Text(l10n.viewWeek),
+                      icon: const Icon(Icons.view_week_outlined, size: 18),
+                    ),
+                  ],
+                  selected: {view},
+                  onSelectionChanged: (s) => _setView(s.first),
+                  style: ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return primary;
+                      }
+                      return muted;
+                    }),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpace.sm,
-            AppSpace.md,
+            AppSpace.sm,
             AppSpace.sm,
             AppSpace.sm,
           ),
@@ -114,6 +423,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 onPressed: () => _shift(-1),
                 icon: const Icon(Icons.chevron_left_rounded),
                 color: muted,
+                tooltip: view == _TimetableView.day
+                    ? null
+                    : l10n.prevWeek,
               ),
               Expanded(
                 child: InkWell(
@@ -122,7 +434,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   child: Column(
                     children: [
                       Text(
-                        label,
+                        view == _TimetableView.day ? dayLabel : l10n.thisWeek,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 14.5,
@@ -130,7 +442,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         ),
                       ),
                       Text(
-                        DateFormat.yMMMd().format(selected),
+                        view == _TimetableView.day
+                            ? DateFormat.yMMMd().format(selected)
+                            : weekLabel,
                         style: TextStyle(fontSize: 12, color: muted),
                       ),
                     ],
@@ -141,19 +455,25 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 onPressed: () => _shift(1),
                 icon: const Icon(Icons.chevron_right_rounded),
                 color: muted,
+                tooltip: view == _TimetableView.day
+                    ? null
+                    : l10n.nextWeek,
               ),
-              IconButton(
-                onPressed: _pickDate,
-                icon: const Icon(Icons.calendar_month_outlined, size: 22),
-                color: muted,
-                tooltip: l10n.pickDate,
+              TextButton(
+                onPressed: (view == _TimetableView.day ? _isToday : _isThisWeek)
+                    ? null
+                    : () {
+                        final now = DateTime.now();
+                        setState(() {
+                          selected = DateTime(now.year, now.month, now.day);
+                          weekStart = mondayOf(selected);
+                        });
+                        _load();
+                      },
+                child: Text(l10n.today),
               ),
             ],
           ),
-        ),
-        ListSearchBar(
-          value: query,
-          onChanged: (v) => setState(() => query = v),
         ),
         const Divider(height: 1),
         Expanded(
@@ -161,110 +481,50 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ? const Center(child: CircularProgressIndicator())
               : error != null
                   ? Center(
-                      child: Text(error!,
-                          style: const TextStyle(color: AppColors.coral)))
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpace.page),
+                        child: Text(
+                          error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.coral),
+                        ),
+                      ),
+                    )
                   : RefreshIndicator(
-                      onRefresh: _load,
-                      child: _buildList(l10n),
+                      onRefresh: () async {
+                        if (_isTeacher) await _loadSections();
+                        await _load();
+                      },
+                      child: sessions.isEmpty && holidays.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                EmptyHint(
+                                  view == _TimetableView.day
+                                      ? l10n.noSessionsToday
+                                      : l10n.noSessionsThisWeek,
+                                  icon: Icons.event_busy_rounded,
+                                ),
+                              ],
+                            )
+                          : view == _TimetableView.day
+                              ? DayTimetable(
+                                  day: selected,
+                                  sessions: sessions,
+                                  holidays: holidays,
+                                  showClassOnBlock: showClass,
+                                  onSessionTap: _showSession,
+                                )
+                              : WeekTimetable(
+                                  weekStart: weekStart,
+                                  sessions: sessions,
+                                  holidays: holidays,
+                                  showClassOnBlock: showClass,
+                                  onSessionTap: _showSession,
+                                ),
                     ),
         ),
       ],
-    );
-  }
-
-  Widget _buildList(AppLocalizations l10n) {
-    final all = ((data?['sessions'] as List?) ?? []).cast<Map<String, dynamic>>();
-    final sessions = all.where((s) {
-      return matchesSearch(query, [
-        s['title'] as String?,
-        s['subject'] as String?,
-        s['room'] as String?,
-        s['course']?['name'] as String?,
-        s['class']?['name'] as String?,
-      ]);
-    }).toList();
-    if (sessions.isEmpty) {
-      return ListView(
-        children: [
-          EmptyHint(
-            l10n.noSessionsToday,
-            icon: Icons.event_busy_rounded,
-          ),
-        ],
-      );
-    }
-    final primary = Theme.of(context).colorScheme.primary;
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 28),
-      itemCount: sessions.length,
-      itemBuilder: (context, i) {
-        final s = sessions[i];
-        final subject = s['subject'] as String? ?? '';
-        final color = AppColors.forSubject(subject);
-        final room = s['room'] as String? ?? '';
-        final now = _isNow(s);
-        return ColoredBox(
-          color: now
-              ? primary.withValues(alpha: context.isDark ? 0.12 : 0.06)
-              : Colors.transparent,
-          child: DenseListRow(
-            accent: color,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 52,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        formatTime(s['startsAt'] as String),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: now ? primary : context.ink,
-                        ),
-                      ),
-                      Text(
-                        formatTime(s['endsAt'] as String),
-                        style: TextStyle(
-                          color: context.mutedInk,
-                          fontSize: 11.5,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s['title'] as String,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        [subject, if (room.isNotEmpty) room].join(' · '),
-                        style: TextStyle(
-                          color: context.mutedInk,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }

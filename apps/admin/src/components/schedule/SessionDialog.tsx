@@ -9,13 +9,26 @@ import {
 } from '../../lib/api';
 import { toLocalInput } from '../../lib/calendar';
 
-export type CourseOpt = { id: string; name: string; classId: string };
+export type CourseOpt = {
+  id: string;
+  name: string;
+  classId: string;
+  teacherId?: string;
+};
+
+export type ClassOpt = {
+  id: string;
+  name: string;
+  group?: { id: string; name: string } | null;
+};
 
 type Props = {
   classId: string;
   classLabel: string;
-  /** Courses of the selected class. */
+  /** Courses available in the dialog (section or teacher-scoped). */
   courses: CourseOpt[];
+  /** When set, show a class picker (teacher view / cross-section create). */
+  classOptions?: ClassOpt[];
   /** Editing an existing session when set. */
   session?: ScheduleSession | null;
   /** Prefill for new sessions. */
@@ -26,6 +39,7 @@ type Props = {
 
 type FormState = {
   kind: ScheduleSessionKind;
+  classId: string;
   courseId: string;
   title: string;
   subject: string;
@@ -37,10 +51,12 @@ type FormState = {
 function initialForm(
   session: ScheduleSession | null | undefined,
   initial: Props['initial'],
+  fallbackClassId: string,
 ): FormState {
   if (session) {
     return {
       kind: session.kind ?? 'LESSON',
+      classId: session.classId,
       courseId: session.courseId ?? '',
       title: session.title,
       subject: session.subject,
@@ -53,6 +69,7 @@ function initialForm(
   const end = initial?.endsAt ?? new Date(start.getTime() + 60 * 60000);
   return {
     kind: initial?.kind ?? 'LESSON',
+    classId: fallbackClassId,
     courseId: '',
     title: '',
     subject: '',
@@ -66,6 +83,7 @@ export function SessionDialog({
   classId,
   classLabel,
   courses,
+  classOptions,
   session,
   initial,
   onClose,
@@ -74,12 +92,16 @@ export function SessionDialog({
   const { t } = useTranslation();
   const formId = useId();
   const [form, setForm] = useState<FormState>(() =>
-    initialForm(session, initial),
+    initialForm(session, initial, classId),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isBreak = form.kind === 'BREAK';
   const isEdit = !!session;
+  const pickClass = !!classOptions?.length && !isEdit;
+  const visibleCourses = pickClass
+    ? courses.filter((c) => !form.classId || c.classId === form.classId)
+    : courses;
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -108,10 +130,17 @@ export function SessionDialog({
       setError(t('schedule.endAfterStart'));
       return;
     }
+    const course = courses.find((c) => c.id === form.courseId);
+    const resolvedClassId =
+      form.classId || course?.classId || classId;
+    if (!resolvedClassId) {
+      setError(t('schedule.sectionRequired'));
+      return;
+    }
     setBusy(true);
     setError('');
     const payload = {
-      classId,
+      classId: resolvedClassId,
       kind: form.kind,
       title: form.title.trim(),
       startsAt: startsAt.toISOString(),
@@ -208,8 +237,35 @@ export function SessionDialog({
               </button>
             ))}
           </div>
-          <span className="text-xs es-muted">{classLabel}</span>
+          <span className="text-xs es-muted">
+            {pickClass ? t('schedule.pickSectionHint') : classLabel}
+          </span>
         </div>
+
+        {pickClass ? (
+          <label className="text-sm sm:col-span-2">
+            <span className="es-label">{t('classes.section')}</span>
+            <select
+              className="mt-1 w-full es-input"
+              value={form.classId}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  classId: e.target.value,
+                  courseId: '',
+                }))
+              }
+              required
+            >
+              <option value="">—</option>
+              {classOptions!.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.group ? `${c.group.name} · ${c.name}` : c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
 
         {isBreak ? (
           <label className="text-sm sm:col-span-2">
@@ -235,13 +291,14 @@ export function SessionDialog({
                   setForm((f) => ({
                     ...f,
                     courseId,
+                    ...(course ? { classId: course.classId } : {}),
                     ...(course && !f.title ? { title: course.name } : {}),
                     ...(course && !f.subject ? { subject: course.name } : {}),
                   }));
                 }}
               >
                 <option value="">—</option>
-                {courses.map((c) => (
+                {visibleCourses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>

@@ -1,6 +1,8 @@
 # eSchool architecture
 
 > **Living document.** Maintainers must update this file whenever architecture, major libraries, domain models, endpoint groups, or cross-cutting patterns change so it always reflects the current codebase.
+>
+> **Feature backlog:** open product gaps live in [`GAPS.md`](GAPS.md). When shipping a gap, remove it there, add a [`CHANGELOG.md`](../CHANGELOG.md) entry, and update this file (and [`DESIGN.md`](DESIGN.md) if UI patterns change).
 
 ---
 
@@ -19,7 +21,8 @@ eschool/
 ├── docker-compose.yml   Optional Postgres 16
 └── docs/
     ├── ARCHITECTURE.md  ← this file
-    └── DESIGN.md          Shared UI design system (mobile + admin)
+    ├── DESIGN.md          Shared UI design system (mobile + admin)
+    └── GAPS.md            Open feature gaps (living plan)
 ```
 
 | Piece | Role |
@@ -235,9 +238,9 @@ lib/
 
 **Student / parent drawer:** Settings · Grades · Attendance · Announcements · Sign out  
 
-**Teacher tabs:** Home · Homework · Courses · Classes · Messages  
+**Teacher tabs:** Home · Homework · Courses · Timetable · Messages  
 
-**Teacher drawer / actions:** Settings · Grades · Attendance · Announcements · Sign out; FAB on Homework to add assignments  
+**Teacher drawer / actions:** My classes · Settings · Grades · Attendance · Announcements · Sign out; FAB on Homework to add assignments. Timetable defaults to the teacher’s own sessions across sections; a scope picker can switch to a section’s full timetable.  
 
 Teacher homework detail: edit, attachments, comments, per-student completion status. Class detail: enrolled students + upcoming sessions for courses they teach. Search on list pages (homework, courses, classes, timetable, messages, grades, attendance, announcements).
 
@@ -255,7 +258,7 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 ### API client
 
-`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`.
+`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`. Successful GET JSON responses are cached in SharedPreferences (LRU, size-capped — no `path_provider` dependency for offline mode). Pages still refresh from the network when opened; if the server is unreachable, the last cached body for that path is returned and a light offline banner is shown. Mutations are not queued offline.
 
 ---
 
@@ -394,5 +397,8 @@ Ensure the API is running and CORS remains enabled (`origin: true` in `main.ts`)
 ## Related
 
 - Root [README.md](../README.md) — quick start and demo accounts
+- [CHANGELOG.md](../CHANGELOG.md) — shipped changes
+- [GAPS.md](GAPS.md) — open feature gaps / build plan
+- [DESIGN.md](DESIGN.md) — shared UI design system
 - Prisma schema: `apps/api/prisma/schema.prisma`
 - Seed: `apps/api/prisma/seed.ts`

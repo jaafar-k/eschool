@@ -214,5 +214,26 @@
   "stepHint": "e.g. Watch the video about Hooke's Law",
   "noSteps": "No steps yet",
   "cannotPreviewFile": "Preview not available for this file type",
-  "mediaLoadFailed": "Couldn’t load media"
+  "mediaLoadFailed": "Couldn’t load media",
+  "offlineBanner": "You’re offline — showing saved data. Pull to refresh when back online.",
+  "timetableScope": "Show",
+  "myTeachingSessions": "My teaching sessions",
+  "sectionTimetable": "{section} — full timetable",
+  "@sectionTimetable": {
+    "placeholders": {
+      "section": { "type": "String" }
+    }
+  },
+  "prevWeek": "Previous week",
+  "nextWeek": "Next week",
+  "room": "Room",
+  "noSessionsThisWeek": "No sessions this week",
+  "viewDay": "Day",
+  "viewWeek": "Week",
+  "filters": "Filters",
+  "filterView": "View",
+  "filterUnfinishedOnly": "Unfinished only",
+  "filterUnfinishedOnlyHint": "Hide assignments you’ve already marked done",
+  "resetFilters": "Reset",
+  "applyFilters": "Apply"
 }

@@ -190,7 +190,7 @@
   },
   "schedule": {
     "title": "Emploi du temps",
-    "subtitle": "Séances par section de classe",
+    "subtitle": "Séances par section ou par enseignant",
     "create": "Ajouter une séance",
     "edit": "Modifier la séance",
     "room": "Salle",
@@ -226,7 +226,15 @@
     "endAfterStart": "L'heure de fin doit être après l'heure de début",
     "addAt": "Ajouter une séance le",
     "noClasses": "Créez d'abord une section de classe pour établir son emploi du temps.",
-    "calendarHint": "Cliquez sur un créneau vide pour ajouter une séance, sur une séance pour la modifier, ou sur l'en-tête d'un jour pour le marquer férié."
+    "noTeachers": "Aucun enseignant — créez des comptes enseignants pour voir leurs séances.",
+    "calendarHint": "Cliquez sur un créneau vide pour ajouter une séance, sur une séance pour la modifier, ou sur l'en-tête d'un jour pour le marquer férié.",
+    "teacherCalendarHint": "Séances de cet enseignant sur toutes les sections. Cliquez une séance pour la modifier, ou un créneau vide pour en ajouter une (vous choisirez la section).",
+    "viewBy": "Afficher",
+    "viewSection": "Section",
+    "viewTeacher": "Enseignant",
+    "sectionRequired": "Choisissez une section",
+    "pickSectionHint": "Choisissez la section de cette séance",
+    "holidayNeedsSection": "Passez en vue Section pour marquer des jours fériés de classe"
   },
   "branding": {
     "title": "Identité de l'école",

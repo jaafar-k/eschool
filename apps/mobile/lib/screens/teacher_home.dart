@@ -5,6 +5,7 @@ import '../locale_branding.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/keep_alive_page.dart';
+import '../widgets/offline_banner.dart';
 import 'announcements_screen.dart';
 import 'assignment_detail_screen.dart';
 import 'attendance_screen.dart';
@@ -14,6 +15,7 @@ import 'grades_screen.dart';
 import 'homework_calendar_screen.dart';
 import 'login_screen.dart';
 import 'messages_list_screen.dart';
+import 'schedule_screen.dart';
 import 'settings_screen.dart';
 import 'teacher_classes_screen.dart';
 
@@ -135,6 +137,22 @@ class _TeacherHomeState extends State<TeacherHome> {
               ),
             ),
             const Divider(height: 1),
+            _menuTile(
+              icon: Icons.class_outlined,
+              title: l10n.myClasses,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      backgroundColor:
+                          Theme.of(context).scaffoldBackgroundColor,
+                      appBar: AppBar(title: Text(l10n.myClasses)),
+                      body: TeacherClassesScreen(userId: userId ?? ''),
+                    ),
+                  ),
+                );
+              },
+            ),
             _menuTile(
               icon: Icons.settings_outlined,
               title: l10n.settings,
@@ -351,6 +369,7 @@ class _TeacherHomeState extends State<TeacherHome> {
                           ),
                         ],
                       ),
+                      const OfflineBanner(),
                       if (error != null)
                         Padding(
                           padding: const EdgeInsets.all(AppSpace.page),
@@ -383,9 +402,9 @@ class _TeacherHomeState extends State<TeacherHome> {
                 label: l10n.tabCourses,
               ),
               navDest(
-                icon: Icons.class_outlined,
-                selectedIcon: Icons.class_rounded,
-                label: l10n.myClasses,
+                icon: Icons.calendar_month_outlined,
+                selectedIcon: Icons.calendar_month_rounded,
+                label: l10n.tabTimetable,
               ),
               navDest(
                 icon: Icons.chat_bubble_outline_rounded,
@@ -412,6 +431,7 @@ class _TeacherHomeState extends State<TeacherHome> {
       onPageChanged: _onPageChanged,
       children: [
         KeepAlivePage(
+          key: const ValueKey('teacher-tab-home'),
           child: TeacherDashboard(
             focus: focus,
             onRefresh: _load,
@@ -419,6 +439,7 @@ class _TeacherHomeState extends State<TeacherHome> {
           ),
         ),
         KeepAlivePage(
+          key: const ValueKey('teacher-tab-homework'),
           child: HomeworkCalendarScreen(
             role: 'TEACHER',
             userId: userId,
@@ -426,15 +447,19 @@ class _TeacherHomeState extends State<TeacherHome> {
           ),
         ),
         KeepAlivePage(
+          key: const ValueKey('teacher-tab-courses'),
           child: CoursesScreen(
             role: 'TEACHER',
             userId: userId,
           ),
         ),
+        // Timetable replaces the old My classes tab (classes live in the menu).
         KeepAlivePage(
-          child: TeacherClassesScreen(userId: userId ?? ''),
+          key: const ValueKey('teacher-tab-timetable'),
+          child: ScheduleScreen(role: 'TEACHER'),
         ),
         KeepAlivePage(
+          key: const ValueKey('teacher-tab-messages'),
           child: MessagesListScreen(
             user: widget.user,
             embedded: true,

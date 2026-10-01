@@ -1,8 +1,10 @@
 # eSchool design system
 
 > **Living document.** Update this when palette, spacing, list patterns, or branding rules change. Mobile (`apps/mobile`) and admin (`apps/admin`) both implement these tokens and patterns.
+>
+> Product gaps (including branding upload) are tracked in [`GAPS.md`](GAPS.md); ship notes go in [`CHANGELOG.md`](../CHANGELOG.md).
 
-Applies to **Flutter mobile** and **React admin web**. Product branding (school name, logo, primary/secondary hex) is per-school; the shell stays cool-neutral so brand color reads as an **accent**, not a full theme wash.
+Applies to **Flutter mobile** and **React admin web**. Product branding (school name, logo URL, primary/secondary hex) is per-school; the shell stays cool-neutral so brand color reads as an **accent**, not a full theme wash. **Logo is URL-only today** (no file upload yet — see GAPS `T6`).
 
 ---
 

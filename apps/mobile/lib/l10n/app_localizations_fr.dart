@@ -495,4 +495,56 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mediaLoadFailed => 'Impossible de charger le média';
+
+  @override
+  String get offlineBanner =>
+      'Hors ligne — données enregistrées affichées. Tirez pour actualiser une fois reconnecté.';
+
+  @override
+  String get timetableScope => 'Afficher';
+
+  @override
+  String get myTeachingSessions => 'Mes séances d’enseignement';
+
+  @override
+  String sectionTimetable(String section) {
+    return '$section — emploi du temps complet';
+  }
+
+  @override
+  String get prevWeek => 'Semaine précédente';
+
+  @override
+  String get nextWeek => 'Semaine suivante';
+
+  @override
+  String get room => 'Salle';
+
+  @override
+  String get noSessionsThisWeek => 'Aucune séance cette semaine';
+
+  @override
+  String get viewDay => 'Jour';
+
+  @override
+  String get viewWeek => 'Semaine';
+
+  @override
+  String get filters => 'Filtres';
+
+  @override
+  String get filterView => 'Affichage';
+
+  @override
+  String get filterUnfinishedOnly => 'Non terminés seulement';
+
+  @override
+  String get filterUnfinishedOnlyHint =>
+      'Masquer les devoirs déjà marqués comme faits';
+
+  @override
+  String get resetFilters => 'Réinitialiser';
+
+  @override
+  String get applyFilters => 'Appliquer';
 }
