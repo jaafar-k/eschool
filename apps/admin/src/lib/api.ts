@@ -321,6 +321,15 @@ export const api = {
   attendance: {
     list: (params?: string) =>
       request(`/attendance${params ? `?${params}` : ''}`),
+    create: (data: {
+      classId: string;
+      date: string;
+      records: { studentId: string; status: string }[];
+    }) =>
+      request('/attendance/sessions', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
     remove: (id: string) => request(`/attendance/${id}`, { method: 'DELETE' }),
     bulkRemove: (ids: string[]) =>
       request('/attendance/bulk-delete', {
