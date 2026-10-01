@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT';
+export type Role = 'ADMIN' | 'ORG_ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT';
 export type AssignmentType = 'HOMEWORK' | 'TEST';
 
 export type FocusFeed = {

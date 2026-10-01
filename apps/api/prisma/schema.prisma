@@ -9,6 +9,7 @@ datasource db {
 
 enum Role {
   ADMIN
+  ORG_ADMIN
   TEACHER
   PARENT
   STUDENT
@@ -41,19 +42,35 @@ enum CommentTargetType {
   ASSIGNMENT
 }
 
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  schools   School[]
+}
+
+/** A school branch / campus under an Organization. Data (users, classes, courses, …) is scoped by this id. */
 model School {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   name           String
-  timezone       String   @default("UTC")
+  /** Short branch code, e.g. DTN */
+  code           String?
+  /** City / area label for the branch */
+  area           String?
+  timezone       String       @default("UTC")
   logoUrl        String?
   primaryColor   String?  // hex, e.g. #1A6B7A
   secondaryColor String?  // hex
-  createdAt      DateTime @default(now())
+  createdAt      DateTime     @default(now())
   users          User[]
   classes        ClassRoom[]
   classGroups    ClassGroup[]
   semesters      Semester[]
   holidays       ScheduleHoliday[]
+
+  @@index([organizationId])
 }
 
 model Semester {
@@ -100,6 +117,7 @@ model User {
   messagesSent         Message[]
   attachmentsUploaded  Attachment[]
   commentsAuthored     Comment[]
+  commentsHidden       Comment[]           @relation("CommentHiddenBy")
 }
 
 model RefreshToken {
@@ -403,9 +421,15 @@ model Comment {
   body       String
   authorId   String
   author     User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  /** Set when an admin hides the comment from students/teachers/parents. */
+  hiddenAt   DateTime?
+  hiddenById String?
+  hiddenBy   User?             @relation("CommentHiddenBy", fields: [hiddenById], references: [id], onDelete: SetNull)
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt
 
   @@index([targetType, targetId])
   @@index([authorId])
+  @@index([hiddenAt])
+  @@index([createdAt])
 }

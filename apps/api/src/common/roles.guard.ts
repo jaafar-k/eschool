@@ -8,6 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { ROLES_KEY } from './decorators';
+import { isAdminRole } from './roles';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -20,7 +21,11 @@ export class RolesGuard implements CanActivate {
     ]);
     if (!required?.length) return true;
     const { user } = context.switchToHttp().getRequest();
-    return !!user && required.includes(user.role);
+    if (!user) return false;
+    if (required.includes(user.role)) return true;
+    // Organization admins inherit any endpoint that allows ADMIN
+    if (isAdminRole(user.role) && required.includes(Role.ADMIN)) return true;
+    return false;
   }
 }
 

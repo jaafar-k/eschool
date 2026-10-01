@@ -23,6 +23,7 @@ export function HomeworkCreatePage() {
     subject: '',
     classId: '',
     dueAt: '',
+    expectedMinutes: '',
   });
 
   useEffect(() => {
@@ -39,11 +40,17 @@ export function HomeworkCreatePage() {
     try {
       const dueAt = new Date(form.dueAt || tomorrowIso);
       dueAt.setUTCHours(12, 0, 0, 0);
-      await api.assignments.create({
-        ...form,
+      const minutes = form.expectedMinutes.trim();
+      const created = await api.assignments.create({
+        type: form.type,
+        title: form.title,
+        description: form.description,
+        subject: form.subject,
+        classId: form.classId,
         dueAt: dueAt.toISOString(),
+        ...(minutes ? { expectedMinutes: Number(minutes) } : {}),
       });
-      navigate('/homework');
+      navigate(`/homework/${created.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'));
     } finally {
@@ -105,6 +112,19 @@ export function HomeworkCreatePage() {
             value={form.subject}
             onChange={(e) => setForm({ ...form, subject: e.target.value })}
             required
+          />
+        </label>
+        <label className="text-sm">
+          <span className="es-label">{t('homework.expectedMinutes')}</span>
+          <input
+            className="mt-1 w-full es-input"
+            type="number"
+            min={1}
+            value={form.expectedMinutes}
+            onChange={(e) =>
+              setForm({ ...form, expectedMinutes: e.target.value })
+            }
+            placeholder={t('homework.expectedMinutesHint')}
           />
         </label>
         <label className="text-sm sm:col-span-2">

@@ -17,7 +17,9 @@ async function bootstrap() {
     }),
   );
   const uploads = path.join(process.cwd(), 'uploads');
+  const logos = path.join(uploads, 'logos');
   if (!fs.existsSync(uploads)) fs.mkdirSync(uploads, { recursive: true });
+  if (!fs.existsSync(logos)) fs.mkdirSync(logos, { recursive: true });
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();

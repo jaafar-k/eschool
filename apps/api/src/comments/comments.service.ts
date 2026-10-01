@@ -1,13 +1,23 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CommentTargetType, Role } from '@prisma/client';
+import { CommentTargetType, Prisma, Role } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import { teacherOwnsClassOrCourse } from '../common/teacher-access';
-import { CreateCommentDto, UpdateCommentDto } from './dto';
+import {
+  CreateCommentDto,
+  ModerationQueryDto,
+  UpdateCommentDto,
+} from './dto';
+import {
+  blockedWordsByLang,
+  findBlockedWords,
+} from './blocked-words';
 
 @Injectable()
 export class CommentsService {
@@ -18,7 +28,18 @@ export class CommentsService {
     firstName: true,
     lastName: true,
     role: true,
+    email: true,
   } as const;
+
+  private assertCleanBody(body: string) {
+    const hits = findBlockedWords(body);
+    if (hits.length === 0) return;
+    throw new BadRequestException({
+      message: `Comment blocked: inappropriate language detected`,
+      blockedWords: hits.slice(0, 5),
+      code: 'BLOCKED_LANGUAGE',
+    });
+  }
 
   async list(
     targetType: CommentTargetType,
@@ -27,7 +48,12 @@ export class CommentsService {
   ) {
     await this.assertCanAccess(targetType, targetId, actor);
     return this.prisma.comment.findMany({
-      where: { targetType, targetId },
+      where: {
+        targetType,
+        targetId,
+        // Admins see hidden comments on the target; others do not
+        ...(isAdminRole(actor.role) ? {} : { hiddenAt: null }),
+      },
       include: { author: { select: this.authorSelect } },
       orderBy: { createdAt: 'asc' },
     });
@@ -35,7 +61,7 @@ export class CommentsService {
 
   async create(dto: CreateCommentDto, actor: AuthUser) {
     await this.assertCanAccess(dto.targetType, dto.targetId, actor);
-    // Students, parents, teachers, admins can all comment
+    this.assertCleanBody(dto.body);
     return this.prisma.comment.create({
       data: {
         targetType: dto.targetType,
@@ -50,9 +76,10 @@ export class CommentsService {
   async update(id: string, dto: UpdateCommentDto, actor: AuthUser) {
     const comment = await this.prisma.comment.findUnique({ where: { id } });
     if (!comment) throw new NotFoundException('Comment not found');
-    if (comment.authorId !== actor.id && actor.role !== Role.ADMIN) {
+    if (comment.authorId !== actor.id && !isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
+    this.assertCleanBody(dto.body);
     return this.prisma.comment.update({
       where: { id },
       data: { body: dto.body.trim() },
@@ -65,7 +92,7 @@ export class CommentsService {
     if (!comment) throw new NotFoundException('Comment not found');
     if (
       comment.authorId !== actor.id &&
-      actor.role !== Role.ADMIN &&
+      !isAdminRole(actor.role) &&
       actor.role !== Role.TEACHER
     ) {
       throw new ForbiddenException();
@@ -73,8 +100,142 @@ export class CommentsService {
     if (actor.role === Role.TEACHER && comment.authorId !== actor.id) {
       await this.assertCanAccess(comment.targetType, comment.targetId, actor);
     }
+    if (isAdminRole(actor.role)) {
+      // ensure school scope
+      await this.assertCommentInSchool(comment.id, actor.schoolId);
+    }
     await this.prisma.comment.delete({ where: { id } });
     return { ok: true };
+  }
+
+  async setVisibility(id: string, hidden: boolean, actor: AuthUser) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    await this.assertCommentInSchool(id, actor.schoolId);
+    return this.prisma.comment.update({
+      where: { id },
+      data: hidden
+        ? { hiddenAt: new Date(), hiddenById: actor.id }
+        : { hiddenAt: null, hiddenById: null },
+      include: {
+        author: { select: this.authorSelect },
+        hiddenBy: {
+          select: { id: true, firstName: true, lastName: true },
+        },
+      },
+    });
+  }
+
+  async moderationList(query: ModerationQueryDto, actor: AuthUser) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+
+    const take = query.take ?? 100;
+    const visibility = (query.visibility || 'all').toLowerCase();
+    const q = query.q?.trim();
+
+    const where: Prisma.CommentWhereInput = {
+      author: { schoolId: actor.schoolId },
+      ...(query.targetType ? { targetType: query.targetType } : {}),
+      ...(visibility === 'hidden'
+        ? { hiddenAt: { not: null } }
+        : visibility === 'visible'
+          ? { hiddenAt: null }
+          : {}),
+      ...(query.from || query.to
+        ? {
+            createdAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lte: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
+      ...(q
+        ? {
+            OR: [
+              { body: { contains: q } },
+              { author: { firstName: { contains: q } } },
+              { author: { lastName: { contains: q } } },
+              { author: { email: { contains: q } } },
+            ],
+          }
+        : {}),
+    };
+
+    const rows = await this.prisma.comment.findMany({
+      where,
+      include: {
+        author: { select: this.authorSelect },
+        hiddenBy: {
+          select: { id: true, firstName: true, lastName: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+
+    // Enrich with target labels + blocked-word hits for triage
+    const enriched = await Promise.all(
+      rows.map(async (row) => {
+        const targetLabel = await this.resolveTargetLabel(
+          row.targetType,
+          row.targetId,
+        );
+        const blockedHits = findBlockedWords(row.body);
+        return {
+          ...row,
+          targetLabel,
+          blockedHits,
+          hasBlockedLanguage: blockedHits.length > 0,
+        };
+      }),
+    );
+
+    return enriched;
+  }
+
+  blockedWordsCatalog() {
+    return blockedWordsByLang();
+  }
+
+  private async assertCommentInSchool(id: string, schoolId: string) {
+    const row = await this.prisma.comment.findFirst({
+      where: { id, author: { schoolId } },
+      select: { id: true },
+    });
+    if (!row) throw new NotFoundException('Comment not found');
+  }
+
+  private async resolveTargetLabel(
+    targetType: CommentTargetType,
+    targetId: string,
+  ): Promise<string> {
+    if (targetType === CommentTargetType.ASSIGNMENT) {
+      const a = await this.prisma.assignment.findFirst({
+        where: { id: targetId },
+        select: { title: true, subject: true },
+      });
+      if (!a) return targetId;
+      return a.subject ? `${a.title} (${a.subject})` : a.title;
+    }
+    if (targetType === CommentTargetType.LESSON) {
+      const lesson = await this.prisma.lesson.findFirst({
+        where: { id: targetId },
+        select: {
+          title: true,
+          chapter: { select: { title: true, course: { select: { name: true } } } },
+        },
+      });
+      if (!lesson) return targetId;
+      return `${lesson.chapter.course.name} · ${lesson.chapter.title} · ${lesson.title}`;
+    }
+    if (targetType === CommentTargetType.CHAPTER) {
+      const ch = await this.prisma.chapter.findFirst({
+        where: { id: targetId },
+        select: { title: true, course: { select: { name: true } } },
+      });
+      if (!ch) return targetId;
+      return `${ch.course.name} · ${ch.title}`;
+    }
+    return targetId;
   }
 
   private async assertCanAccess(
@@ -90,7 +251,7 @@ export class CommentsService {
     });
     if (!cls) throw new NotFoundException('Target not found');
 
-    if (actor.role === Role.ADMIN) return;
+    if (isAdminRole(actor.role)) return;
 
     if (actor.role === Role.TEACHER) {
       const owned = await this.prisma.classRoom.findFirst({

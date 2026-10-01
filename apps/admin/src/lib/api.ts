@@ -5,7 +5,7 @@ export type User = {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT';
+  role: 'ADMIN' | 'ORG_ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT';
   schoolId: string;
   phone?: string | null;
 };
@@ -17,6 +17,17 @@ export type School = {
   logoUrl?: string | null;
   primaryColor?: string | null;
   secondaryColor?: string | null;
+  code?: string | null;
+  area?: string | null;
+  organizationId?: string;
+  organization?: { id: string; name: string };
+  _count?: { users?: number; classes?: number; classGroups?: number };
+};
+
+export type BranchesResponse = {
+  organization: { id: string; name: string };
+  activeSchoolId: string;
+  branches: School[];
 };
 
 export type ScheduleSessionKind = 'LESSON' | 'BREAK';
@@ -97,11 +108,44 @@ export const api = {
   me: () => request<User>('/auth/me'),
   schools: {
     mine: () => request<School>('/schools/mine'),
+    branches: () => request<BranchesResponse>('/schools'),
+    createBranch: (data: {
+      name: string;
+      code?: string;
+      area?: string;
+      timezone?: string;
+    }) =>
+      request<School>('/schools', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    switchBranch: (schoolId: string) =>
+      request<{ school: School; user: User }>('/schools/active', {
+        method: 'POST',
+        body: JSON.stringify({ schoolId }),
+      }),
     updateMine: (data: Partial<School>) =>
       request<School>('/schools/mine', {
         method: 'PATCH',
         body: JSON.stringify(data),
       }),
+    uploadLogo: async (file: File) => {
+      const token = localStorage.getItem('accessToken');
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch(`${API_BASE}/schools/mine/logo`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.message || `Upload failed (${res.status})`);
+      }
+      return res.json() as Promise<School>;
+    },
+    clearLogo: () =>
+      request<School>('/schools/mine/logo', { method: 'DELETE' }),
   },
   stats: () =>
     request<{
@@ -302,7 +346,20 @@ export const api = {
         classId: string;
         teacherId: string;
         teacher?: { id: string; firstName: string; lastName: string };
-        class?: { id: string; name: string };
+        class?: { id: string; name: string; group?: { name: string } | null };
+        chapters?: {
+          id: string;
+          courseId: string;
+          title: string;
+          sortOrder: number;
+          lessons: {
+            id: string;
+            chapterId: string;
+            title: string;
+            description: string;
+            sortOrder: number;
+          }[];
+        }[];
       }>(`/courses/${id}`),
     create: (data: Record<string, unknown>) =>
       request('/courses', { method: 'POST', body: JSON.stringify(data) }),
@@ -316,6 +373,35 @@ export const api = {
       request('/courses/bulk-delete', {
         method: 'POST',
         body: JSON.stringify({ ids }),
+      }),
+    addChapter: (courseId: string, data: { title: string; sortOrder?: number }) =>
+      request(`/courses/${courseId}/chapters`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    updateChapter: (
+      chapterId: string,
+      data: { title?: string; sortOrder?: number },
+    ) =>
+      request(`/courses/chapters/${chapterId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    addLesson: (
+      chapterId: string,
+      data: { title: string; description?: string; sortOrder?: number },
+    ) =>
+      request(`/courses/chapters/${chapterId}/lessons`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    updateLesson: (
+      lessonId: string,
+      data: { title?: string; description?: string; sortOrder?: number },
+    ) =>
+      request(`/courses/lessons/${lessonId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
       }),
   },
   attendance: {
@@ -339,9 +425,24 @@ export const api = {
   },
   announcements: {
     list: () => request<unknown[]>('/announcements'),
+    get: (id: string) =>
+      request<{
+        id: string;
+        classId: string;
+        title: string;
+        body: string;
+        createdAt: string;
+        class?: { id: string; name: string };
+        author?: { id: string; firstName: string; lastName: string };
+      }>(`/announcements/${id}`),
     create: (data: Record<string, unknown>) =>
       request('/announcements', {
         method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    update: (id: string, data: Record<string, unknown>) =>
+      request(`/announcements/${id}`, {
+        method: 'PATCH',
         body: JSON.stringify(data),
       }),
     remove: (id: string) =>
@@ -351,6 +452,45 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ ids }),
       }),
+  },
+  comments: {
+    moderation: (params?: string) =>
+      request<
+        {
+          id: string;
+          targetType: string;
+          targetId: string;
+          body: string;
+          createdAt: string;
+          hiddenAt?: string | null;
+          targetLabel?: string;
+          blockedHits?: string[];
+          hasBlockedLanguage?: boolean;
+          author?: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            email?: string;
+            role?: string;
+          };
+          hiddenBy?: {
+            id: string;
+            firstName: string;
+            lastName: string;
+          } | null;
+        }[]
+      >(`/comments/moderation${params ? `?${params}` : ''}`),
+    blockedWords: () =>
+      request<{ en: string[]; fr: string[]; ar: string[] }>(
+        '/comments/moderation/blocked-words',
+      ),
+    setVisibility: (id: string, hidden: boolean) =>
+      request(`/comments/${id}/visibility`, {
+        method: 'PATCH',
+        body: JSON.stringify({ hidden }),
+      }),
+    remove: (id: string) =>
+      request(`/comments/${id}`, { method: 'DELETE' }),
   },
   grades: {
     list: () => request<unknown[]>('/grades'),
@@ -491,11 +631,45 @@ export const api = {
           subject: string;
           dueAt: string;
           description?: string;
+          expectedMinutes?: number | null;
           class?: { name: string };
         }[]
       >(`/assignments${params ? `?${params}` : ''}`),
+    get: (id: string) =>
+      request<{
+        id: string;
+        type: string;
+        title: string;
+        description: string;
+        subject: string;
+        dueAt: string;
+        expectedMinutes?: number | null;
+        classId: string;
+        class?: { id: string; name: string; group?: { name: string } | null };
+        createdBy?: { id: string; firstName: string; lastName: string };
+        steps: {
+          id: string;
+          assignmentId: string;
+          body: string;
+          sortOrder: number;
+        }[];
+      }>(`/assignments/${id}`),
+    students: (id: string) =>
+      request<
+        {
+          student: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            email: string;
+          };
+          done: boolean;
+          submissionId: string | null;
+          updatedAt: string | null;
+        }[]
+      >(`/assignments/${id}/students`),
     create: (data: Record<string, unknown>) =>
-      request('/assignments', {
+      request<{ id: string }>('/assignments', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
@@ -510,6 +684,29 @@ export const api = {
       request('/assignments/bulk-delete', {
         method: 'POST',
         body: JSON.stringify({ ids }),
+      }),
+    addStep: (id: string, data: { body: string; sortOrder?: number }) =>
+      request(`/assignments/${id}/steps`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    updateStep: (
+      stepId: string,
+      data: { body?: string; sortOrder?: number },
+    ) =>
+      request(`/assignments/steps/${stepId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    removeStep: (stepId: string) =>
+      request(`/assignments/steps/${stepId}`, { method: 'DELETE' }),
+    setCompletion: (
+      id: string,
+      data: { done: boolean; studentId: string },
+    ) =>
+      request(`/assignments/${id}/completion`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
       }),
   },
   schedule: {

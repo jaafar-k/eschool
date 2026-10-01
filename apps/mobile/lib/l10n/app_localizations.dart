@@ -688,6 +688,60 @@ abstract class AppLocalizations {
   /// **'No attendance yet'**
   String get noAttendance;
 
+  /// No description provided for @takeAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Take attendance'**
+  String get takeAttendance;
+
+  /// No description provided for @saveAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Save attendance'**
+  String get saveAttendance;
+
+  /// No description provided for @attendanceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance saved'**
+  String get attendanceSaved;
+
+  /// No description provided for @attendanceEmptyRoster.
+  ///
+  /// In en, this message translates to:
+  /// **'No students in this class'**
+  String get attendanceEmptyRoster;
+
+  /// No description provided for @attendanceSetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Set all'**
+  String get attendanceSetAll;
+
+  /// No description provided for @attendancePresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get attendancePresent;
+
+  /// No description provided for @attendanceAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent'**
+  String get attendanceAbsent;
+
+  /// No description provided for @attendanceLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get attendanceLate;
+
+  /// No description provided for @attendanceExcused.
+  ///
+  /// In en, this message translates to:
+  /// **'Excused'**
+  String get attendanceExcused;
+
   /// No description provided for @classLabel.
   ///
   /// In en, this message translates to:

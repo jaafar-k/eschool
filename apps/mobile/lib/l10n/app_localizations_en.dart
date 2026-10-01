@@ -318,6 +318,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noAttendance => 'No attendance yet';
 
   @override
+  String get takeAttendance => 'Take attendance';
+
+  @override
+  String get saveAttendance => 'Save attendance';
+
+  @override
+  String get attendanceSaved => 'Attendance saved';
+
+  @override
+  String get attendanceEmptyRoster => 'No students in this class';
+
+  @override
+  String get attendanceSetAll => 'Set all';
+
+  @override
+  String get attendancePresent => 'Present';
+
+  @override
+  String get attendanceAbsent => 'Absent';
+
+  @override
+  String get attendanceLate => 'Late';
+
+  @override
+  String get attendanceExcused => 'Excused';
+
+  @override
   String get classLabel => 'Class';
 
   @override

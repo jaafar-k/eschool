@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import { CreateSemesterDto, UpdateSemesterDto } from './dto';
@@ -20,7 +21,7 @@ export class SemestersService {
   }
 
   async create(dto: CreateSemesterDto, actor: AuthUser) {
-    if (actor.role !== Role.ADMIN) throw new ForbiddenException();
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
     return this.prisma.semester.create({
       data: {
         schoolId: actor.schoolId,
@@ -33,7 +34,7 @@ export class SemestersService {
   }
 
   async update(id: string, dto: UpdateSemesterDto, actor: AuthUser) {
-    if (actor.role !== Role.ADMIN) throw new ForbiddenException();
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
     const existing = await this.prisma.semester.findFirst({
       where: { id, schoolId: actor.schoolId, deletedAt: null },
     });
@@ -55,7 +56,7 @@ export class SemestersService {
   }
 
   async remove(id: string, actor: AuthUser) {
-    if (actor.role !== Role.ADMIN) throw new ForbiddenException();
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
     const existing = await this.prisma.semester.findFirst({
       where: { id, schoolId: actor.schoolId, deletedAt: null },
     });
@@ -68,7 +69,7 @@ export class SemestersService {
   }
 
   async bulkRemove(ids: string[], actor: AuthUser) {
-    if (actor.role !== Role.ADMIN) throw new ForbiddenException();
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
     const result = await this.prisma.semester.updateMany({
       where: {
         id: { in: ids },

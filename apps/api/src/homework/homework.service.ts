@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AssignmentType, Role } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import {
@@ -133,11 +134,11 @@ export class HomeworkService {
   }
 
   async bulkRemove(ids: string[], actor: AuthUser) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
     const where =
-      actor.role === Role.ADMIN
+      isAdminRole(actor.role)
         ? {
             id: { in: ids },
             deletedAt: null,
@@ -247,7 +248,7 @@ export class HomeworkService {
       where: { id, deletedAt: null, class: { schoolId: actor.schoolId } },
     });
     if (!existing) throw new NotFoundException('Assignment not found');
-    if (actor.role === Role.ADMIN) return existing;
+    if (isAdminRole(actor.role)) return existing;
     if (actor.role === Role.TEACHER) {
       const cls = await this.prisma.classRoom.findFirst({
         where: {
@@ -324,7 +325,7 @@ export class HomeworkService {
         },
       });
       if (!cls) throw new ForbiddenException('Not your class');
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException('Teachers only');
     }
 
@@ -390,7 +391,7 @@ export class HomeworkService {
     if (query.type) where.type = query.type;
     if (query.subject) where.subject = query.subject;
     if (
-      (actor.role === Role.TEACHER || actor.role === Role.ADMIN) &&
+      (actor.role === Role.TEACHER || isAdminRole(actor.role)) &&
       (query.mine === 'true' || query.mine === '1')
     ) {
       where.createdById = actor.id;

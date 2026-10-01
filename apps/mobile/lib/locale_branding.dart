@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'config.dart';
 
 const _localeKey = 'eschool_locale';
 const _schoolNameKey = 'eschool_school_name';
@@ -35,6 +36,15 @@ class BrandingController extends ChangeNotifier {
   Color primary = defaultPrimary;
   Color secondary = defaultSecondary;
 
+  /// Resolve API-relative logo paths (e.g. `/api/v1/public/logos/…`) for Image.network.
+  String? resolveMediaUrl(String? url) {
+    if (url == null || url.isEmpty) return null;
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    if (!url.startsWith('/')) return url;
+    final origin = kApiBaseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '');
+    return '$origin$url';
+  }
+
   Color _parseHex(String? hex, Color fallback) {
     if (hex == null || hex.isEmpty) return fallback;
     var h = hex.replaceFirst('#', '');
@@ -56,7 +66,7 @@ class BrandingController extends ChangeNotifier {
   Future<void> hydrate() async {
     final prefs = await SharedPreferences.getInstance();
     schoolName = prefs.getString(_schoolNameKey);
-    logoUrl = prefs.getString(_logoUrlKey);
+    logoUrl = resolveMediaUrl(prefs.getString(_logoUrlKey));
     primary = _parseHex(prefs.getString(_primaryKey), defaultPrimary);
     secondary = _parseHex(prefs.getString(_secondaryKey), defaultSecondary);
     notifyListeners();
@@ -80,7 +90,7 @@ class BrandingController extends ChangeNotifier {
     try {
       final school = await api.get('/schools/mine') as Map<String, dynamic>;
       schoolName = school['name'] as String?;
-      logoUrl = school['logoUrl'] as String?;
+      logoUrl = resolveMediaUrl(school['logoUrl'] as String?);
       primary = _parseHex(school['primaryColor'] as String?, defaultPrimary);
       secondary =
           _parseHex(school['secondaryColor'] as String?, defaultSecondary);

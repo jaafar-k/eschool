@@ -158,7 +158,9 @@ class _TeacherHomeState extends State<TeacherHome> {
               title: l10n.attendance,
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AttendanceScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const AttendanceScreen(isStaff: true),
+                  ),
                 );
               },
             ),

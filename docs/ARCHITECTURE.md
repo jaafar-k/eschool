@@ -1,6 +1,8 @@
 # eSchool architecture
 
 > **Living document.** Maintainers must update this file whenever architecture, major libraries, domain models, endpoint groups, or cross-cutting patterns change so it always reflects the current codebase.
+>
+> **Feature backlog:** open product gaps live in [`GAPS.md`](GAPS.md). When shipping a gap, remove it there, add a [`CHANGELOG.md`](../CHANGELOG.md) entry, and update this file (and [`DESIGN.md`](DESIGN.md) if UI patterns change).
 
 ---
 
@@ -19,7 +21,8 @@ eschool/
 ├── docker-compose.yml   Optional Postgres 16
 └── docs/
     ├── ARCHITECTURE.md  ← this file
-    └── DESIGN.md          Shared UI design system (mobile + admin)
+    ├── DESIGN.md          Shared UI design system (mobile + admin)
+    └── GAPS.md            Open feature gaps (living plan)
 ```
 
 | Piece | Role |
@@ -64,7 +67,7 @@ Registered in `app.module.ts`:
 |--------|-------------|----------------|
 | `AuthModule` | `auth` | Login, refresh, `me` |
 | `UsersModule` | `users` | Admin user CRUD |
-| `SchoolsModule` | `schools` | School list + mine branding |
+| `SchoolsModule` | `schools` | Organization branches, active-branch switch, mine branding |
 | `ClassesModule` | `classes` | Classes, enrollments, parent links, student progress |
 | `AttendanceModule` | `attendance` | Sessions + records |
 | `AnnouncementsModule` | `announcements` | Class announcements |
@@ -73,7 +76,7 @@ Registered in `app.module.ts`:
 | `HomeworkModule` | `assignments` | Homework/tests + focus feed + completion |
 | `CoursesModule` | `courses` | Courses → chapters → lessons (create + patch) |
 | `AttachmentsModule` | `attachments` | Optional file uploads (lesson / assignment / submission) |
-| `CommentsModule` | `comments` | Comments on lessons, chapters, assignments |
+| `CommentsModule` | `comments` | Comments on lessons, chapters, assignments; admin moderation + EN/FR/AR blocklist |
 | `ScheduleModule` | `schedule` | Timetable sessions |
 | `MessagesModule` | `messages` | 1:1 DMs (student ↔ teacher) |
 | `DashboardModule` | `dashboard` | Admin stats |
@@ -83,23 +86,25 @@ Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@Current
 
 ### Auth & roles
 
-- **Roles enum:** `ADMIN` | `TEACHER` | `PARENT` | `STUDENT`
+- **Roles enum:** `ADMIN` | `ORG_ADMIN` | `TEACHER` | `PARENT` | `STUDENT`
+- **`ORG_ADMIN`:** organization-level admin; `RolesGuard` treats them as satisfying any `@Roles(ADMIN)` endpoint. They may create branches and switch active `User.schoolId` within their org (JWT strategy reloads user from DB each request, so switch takes effect immediately).
 - **Login** `POST /auth/login` → access JWT (payload: `sub`, `email`, `role`) + opaque refresh token (DB, ~7 days)
 - **Refresh** `POST /auth/refresh` rotates refresh token
 - **Me** `GET /auth/me` (JWT required)
-- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call (service still scopes by school/role)
+- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call (service still scopes by school/role). Prefer `isAdminRole()` in services for ADMIN/ORG_ADMIN checks.
 
 ### Domain models (Prisma)
 
 | Area | Models | Notes |
 |------|--------|-------|
-| School / branding | `School` | `name`, `timezone`, `logoUrl`, `primaryColor`, `secondaryColor` |
+| Organization / branches | `Organization`, `School` | Org owns many campus `School` rows (`organizationId`, optional `code`/`area`). All tenant data is scoped by `School.id` (`schoolId`) |
+| School / branding | `School` | `name`, `timezone`, `logoUrl`, `primaryColor`, `secondaryColor`, `code`, `area` |
 | Users | `User`, `RefreshToken` | Scoped by `schoolId`; bcrypt password hash |
 | Classes | `ClassGroup` (main class / grade), `ClassRoom` (section), `Enrollment`, `ParentLink` | Optional class (homeroom) teacher; sections belong to a group; parent↔child links |
 | Courses | `Course`, `Chapter`, `Lesson` | Course has dedicated teacher; nested chapters/lessons |
 | Assignments | `Assignment`, `AssignmentCompletion`, `AssignmentStep` | Types `HOMEWORK` \| `TEST`; optional `expectedMinutes`; steps with attachments via `AttachmentTargetType.STEP` |
 | Attachments | `Attachment` | Polymorphic `targetType` (`LESSON` \| `ASSIGNMENT` \| `SUBMISSION`) + `targetId`; files under `apps/api/uploads/`; soft-delete via `deletedAt` |
-| Comments | `Comment` | Polymorphic `targetType` (`LESSON` \| `CHAPTER` \| `ASSIGNMENT`) + `targetId` |
+| Comments | `Comment` | Polymorphic `targetType` (`LESSON` \| `CHAPTER` \| `ASSIGNMENT`) + `targetId`; optional `hiddenAt` / `hiddenById` for admin moderation |
 | Schedule | `ScheduleSession` | Class + optional course, room, start/end |
 | Attendance | `AttendanceSession`, `AttendanceRecord` | Statuses PRESENT/ABSENT/LATE/EXCUSED |
 | Messaging | `Conversation`, `Message` | 1:1; `participantAId` &lt; `participantBId` for uniqueness |
@@ -113,16 +118,16 @@ All under `/api/v1`:
 | Group | Main routes |
 |-------|-------------|
 | Auth | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` |
-| Schools | `GET /schools` (admin), `GET|PATCH /schools/mine` |
+| Schools | `GET /schools` (org-scoped branches), `POST /schools` (ORG_ADMIN create branch), `POST /schools/active` (ORG_ADMIN switch), `GET|PATCH /schools/mine`, `POST|DELETE /schools/mine/logo`; public `GET /public/logos/:filename` |
 | Users | `GET|POST /users`, `GET|PATCH /users/:id` (admin) |
 | Classes | `GET|POST /classes`, `GET|POST /classes/groups`, enrollments, `GET /classes/my-children` (parent), parent-links |
 | Assignments | `GET /assignments/focus`, list/create/patch, `GET …/:id`, `GET …/:id/students`, `PATCH …/completion` (`mine=true`, `classGroupId`, `classId`) |
 | Courses | `GET /courses`, `GET /courses/:id`, create + `PATCH` course/chapter/lesson, nested create chapters/lessons |
 | Attachments | `GET /attachments?targetType&targetId`, `POST /attachments` (multipart), `GET …/:id/download`, `DELETE …/:id` |
-| Comments | `GET /comments?targetType&targetId`, `POST /comments`, `PATCH|DELETE …/:id` |
+| Comments | `GET /comments?targetType&targetId`, `POST /comments`, `PATCH|DELETE …/:id`, admin `GET /comments/moderation`, `PATCH …/:id/visibility`, `GET /comments/moderation/blocked-words` |
 | Schedule | `GET|POST /schedule` |
-| Attendance | `POST /attendance/sessions`, `GET /attendance` |
-| Announcements | `GET|POST /announcements` |
+| Attendance | `POST /attendance/sessions` (upsert by class+day), `GET /attendance`, `DELETE` / bulk-delete |
+| Announcements | `GET|POST /announcements`, `GET|PATCH|DELETE /announcements/:id`, bulk-delete |
 | Grades | `GET|POST /grades` |
 | Semesters | `GET|POST /semesters`, `PATCH|DELETE /semesters/:id` |
 | Messages | `GET /messages/contacts`, conversations, thread messages, `POST /messages` |
@@ -134,12 +139,13 @@ All under `/api/v1`:
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | `admin@eschool.test` | `Password1` |
+| Org admin (all branches) | `admin@eschool.test` | `Password1` |
+| Branch admin (North only) | `branch-admin@eschool.test` | `Password1` |
 | Parent | `parent@eschool.test` | `Password1` |
 | Student | `student@eschool.test` | `Password1` |
 | Teachers | `math-teacher@eschool.test`, `science-teacher@eschool.test`, `physics-teacher@eschool.test`, `english-teacher@eschool.test`, `arabic-teacher@eschool.test`, `history-geography-teacher@eschool.test` | `Password1` |
 
-Also creates extra students per class, courses/chapters/lessons, schedule, grades, assignments, sample DMs, branding colors (`#1A6B7A` / `#E07A5F`), plus sample lesson/assignment/submission attachments and comments (tiny `.txt` files under `uploads/`).
+Seeds **Sunrise Academy** org with two campuses: **Downtown (DTN)** (full demo data) and **North (NTH)** (branch-admin only). Downtown also gets extra students per class, courses/chapters/lessons, schedule, grades, assignments, sample DMs, branding colors (`#1A6B7A` / `#E07A5F`), plus sample lesson/assignment/submission attachments and comments (tiny `.txt` files under `uploads/`).
 
 ---
 
@@ -159,19 +165,19 @@ Also creates extra students per class, courses/chapters/lessons, schedule, grade
 src/
 ├── main.tsx          Theme + BrowserRouter bootstrap
 ├── App.tsx           Routes + auth gate + BrandingProvider
-├── auth.tsx          JWT in localStorage; ADMIN-only login
+├── auth.tsx          JWT in localStorage; ADMIN / ORG_ADMIN login
 ├── branding.tsx      Loads /schools/mine → CSS vars
 ├── theme.tsx         light / dark / system
 ├── i18n.ts           en / ar / fr + RTL for ar
 ├── lib/api.ts        fetch client to /api/v1
-├── components/       Layout, LanguageSwitcher, ThemeSwitcher
+├── components/       Layout (branch switcher for ORG_ADMIN), LanguageSwitcher, ThemeSwitcher
 ├── pages/            Feature pages
 └── locales/          en.json, ar.json, fr.json
 ```
 
 ### Routing (admin-only)
 
-Protected layout (sidebar + outlet). Login rejects non-`ADMIN` users.
+Protected layout (sidebar + outlet). Login accepts `ADMIN` and `ORG_ADMIN`. Org admins get a sidebar **active branch** select and `/branches` management.
 
 | Path | Page |
 |------|------|
@@ -179,12 +185,22 @@ Protected layout (sidebar + outlet). Login rejects non-`ADMIN` users.
 | `/` | Dashboard (stats) |
 | `/users` | Users |
 | `/classes` | Classes / enroll / parent links |
-| `/attendance` | Attendance |
-| `/announcements` | Announcements |
+| `/courses` | Courses list |
+| `/courses/new` · `/courses/:id/edit` | Create / edit course |
+| `/courses/:id/curriculum` | Chapters + lessons create/edit tree |
+| `/attendance` | Attendance list |
+| `/attendance/take` | Take / retake roll (section + date + statuses) |
+| `/announcements` | Announcements list |
+| `/announcements/new` · `/announcements/:id/edit` | Create / edit announcement |
 | `/grades` | Grades |
 | `/semesters` | Semesters |
-| `/homework` | Assignments |
-| `/branding` | School name, colors, logo URL |
+| `/homework` | Assignments list |
+| `/homework/new` | Create assignment |
+| `/homework/:id` | Detail: minutes, steps, student completion |
+| `/schedule` | Timetable / holidays |
+| `/branches` | Organization campuses; ORG_ADMIN create + switch |
+| `/comments` | Comment moderation (hide / unhide / delete, blocklist view) |
+| `/branding` | School name, colors, logo upload (+ optional URL) |
 
 ### UX cross-cuts
 
@@ -237,9 +253,11 @@ lib/
 
 **Teacher tabs:** Home · Homework · Courses · Classes · Messages  
 
-**Teacher drawer / actions:** Settings · Grades · Attendance · Announcements · Sign out; FAB on Homework to add assignments  
+**Teacher drawer / actions:** Settings · Grades · Attendance (session list + take-roll FAB) · Announcements · Sign out; FAB on Homework to add assignments  
 
 Teacher homework detail: edit, attachments, comments, per-student completion status. Class detail: enrolled students + upcoming sessions for courses they teach. Search on list pages (homework, courses, classes, timetable, messages, grades, attendance, announcements).
+
+**Take attendance:** teachers/admins call `POST /attendance/sessions` with full roster statuses (PRESENT/ABSENT/LATE/EXCUSED). One session per section per calendar day; re-save replaces all records. Admin UI: `AttendanceTakePage`. Mobile: `TakeAttendanceScreen` from staff `AttendanceScreen`.
 
 Lesson/assignment detail screens support attachments + comments; teachers edit chapter/lesson/assignment fields and upload materials.
 
@@ -265,18 +283,19 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 | Capability | Admin web | Mobile | API notes |
 |------------|-----------|--------|-----------|
-| School branding | ✓ | Read (theme) | Patch mine = ADMIN |
-| Users / classes admin | ✓ | — | ADMIN |
-| Dashboard stats | ✓ | — | ADMIN |
+| School branding | ✓ | Read (theme) | Patch mine = ADMIN / ORG_ADMIN |
+| Org branches | ✓ list/create/switch | — | List = ADMIN+; create/switch = ORG_ADMIN |
+| Users / classes admin | ✓ | — | ADMIN / ORG_ADMIN (active school) |
+| Dashboard stats | ✓ | — | ADMIN / ORG_ADMIN |
 | Semesters CRUD | ✓ | — | Write = ADMIN |
-| Attendance write | ✓ (view) | Teachers | Sessions = ADMIN/TEACHER |
+| Attendance write | Take-roll UI | Take-roll UI | Sessions = ADMIN/TEACHER |
 | Announcements write | ✓ | Teachers | ADMIN/TEACHER |
 | Grades write | ✓ | Teachers | ADMIN/TEACHER |
 | Assignments create | ✓ | Teachers | ADMIN/TEACHER |
 | Focus / homework complete | — | Students/parents (+ teachers) | Completion multi-role |
 | Assignment edit + attach | ✓ | Teachers | Attachments optional |
 | Student submission attach | — | Students/parents | `SUBMISSION` → `AssignmentCompletion` |
-| Comments on lesson/chapter/assignment | — | Students/parents/teachers | Flat list |
+| Comments on lesson/chapter/assignment | Moderation UI | Students/parents/teachers | Flat list; hidden filtered; EN/FR/AR blocklist on write |
 | Courses / schedule read | — | Students/parents (+ teachers via drawer) | Parents use `childId` |
 | Messages (1:1) | — | Students & teachers | Controller: STUDENT, TEACHER only |
 | Parent child switcher | — | Parents | `/classes/my-children` |
@@ -394,5 +413,8 @@ Ensure the API is running and CORS remains enabled (`origin: true` in `main.ts`)
 ## Related
 
 - Root [README.md](../README.md) — quick start and demo accounts
+- [CHANGELOG.md](../CHANGELOG.md) — shipped changes
+- [GAPS.md](GAPS.md) — open feature gaps / build plan
+- [DESIGN.md](DESIGN.md) — shared UI design system
 - Prisma schema: `apps/api/prisma/schema.prisma`
 - Seed: `apps/api/prisma/seed.ts`

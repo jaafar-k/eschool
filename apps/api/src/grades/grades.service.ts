@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import {
@@ -40,7 +41,7 @@ export class GradesService {
       include: { courses: { select: { teacherId: true } } },
     });
     if (!cls) throw new ForbiddenException('Class not found');
-    if (actor.role === Role.ADMIN) return cls;
+    if (isAdminRole(actor.role)) return cls;
     if (actor.role !== Role.TEACHER) throw new ForbiddenException();
     return cls;
   }
@@ -209,7 +210,7 @@ export class GradesService {
 
   /** Students with enrollments + grade counts (admin grades list). */
   async listStudents(actor: AuthUser) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
 
@@ -294,7 +295,7 @@ export class GradesService {
     actor: AuthUser,
     classId?: string,
   ) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
 
@@ -558,7 +559,7 @@ export class GradesService {
     if (!row) throw new NotFoundException('Grade not found');
     if (actor.role === Role.TEACHER) {
       await this.assertTeacherClassAccess(row.classId, actor);
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
     return row;
@@ -574,11 +575,11 @@ export class GradesService {
   }
 
   async bulkRemove(ids: string[], actor: AuthUser) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
     const where =
-      actor.role === Role.ADMIN
+      isAdminRole(actor.role)
         ? {
             id: { in: ids },
             deletedAt: null,

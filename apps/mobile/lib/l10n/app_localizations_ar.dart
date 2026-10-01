@@ -318,6 +318,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noAttendance => 'لا حضور بعد';
 
   @override
+  String get takeAttendance => 'تسجيل الحضور';
+
+  @override
+  String get saveAttendance => 'حفظ الحضور';
+
+  @override
+  String get attendanceSaved => 'تم حفظ الحضور';
+
+  @override
+  String get attendanceEmptyRoster => 'لا طلاب في هذا الصف';
+
+  @override
+  String get attendanceSetAll => 'تعيين الكل';
+
+  @override
+  String get attendancePresent => 'حاضر';
+
+  @override
+  String get attendanceAbsent => 'غائب';
+
+  @override
+  String get attendanceLate => 'متأخر';
+
+  @override
+  String get attendanceExcused => 'معذور';
+
+  @override
   String get classLabel => 'الفصل';
 
   @override
