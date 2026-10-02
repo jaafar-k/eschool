@@ -216,6 +216,8 @@
     "gradingAuto": "Auto quiz (MC / T&F)",
     "gradingHint": "Optional. Leave ungraded for simple done/file homework. Auto quiz is authored in the mobile teacher app.",
     "maxScore": "Max score",
+    "maxRetries": "Allowed retries",
+    "maxRetriesHint": "Extra attempts after the first submit (0 = one try only). Applies to auto MC / T&F quizzes.",
     "score": "Score",
     "scoreLabel": "{{score}} / {{max}}",
     "feedback": "Feedback",

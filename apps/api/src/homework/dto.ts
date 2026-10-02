@@ -56,6 +56,13 @@ export class CreateAssignmentDto {
   @IsNumber()
   @Min(0)
   maxScore?: number | null;
+
+  /** Extra quiz attempts after the first (AUTO/MIXED). Default 0. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  maxRetries?: number;
 }
 
 export class UpdateAssignmentDto {
@@ -96,6 +103,12 @@ export class UpdateAssignmentDto {
   @IsNumber()
   @Min(0)
   maxScore?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  maxRetries?: number;
 }
 
 export class CreateStepDto {

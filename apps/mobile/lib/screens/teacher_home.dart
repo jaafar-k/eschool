@@ -216,6 +216,7 @@ class _TeacherHomeState extends State<TeacherHome> {
     String classId = classes.first['id'] as String;
     DateTime due = DateTime.now().toUtc().add(const Duration(days: 1));
     bool autoQuiz = type == 'TEST';
+    final retriesCtrl = TextEditingController(text: '0');
     final primary = brandingController.primary;
 
     final ok = await showModalBottomSheet<bool>(
@@ -312,6 +313,19 @@ class _TeacherHomeState extends State<TeacherHome> {
                       value: autoQuiz,
                       onChanged: (v) => setModal(() => autoQuiz = v),
                     ),
+                    if (autoQuiz) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      TextField(
+                        controller: retriesCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: l10n.quizMaxRetries,
+                          helperText: l10n.quizMaxRetriesHint,
+                          prefixIcon:
+                              const Icon(Icons.replay, size: 20),
+                        ),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: AppSpace.md),
                   FilledButton(
@@ -327,6 +341,7 @@ class _TeacherHomeState extends State<TeacherHome> {
     );
 
     if (ok != true) return;
+    final retries = int.tryParse(retriesCtrl.text.trim()) ?? 0;
     final created = await api.post('/assignments', {
       'type': type,
       'title': titleCtrl.text.trim(),
@@ -337,6 +352,7 @@ class _TeacherHomeState extends State<TeacherHome> {
           ? 'Auto-graded quiz (multiple choice & true/false).'
           : '',
       if (autoQuiz) 'gradingMode': 'AUTO',
+      if (autoQuiz) 'maxRetries': retries < 0 ? 0 : retries,
     }) as Map<String, dynamic>;
     await _load();
     if (!mounted) return;

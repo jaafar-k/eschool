@@ -40,6 +40,8 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
   bool _savingNote = false;
   final Map<String, String> _selectedOptions = {};
   bool _submittingQuiz = false;
+  /// Student started a retake after seeing results (while retries remain).
+  bool _retryingQuiz = false;
 
   bool get isStudentLike =>
       widget.role == 'STUDENT' || widget.role == 'PARENT';
@@ -89,22 +91,24 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
       if (_submissionNoteCtrl.text != note) {
         _submissionNoteCtrl.text = note;
       }
-      // Prefill selected options from prior answers (after submit)
-      final answers =
-          ((assignment?['quizAnswers'] as List?) ?? []).cast<Map>();
-      if (answers.isNotEmpty) {
-        _selectedOptions
-          ..clear()
-          ..addEntries(
-            answers
-                .where((a) => a['optionId'] != null)
-                .map(
-                  (a) => MapEntry(
-                    a['questionId'] as String,
-                    a['optionId'] as String,
+      // Prefill selected options from prior answers (after submit), unless retrying
+      if (!_retryingQuiz) {
+        final answers =
+            ((assignment?['quizAnswers'] as List?) ?? []).cast<Map>();
+        if (answers.isNotEmpty) {
+          _selectedOptions
+            ..clear()
+            ..addEntries(
+              answers
+                  .where((a) => a['optionId'] != null)
+                  .map(
+                    (a) => MapEntry(
+                      a['questionId'] as String,
+                      a['optionId'] as String,
+                    ),
                   ),
-                ),
-          );
+            );
+        }
       }
       if (isTeacherLike) {
         final list = await api.get(
@@ -300,6 +304,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
       };
       if (widget.childId != null) body['childId'] = widget.childId;
       await api.post('/assignments/${a['id']}/quiz/submit', body);
+      if (mounted) setState(() => _retryingQuiz = false);
       await _load();
       widget.onChanged?.call();
       if (mounted) {
@@ -419,8 +424,12 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     final minsCtrl = TextEditingController(
       text: a['expectedMinutes'] != null ? '${a['expectedMinutes']}' : '',
     );
+    final retriesCtrl = TextEditingController(
+      text: '${a['maxRetries'] ?? 0}',
+    );
     DateTime due = DateTime.tryParse(a['dueAt'] as String? ?? '')?.toLocal() ??
         DateTime.now().add(const Duration(days: 1));
+    final autoQuiz = isAutoQuiz;
 
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -465,6 +474,15 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                         hintText: l10n.expectedMinutesHint,
                       ),
                     ),
+                    if (autoQuiz)
+                      TextField(
+                        controller: retriesCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: l10n.quizMaxRetries,
+                          helperText: l10n.quizMaxRetriesHint,
+                        ),
+                      ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(l10n.dueDate),
@@ -497,12 +515,14 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     if (ok != true) return;
     final dueUtc = DateTime.utc(due.year, due.month, due.day, 12);
     final mins = int.tryParse(minsCtrl.text.trim());
+    final retries = int.tryParse(retriesCtrl.text.trim()) ?? 0;
     await api.patch('/assignments/${a['id']}', {
       'title': titleCtrl.text.trim(),
       'subject': subjectCtrl.text.trim(),
       'description': descCtrl.text.trim(),
       'dueAt': dueUtc.toIso8601String(),
       'expectedMinutes': mins != null && mins > 0 ? mins : null,
+      if (autoQuiz) 'maxRetries': retries < 0 ? 0 : retries,
     });
     await _load();
     widget.onChanged?.call();
@@ -609,9 +629,25 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     final gradingBadge = isAutoQuiz
         ? l10n.autoGradedBadge
         : l10n.gradingManualBadge;
-    final gradingBadgeText = maxScore != null
+    final maxRetries = (a['maxRetries'] as num?)?.toInt() ?? 0;
+    final attemptCount = (a['attemptCount'] as num?)?.toInt() ?? 0;
+    final retriesRemaining = (a['retriesRemaining'] as num?)?.toInt() ??
+        (isAutoQuiz
+            ? ((maxRetries + 1) - attemptCount).clamp(0, maxRetries + 1)
+            : 0);
+    final quizLocked =
+        isStudentLike && done && a['gradedAt'] != null && !_retryingQuiz;
+    final canRetryQuiz = isStudentLike &&
+        isAutoQuiz &&
+        done &&
+        a['gradedAt'] != null &&
+        retriesRemaining > 0;
+    var gradingBadgeText = maxScore != null
         ? '$gradingBadge · ${l10n.maxScoreLabel('$maxScore')}'
         : gradingBadge;
+    if (isAutoQuiz && maxRetries > 0) {
+      gradingBadgeText = '$gradingBadgeText · ${l10n.quizRetriesLabel(maxRetries)}';
+    }
     final steps =
         ((a['steps'] as List?) ?? []).cast<Map<String, dynamic>>();
     final finished = studentStatuses.where((s) => s['done'] == true).length;
@@ -809,7 +845,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                     break;
                   }
                 }
-                final locked = done && a['gradedAt'] != null;
+                final locked = quizLocked;
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpace.page,
@@ -926,16 +962,57 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                 ((a['questions'] as List?) ?? []).isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.all(AppSpace.page),
-                child: FilledButton.icon(
-                  onPressed: (done && a['gradedAt'] != null) || _submittingQuiz
-                      ? null
-                      : _submitQuiz,
-                  icon: const Icon(Icons.quiz_outlined),
-                  label: Text(
-                    (done && a['gradedAt'] != null)
-                        ? l10n.quizSubmitted
-                        : (_submittingQuiz ? l10n.pleaseWait : l10n.submitQuiz),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (attemptCount > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                        child: Text(
+                          l10n.quizAttemptStatus(
+                            attemptCount,
+                            maxRetries + 1,
+                          ),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: context.mutedInk,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    FilledButton.icon(
+                      onPressed: quizLocked || _submittingQuiz
+                          ? null
+                          : _submitQuiz,
+                      icon: const Icon(Icons.quiz_outlined),
+                      label: Text(
+                        quizLocked
+                            ? l10n.quizSubmitted
+                            : (_submittingQuiz
+                                ? l10n.pleaseWait
+                                : (_retryingQuiz
+                                    ? l10n.submitRetry
+                                    : l10n.submitQuiz)),
+                      ),
+                    ),
+                    if (canRetryQuiz) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      OutlinedButton.icon(
+                        onPressed: _submittingQuiz
+                            ? null
+                            : () {
+                                setState(() {
+                                  _retryingQuiz = true;
+                                  _selectedOptions.clear();
+                                });
+                              },
+                        icon: const Icon(Icons.refresh),
+                        label: Text(
+                          l10n.retryQuiz(retriesRemaining),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],

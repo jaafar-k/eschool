@@ -236,6 +236,8 @@
     "gradingAuto": "Quiz auto (QCM / V-F)",
     "gradingHint": "Facultatif. Laissez non noté pour un simple devoir fait/fichier. Le quiz auto s'édite dans l'app enseignant.",
     "maxScore": "Note max",
+    "maxRetries": "Tentatives supplémentaires",
+    "maxRetriesHint": "Essais après la première remise (0 = un seul essai). Pour les quiz MC / Vrai-Faux.",
     "score": "Note",
     "scoreLabel": "{{score}} / {{max}}",
     "feedback": "Commentaire",

@@ -646,6 +646,7 @@ export const api = {
         expectedMinutes?: number | null;
         gradingMode?: 'NONE' | 'MANUAL' | 'AUTO' | 'MIXED';
         maxScore?: number | null;
+        maxRetries?: number;
         classId: string;
         class?: { id: string; name: string; group?: { name: string } | null };
         createdBy?: { id: string; firstName: string; lastName: string };

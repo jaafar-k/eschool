@@ -277,6 +277,8 @@ model Assignment {
   gradingMode      GradingMode    @default(NONE)
   /** Max points when gradingMode != NONE. For AUTO, usually sum of question points. */
   maxScore         Float?
+  /** Extra quiz attempts after the first (AUTO/MIXED). 0 = one attempt only. */
+  maxRetries       Int            @default(0)
   deletedAt        DateTime?
   createdAt        DateTime       @default(now())
   completions      AssignmentCompletion[]
@@ -309,6 +311,8 @@ model AssignmentCompletion {
   gradedAt       DateTime?
   gradedById     String?
   gradedBy       User?      @relation("CompletionGradedBy", fields: [gradedById], references: [id], onDelete: SetNull)
+  /** How many times the student has submitted an AUTO/MIXED quiz. */
+  attemptCount   Int        @default(0)
   updatedAt      DateTime   @updatedAt
   assignment     Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   student        User       @relation(fields: [studentId], references: [id], onDelete: Cascade)

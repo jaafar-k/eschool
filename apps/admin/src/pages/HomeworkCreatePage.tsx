@@ -26,6 +26,7 @@ export function HomeworkCreatePage() {
     expectedMinutes: '',
     gradingMode: 'NONE',
     maxScore: '',
+    maxRetries: '0',
   });
 
   useEffect(() => {
@@ -44,6 +45,9 @@ export function HomeworkCreatePage() {
       dueAt.setUTCHours(12, 0, 0, 0);
       const minutes = form.expectedMinutes.trim();
       const maxScore = form.maxScore.trim();
+      const maxRetries = form.maxRetries.trim();
+      const quizMode =
+        form.gradingMode === 'AUTO' || form.gradingMode === 'MIXED';
       const created = await api.assignments.create({
         type: form.type,
         title: form.title,
@@ -55,6 +59,9 @@ export function HomeworkCreatePage() {
         ...(minutes ? { expectedMinutes: Number(minutes) } : {}),
         ...(form.gradingMode !== 'NONE' && maxScore
           ? { maxScore: Number(maxScore) }
+          : {}),
+        ...(quizMode
+          ? { maxRetries: Math.max(0, Number(maxRetries) || 0) }
           : {}),
       });
       navigate(`/homework/${created.id}`);
@@ -167,6 +174,23 @@ export function HomeworkCreatePage() {
         ) : (
           <div className="hidden sm:block" />
         )}
+        {form.gradingMode === 'AUTO' || form.gradingMode === 'MIXED' ? (
+          <label className="text-sm sm:col-span-2">
+            <span className="es-label">{t('homework.maxRetries')}</span>
+            <input
+              className="mt-1 w-full es-input"
+              type="number"
+              min={0}
+              step={1}
+              value={form.maxRetries}
+              onChange={(e) => setForm({ ...form, maxRetries: e.target.value })}
+              placeholder="0"
+            />
+            <span className="block text-xs es-muted mt-1">
+              {t('homework.maxRetriesHint')}
+            </span>
+          </label>
+        ) : null}
         <label className="text-sm sm:col-span-2">
           <span className="es-label">{t('common.title')}</span>
           <input
