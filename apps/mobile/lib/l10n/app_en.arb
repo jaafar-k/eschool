@@ -177,7 +177,37 @@
   "noDescription": "No description",
   "cancel": "Cancel",
   "markDone": "Mark done",
+  "submitForGrading": "Submit for grading",
   "mySubmission": "My submission",
+  "submissionNote": "Your note",
+  "submissionNoteHint": "Optional short answer or notes…",
+  "saveSubmissionNote": "Save note",
+  "yourScore": "Your score: {score}",
+  "@yourScore": {
+    "placeholders": {
+      "score": { "type": "String" }
+    }
+  },
+  "teacherFeedback": "Teacher feedback",
+  "gradingManualBadge": "Graded assignment",
+  "gradeStudent": "Grade",
+  "scoreLabel": "Score",
+  "maxScoreLabel": "Max {max}",
+  "@maxScoreLabel": {
+    "placeholders": {
+      "max": { "type": "String" }
+    }
+  },
+  "feedbackLabel": "Feedback",
+  "saveGrade": "Save grade",
+  "notGradedYet": "Not graded yet",
+  "scoreOutOf": "{score} / {max}",
+  "@scoreOutOf": {
+    "placeholders": {
+      "score": { "type": "String" },
+      "max": { "type": "String" }
+    }
+  },
   "searchHint": "Search…",
   "searchStudents": "Search students",
   "studentStatus": "Student status",

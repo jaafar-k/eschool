@@ -310,7 +310,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                             )
                           : ListView.separated(
                               padding: const EdgeInsets.only(
-                                bottom: AppSpace.xl,
+                                bottom: AppSpace.lg,
                               ),
                               itemCount: students.length,
                               separatorBuilder: (_, __) =>

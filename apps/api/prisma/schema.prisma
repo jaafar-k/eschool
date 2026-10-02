@@ -27,6 +27,14 @@ enum AssignmentType {
   TEST
 }
 
+/** Optional scoring. NONE = ungraded (default). AUTO/MIXED reserved for quiz phase. */
+enum GradingMode {
+  NONE
+  MANUAL
+  AUTO
+  MIXED
+}
+
 /** Polymorphic attachment target (lesson materials, assignment files, step media, or student submission). */
 enum AttachmentTargetType {
   LESSON
@@ -109,6 +117,7 @@ model User {
   announcements         Announcement[]
   assignmentsCreated    Assignment[]           @relation("AssignmentCreator")
   assignmentCompletions AssignmentCompletion[]
+  completionsGraded     AssignmentCompletion[] @relation("CompletionGradedBy")
   refreshTokens         RefreshToken[]
   taughtClasses         ClassRoom[]            @relation("ClassTeacher")
   coursesTaught         Course[]               @relation("CourseTeacher")
@@ -259,6 +268,10 @@ model Assignment {
   dueAt            DateTime
   /** Optional estimated minutes to finish (teacher-set). */
   expectedMinutes  Int?
+  /** NONE = no scoring UI (default). MANUAL = teacher points + feedback. */
+  gradingMode      GradingMode    @default(NONE)
+  /** Max points when gradingMode != NONE. */
+  maxScore         Float?
   deletedAt        DateTime?
   createdAt        DateTime       @default(now())
   completions      AssignmentCompletion[]
@@ -277,15 +290,25 @@ model AssignmentStep {
 }
 
 model AssignmentCompletion {
-  id           String     @id @default(cuid())
-  assignmentId String
-  studentId    String
-  done         Boolean    @default(false)
-  updatedAt    DateTime   @updatedAt
-  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  student      User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  id             String     @id @default(cuid())
+  assignmentId   String
+  studentId      String
+  done           Boolean    @default(false)
+  /** Optional free-text answer / notes with the submission. */
+  submissionText String?
+  submittedAt    DateTime?
+  /** Teacher-awarded points (only when assignment.gradingMode allows). */
+  score          Float?
+  feedback       String?
+  gradedAt       DateTime?
+  gradedById     String?
+  gradedBy       User?      @relation("CompletionGradedBy", fields: [gradedById], references: [id], onDelete: SetNull)
+  updatedAt      DateTime   @updatedAt
+  assignment     Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student        User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([assignmentId, studentId])
+  @@index([gradedById])
 }
 
 model Course {

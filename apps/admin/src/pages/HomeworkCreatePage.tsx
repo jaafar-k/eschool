@@ -24,6 +24,8 @@ export function HomeworkCreatePage() {
     classId: '',
     dueAt: '',
     expectedMinutes: '',
+    gradingMode: 'NONE',
+    maxScore: '',
   });
 
   useEffect(() => {
@@ -41,6 +43,7 @@ export function HomeworkCreatePage() {
       const dueAt = new Date(form.dueAt || tomorrowIso);
       dueAt.setUTCHours(12, 0, 0, 0);
       const minutes = form.expectedMinutes.trim();
+      const maxScore = form.maxScore.trim();
       const created = await api.assignments.create({
         type: form.type,
         title: form.title,
@@ -48,7 +51,11 @@ export function HomeworkCreatePage() {
         subject: form.subject,
         classId: form.classId,
         dueAt: dueAt.toISOString(),
+        gradingMode: form.gradingMode,
         ...(minutes ? { expectedMinutes: Number(minutes) } : {}),
+        ...(form.gradingMode !== 'NONE' && maxScore
+          ? { maxScore: Number(maxScore) }
+          : {}),
       });
       navigate(`/homework/${created.id}`);
     } catch (err) {
@@ -127,6 +134,38 @@ export function HomeworkCreatePage() {
             placeholder={t('homework.expectedMinutesHint')}
           />
         </label>
+        <label className="text-sm">
+          <span className="es-label">{t('homework.gradingMode')}</span>
+          <select
+            className="mt-1 w-full es-input"
+            value={form.gradingMode}
+            onChange={(e) =>
+              setForm({ ...form, gradingMode: e.target.value })
+            }
+          >
+            <option value="NONE">{t('homework.gradingNone')}</option>
+            <option value="MANUAL">{t('homework.gradingManual')}</option>
+          </select>
+          <span className="block text-xs es-muted mt-1">
+            {t('homework.gradingHint')}
+          </span>
+        </label>
+        {form.gradingMode !== 'NONE' ? (
+          <label className="text-sm">
+            <span className="es-label">{t('homework.maxScore')}</span>
+            <input
+              className="mt-1 w-full es-input"
+              type="number"
+              min={0}
+              step="0.5"
+              value={form.maxScore}
+              onChange={(e) => setForm({ ...form, maxScore: e.target.value })}
+              placeholder="10"
+            />
+          </label>
+        ) : (
+          <div className="hidden sm:block" />
+        )}
         <label className="text-sm sm:col-span-2">
           <span className="es-label">{t('common.title')}</span>
           <input

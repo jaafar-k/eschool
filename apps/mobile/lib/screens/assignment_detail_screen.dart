@@ -36,12 +36,27 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
   bool loading = true;
   String? error;
   String studentQuery = '';
+  final _submissionNoteCtrl = TextEditingController();
+  bool _savingNote = false;
 
   bool get isStudentLike =>
       widget.role == 'STUDENT' || widget.role == 'PARENT';
 
   bool get isTeacherLike =>
-      widget.role == 'TEACHER' || widget.role == 'ADMIN';
+      widget.role == 'TEACHER' ||
+      widget.role == 'ADMIN' ||
+      widget.role == 'ORG_ADMIN';
+
+  bool get isGradedAssignment {
+    final mode = assignment?['gradingMode'] as String? ?? 'NONE';
+    return mode == 'MANUAL' || mode == 'MIXED' || mode == 'AUTO';
+  }
+
+  @override
+  void dispose() {
+    _submissionNoteCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -58,6 +73,10 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
       final q = widget.childId != null ? '?childId=${widget.childId}' : '';
       assignment = await api.get('/assignments/${widget.assignmentId}$q')
           as Map<String, dynamic>;
+      final note = assignment?['submissionText'] as String? ?? '';
+      if (_submissionNoteCtrl.text != note) {
+        _submissionNoteCtrl.text = note;
+      }
       if (isTeacherLike) {
         final list = await api.get(
           '/assignments/${widget.assignmentId}/students',
@@ -77,6 +96,110 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     final body = <String, dynamic>{'done': done};
     if (widget.childId != null) body['studentId'] = widget.childId;
     await api.patch('/assignments/${a['id']}/completion', body);
+    await _load();
+    widget.onChanged?.call();
+  }
+
+  Future<void> _saveSubmissionNote() async {
+    final a = assignment!;
+    setState(() => _savingNote = true);
+    try {
+      final body = <String, dynamic>{
+        'submissionText': _submissionNoteCtrl.text.trim(),
+      };
+      if (widget.childId != null) body['studentId'] = widget.childId;
+      await api.patch('/assignments/${a['id']}/completion', body);
+      await _load();
+      widget.onChanged?.call();
+    } finally {
+      if (mounted) setState(() => _savingNote = false);
+    }
+  }
+
+  Future<void> _gradeStudent(Map<String, dynamic> row) async {
+    final l10n = AppLocalizations.of(context)!;
+    final a = assignment!;
+    final s = row['student'] as Map<String, dynamic>;
+    final maxScore = a['maxScore'];
+    final scoreCtrl = TextEditingController(
+      text: row['score'] != null ? '${row['score']}' : '',
+    );
+    final feedbackCtrl = TextEditingController(
+      text: row['feedback'] as String? ?? '',
+    );
+    final submissionText = row['submissionText'] as String?;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text(
+            '${l10n.gradeStudent}: ${s['firstName']} ${s['lastName']}',
+          ),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (submissionText != null && submissionText.isNotEmpty) ...[
+                    Text(
+                      l10n.submissionNote,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(submissionText, style: const TextStyle(fontSize: 13.5)),
+                    const SizedBox(height: AppSpace.md),
+                  ],
+                  TextField(
+                    controller: scoreCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l10n.scoreLabel,
+                      hintText: maxScore != null
+                          ? l10n.maxScoreLabel('$maxScore')
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  TextField(
+                    controller: feedbackCtrl,
+                    maxLines: 3,
+                    decoration: InputDecoration(labelText: l10n.feedbackLabel),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.saveGrade),
+            ),
+          ],
+        );
+      },
+    );
+    if (ok != true) return;
+    final scoreTrim = scoreCtrl.text.trim();
+    await api.patch('/assignments/${a['id']}/grade', {
+      'studentId': s['id'],
+      'score': scoreTrim.isEmpty ? null : double.tryParse(scoreTrim),
+      'feedback': feedbackCtrl.text.trim().isEmpty
+          ? null
+          : feedbackCtrl.text.trim(),
+    });
     await _load();
     widget.onChanged?.call();
   }
@@ -276,6 +399,9 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     final submissionId = a['submissionId'] as String?;
     final color = AppColors.forSubject(a['subject'] as String? ?? '');
     final expected = a['expectedMinutes'] as int?;
+    final maxScore = a['maxScore'];
+    final studentScore = a['score'];
+    final studentFeedback = a['feedback'] as String?;
     final steps =
         ((a['steps'] as List?) ?? []).cast<Map<String, dynamic>>();
     final finished = studentStatuses.where((s) => s['done'] == true).length;
@@ -345,6 +471,62 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                     style: const TextStyle(fontSize: 13.5, height: 1.4),
                   ),
                 ],
+                if (isGradedAssignment) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      maxScore != null
+                          ? '${l10n.gradingManualBadge} · ${l10n.maxScoreLabel('$maxScore')}'
+                          : l10n.gradingManualBadge,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                ],
+                if (isStudentLike && isGradedAssignment) ...[
+                  const SizedBox(height: AppSpace.md),
+                  if (studentScore != null)
+                    Text(
+                      maxScore != null
+                          ? l10n.yourScore(
+                              l10n.scoreOutOf('$studentScore', '$maxScore'),
+                            )
+                          : l10n.yourScore('$studentScore'),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  else
+                    Text(
+                      l10n.notGradedYet,
+                      style: TextStyle(fontSize: 13, color: context.mutedInk),
+                    ),
+                  if (studentFeedback != null && studentFeedback.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.teacherFeedback,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.mutedInk,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(studentFeedback,
+                        style: const TextStyle(fontSize: 13.5, height: 1.35)),
+                  ],
+                ],
                 if (isStudentLike) ...[
                   const SizedBox(height: AppSpace.md),
                   OutlinedButton.icon(
@@ -354,7 +536,13 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                           ? Icons.check_circle_rounded
                           : Icons.radio_button_unchecked,
                     ),
-                    label: Text(done ? l10n.done : l10n.markDone),
+                    label: Text(
+                      done
+                          ? l10n.done
+                          : (isGradedAssignment
+                              ? l10n.submitForGrading
+                              : l10n.markDone),
+                    ),
                   ),
                 ],
               ],
@@ -481,6 +669,38 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
               ),
               child: SectionHeader(l10n.mySubmission),
             ),
+            if (isGradedAssignment)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.page,
+                  AppSpace.sm,
+                  AppSpace.page,
+                  AppSpace.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _submissionNoteCtrl,
+                      maxLines: 4,
+                      decoration: InputDecoration(
+                        labelText: l10n.submissionNote,
+                        hintText: l10n.submissionNoteHint,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FilledButton.tonal(
+                        onPressed: _savingNote ? null : _saveSubmissionNote,
+                        child: Text(
+                          _savingNote ? l10n.pleaseWait : l10n.saveSubmissionNote,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             AttachmentsPanel(
               key: ValueKey(submissionId ?? 'new-sub'),
               targetType: 'SUBMISSION',
@@ -526,7 +746,9 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                 final s = row['student'] as Map<String, dynamic>;
                 final name = '${s['firstName']} ${s['lastName']}';
                 final isDone = row['done'] == true;
+                final score = row['score'];
                 return DenseListRow(
+                  onTap: isGradedAssignment ? () => _gradeStudent(row) : null,
                   child: Row(
                     children: [
                       Icon(
@@ -538,12 +760,34 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                       ),
                       const SizedBox(width: AppSpace.md),
                       Expanded(
-                        child: Text(
-                          name,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (isGradedAssignment)
+                              Text(
+                                score != null
+                                    ? (maxScore != null
+                                        ? l10n.scoreOutOf(
+                                            '$score',
+                                            '$maxScore',
+                                          )
+                                        : '$score')
+                                    : l10n.notGradedYet,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: score != null
+                                      ? AppColors.leaf
+                                      : context.mutedInk,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       Text(
@@ -553,6 +797,13 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                           color: isDone ? AppColors.leaf : context.mutedInk,
                         ),
                       ),
+                      if (isGradedAssignment) ...[
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () => _gradeStudent(row),
+                          child: Text(l10n.gradeStudent),
+                        ),
+                      ],
                     ],
                   ),
                 );

@@ -137,6 +137,36 @@
   "noDescription": "Pas de description",
   "cancel": "Annuler",
   "markDone": "Marquer terminé",
+  "submitForGrading": "Remettre pour notation",
+  "submissionNote": "Votre note",
+  "submissionNoteHint": "Réponse courte ou notes (facultatif)…",
+  "saveSubmissionNote": "Enregistrer la note",
+  "yourScore": "Votre note : {score}",
+  "@yourScore": {
+    "placeholders": {
+      "score": { "type": "String" }
+    }
+  },
+  "teacherFeedback": "Commentaire du professeur",
+  "gradingManualBadge": "Devoir noté",
+  "gradeStudent": "Noter",
+  "scoreLabel": "Note",
+  "maxScoreLabel": "Max {max}",
+  "@maxScoreLabel": {
+    "placeholders": {
+      "max": { "type": "String" }
+    }
+  },
+  "feedbackLabel": "Commentaire",
+  "saveGrade": "Enregistrer la note",
+  "notGradedYet": "Pas encore noté",
+  "scoreOutOf": "{score} / {max}",
+  "@scoreOutOf": {
+    "placeholders": {
+      "score": { "type": "String" },
+      "max": { "type": "String" }
+    }
+  },
   "mySubmission": "Ma remise",
   "searchHint": "Rechercher…",
   "searchStudents": "Rechercher des élèves",

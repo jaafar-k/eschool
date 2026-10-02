@@ -17,6 +17,7 @@ import {
   CreateAssignmentDto,
   CreateStepDto,
   FocusQueryDto,
+  GradeCompletionDto,
   UpdateAssignmentDto,
   UpdateStepDto,
 } from './dto';
@@ -122,5 +123,15 @@ export class HomeworkController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.homework.setCompletion(id, dto, user);
+  }
+
+  @Patch(':id/grade')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  grade(
+    @Param('id') id: string,
+    @Body() dto: GradeCompletionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.homework.gradeCompletion(id, dto, user);
   }
 }

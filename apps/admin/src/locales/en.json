@@ -209,7 +209,18 @@
     "done": "Done",
     "notDone": "Not done",
     "markDone": "Mark done",
-    "markUndone": "Mark undone"
+    "markUndone": "Mark undone",
+    "gradingMode": "Grading",
+    "gradingNone": "Not graded",
+    "gradingManual": "Manual score",
+    "gradingHint": "Optional. Leave ungraded for simple done/file homework.",
+    "maxScore": "Max score",
+    "score": "Score",
+    "scoreLabel": "{{score}} / {{max}}",
+    "feedback": "Feedback",
+    "feedbackHint": "Optional comment for the student",
+    "saveGrade": "Save grade",
+    "submissionText": "Student note"
   },
   "schedule": {
     "title": "Schedule",

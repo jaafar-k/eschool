@@ -230,6 +230,18 @@
     "notDone": "غير منجز",
     "markDone": "تعليم كمنجز",
     "markUndone": "إلغاء الإنجاز"
+,
+    "gradingMode": "التقييم",
+    "gradingNone": "بدون درجة",
+    "gradingManual": "درجة يدوية",
+    "gradingHint": "اختياري. اتركه بدون تقييم للواجبات البسيطة (منجز/ملف).",
+    "maxScore": "الدرجة القصوى",
+    "score": "الدرجة",
+    "scoreLabel": "{{score}} / {{max}}",
+    "feedback": "ملاحظات",
+    "feedbackHint": "تعليق اختياري للطالب",
+    "saveGrade": "حفظ الدرجة",
+    "submissionText": "ملاحظة الطالب"
   },
   "schedule": {
     "title": "الجدول",

@@ -437,7 +437,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get markDone => 'Mark done';
 
   @override
+  String get submitForGrading => 'Submit for grading';
+
+  @override
   String get mySubmission => 'My submission';
+
+  @override
+  String get submissionNote => 'Your note';
+
+  @override
+  String get submissionNoteHint => 'Optional short answer or notes…';
+
+  @override
+  String get saveSubmissionNote => 'Save note';
+
+  @override
+  String yourScore(String score) {
+    return 'Your score: $score';
+  }
+
+  @override
+  String get teacherFeedback => 'Teacher feedback';
+
+  @override
+  String get gradingManualBadge => 'Graded assignment';
+
+  @override
+  String get gradeStudent => 'Grade';
+
+  @override
+  String get scoreLabel => 'Score';
+
+  @override
+  String maxScoreLabel(String max) {
+    return 'Max $max';
+  }
+
+  @override
+  String get feedbackLabel => 'Feedback';
+
+  @override
+  String get saveGrade => 'Save grade';
+
+  @override
+  String get notGradedYet => 'Not graded yet';
+
+  @override
+  String scoreOutOf(String score, String max) {
+    return '$score / $max';
+  }
 
   @override
   String get searchHint => 'Search…';

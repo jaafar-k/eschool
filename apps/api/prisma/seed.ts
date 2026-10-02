@@ -1,4 +1,4 @@
-import { PrismaClient, Role, AssignmentType, AttendanceStatus, AttachmentTargetType, CommentTargetType } from '@prisma/client';
+import { PrismaClient, Role, AssignmentType, GradingMode, AttendanceStatus, AttachmentTargetType, CommentTargetType } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -467,11 +467,24 @@ async function main() {
   });
   let completionId: string | null = null;
   if (firstHw) {
+    // Demo MANUAL grading: student submitted text+file; teacher can score in app
+    await prisma.assignment.update({
+      where: { id: firstHw.id },
+      data: {
+        gradingMode: GradingMode.MANUAL,
+        maxScore: 10,
+        description:
+          'Complete the Forces worksheet. Upload your work and add a short note. This assignment is manually graded (out of 10).',
+      },
+    });
     const completion = await prisma.assignmentCompletion.create({
       data: {
         assignmentId: firstHw.id,
         studentId: demoStudent.id,
         done: true,
+        submittedAt: new Date(),
+        submissionText:
+          'Friction opposes motion. I drew free-body diagrams for questions 1–4.',
       },
     });
     completionId = completion.id;

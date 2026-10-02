@@ -102,7 +102,7 @@ Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@Current
 | Users | `User`, `RefreshToken` | Scoped by `schoolId`; bcrypt password hash |
 | Classes | `ClassGroup` (main class / grade), `ClassRoom` (section), `Enrollment`, `ParentLink` | Optional class (homeroom) teacher; sections belong to a group; parent↔child links |
 | Courses | `Course`, `Chapter`, `Lesson` | Course has dedicated teacher; nested chapters/lessons |
-| Assignments | `Assignment`, `AssignmentCompletion`, `AssignmentStep` | Types `HOMEWORK` \| `TEST`; optional `expectedMinutes`; steps with attachments via `AttachmentTargetType.STEP` |
+| Assignments | `Assignment`, `AssignmentCompletion`, `AssignmentStep` | Types `HOMEWORK` \| `TEST`; optional `expectedMinutes`; optional `gradingMode` (`NONE` default \| `MANUAL` \| `AUTO`/`MIXED`) + `maxScore`; completion may hold `submissionText`, `score`, `feedback`; steps with attachments via `AttachmentTargetType.STEP` |
 | Attachments | `Attachment` | Polymorphic `targetType` (`LESSON` \| `ASSIGNMENT` \| `SUBMISSION`) + `targetId`; files under `apps/api/uploads/`; soft-delete via `deletedAt` |
 | Comments | `Comment` | Polymorphic `targetType` (`LESSON` \| `CHAPTER` \| `ASSIGNMENT`) + `targetId`; optional `hiddenAt` / `hiddenById` for admin moderation |
 | Schedule | `ScheduleSession` | Class + optional course, room, start/end |
@@ -121,7 +121,7 @@ All under `/api/v1`:
 | Schools | `GET /schools` (org-scoped branches), `POST /schools` (ORG_ADMIN create branch), `POST /schools/active` (ORG_ADMIN switch), `GET|PATCH /schools/mine`, `POST|DELETE /schools/mine/logo`; public `GET /public/logos/:filename` |
 | Users | `GET|POST /users`, `GET|PATCH /users/:id` (admin) |
 | Classes | `GET|POST /classes`, `GET|POST /classes/groups`, enrollments, `GET /classes/my-children` (parent), parent-links |
-| Assignments | `GET /assignments/focus`, list/create/patch, `GET …/:id`, `GET …/:id/students`, `PATCH …/completion` (`mine=true`, `classGroupId`, `classId`) |
+| Assignments | `GET /assignments/focus`, list/create/patch, `GET …/:id`, `GET …/:id/students`, `PATCH …/completion` (done / submissionText), `PATCH …/grade` (teacher score/feedback when gradingMode allows) |
 | Courses | `GET /courses`, `GET /courses/:id`, create + `PATCH` course/chapter/lesson, nested create chapters/lessons |
 | Attachments | `GET /attachments?targetType&targetId`, `POST /attachments` (multipart), `GET …/:id/download`, `DELETE …/:id` |
 | Comments | `GET /comments?targetType&targetId`, `POST /comments`, `PATCH|DELETE …/:id`, admin `GET /comments/moderation`, `PATCH …/:id/visibility`, `GET /comments/moderation/blocked-words` |

@@ -438,7 +438,55 @@ class AppLocalizationsFr extends AppLocalizations {
   String get markDone => 'Marquer terminé';
 
   @override
+  String get submitForGrading => 'Remettre pour notation';
+
+  @override
   String get mySubmission => 'Ma remise';
+
+  @override
+  String get submissionNote => 'Votre note';
+
+  @override
+  String get submissionNoteHint => 'Réponse courte ou notes (facultatif)…';
+
+  @override
+  String get saveSubmissionNote => 'Enregistrer la note';
+
+  @override
+  String yourScore(String score) {
+    return 'Votre note : $score';
+  }
+
+  @override
+  String get teacherFeedback => 'Commentaire du professeur';
+
+  @override
+  String get gradingManualBadge => 'Devoir noté';
+
+  @override
+  String get gradeStudent => 'Noter';
+
+  @override
+  String get scoreLabel => 'Note';
+
+  @override
+  String maxScoreLabel(String max) {
+    return 'Max $max';
+  }
+
+  @override
+  String get feedbackLabel => 'Commentaire';
+
+  @override
+  String get saveGrade => 'Enregistrer la note';
+
+  @override
+  String get notGradedYet => 'Pas encore noté';
+
+  @override
+  String scoreOutOf(String score, String max) {
+    return '$score / $max';
+  }
 
   @override
   String get searchHint => 'Rechercher…';

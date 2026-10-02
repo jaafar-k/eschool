@@ -140,5 +140,37 @@
   "stepHint": "مثال: شاهد فيديو قانون هوك",
   "noSteps": "لا خطوات بعد",
   "cannotPreviewFile": "لا يمكن معاينة هذا النوع من الملفات",
-  "mediaLoadFailed": "تعذر تحميل الوسائط"
+  "mediaLoadFailed": "تعذر تحميل الوسائط",
+  "markDone": "تعليم كمنجز",
+  "submitForGrading": "إرسال للتقييم",
+  "mySubmission": "تسليمي",
+  "submissionNote": "ملاحظتك",
+  "submissionNoteHint": "إجابة قصيرة أو ملاحظات (اختياري)…",
+  "saveSubmissionNote": "حفظ الملاحظة",
+  "yourScore": "درجتك: {score}",
+  "@yourScore": {
+    "placeholders": {
+      "score": { "type": "String" }
+    }
+  },
+  "teacherFeedback": "ملاحظات المعلم",
+  "gradingManualBadge": "واجب مُقيَّم",
+  "gradeStudent": "تقييم",
+  "scoreLabel": "الدرجة",
+  "maxScoreLabel": "الحد الأقصى {max}",
+  "@maxScoreLabel": {
+    "placeholders": {
+      "max": { "type": "String" }
+    }
+  },
+  "feedbackLabel": "ملاحظات",
+  "saveGrade": "حفظ الدرجة",
+  "notGradedYet": "لم يُقيَّم بعد",
+  "scoreOutOf": "{score} / {max}",
+  "@scoreOutOf": {
+    "placeholders": {
+      "score": { "type": "String" },
+      "max": { "type": "String" }
+    }
+  }
 }

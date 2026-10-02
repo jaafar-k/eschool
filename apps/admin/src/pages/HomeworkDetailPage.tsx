@@ -21,6 +21,11 @@ type StudentRow = {
   };
   done: boolean;
   submissionId: string | null;
+  submissionText?: string | null;
+  submittedAt?: string | null;
+  score?: number | null;
+  feedback?: string | null;
+  gradedAt?: string | null;
   updatedAt: string | null;
 };
 
@@ -32,6 +37,8 @@ type Detail = {
   subject: string;
   dueAt: string;
   expectedMinutes?: number | null;
+  gradingMode?: 'NONE' | 'MANUAL' | 'AUTO' | 'MIXED';
+  maxScore?: number | null;
   class?: { id: string; name: string; group?: { name: string } | null };
   steps: Step[];
 };
@@ -52,11 +59,16 @@ export function HomeworkDetailPage() {
     type: 'HOMEWORK',
     dueAt: '',
     expectedMinutes: '',
+    gradingMode: 'NONE',
+    maxScore: '',
   });
   const [newStep, setNewStep] = useState('');
   const [editingStepId, setEditingStepId] = useState<string | null>(null);
   const [stepDraft, setStepDraft] = useState('');
   const [studentQuery, setStudentQuery] = useState('');
+  const [gradeDrafts, setGradeDrafts] = useState<
+    Record<string, { score: string; feedback: string }>
+  >({});
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -77,7 +89,17 @@ export function HomeworkDetailPage() {
         dueAt: a.dueAt.slice(0, 10),
         expectedMinutes:
           a.expectedMinutes != null ? String(a.expectedMinutes) : '',
+        gradingMode: a.gradingMode ?? 'NONE',
+        maxScore: a.maxScore != null ? String(a.maxScore) : '',
       });
+      const drafts: Record<string, { score: string; feedback: string }> = {};
+      for (const row of roster) {
+        drafts[row.student.id] = {
+          score: row.score != null ? String(row.score) : '',
+          feedback: row.feedback ?? '',
+        };
+      }
+      setGradeDrafts(drafts);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('common.error'));
       setDetail(null);
@@ -114,6 +136,7 @@ export function HomeworkDetailPage() {
       const dueAt = new Date(meta.dueAt);
       dueAt.setUTCHours(12, 0, 0, 0);
       const minutes = meta.expectedMinutes.trim();
+      const maxScore = meta.maxScore.trim();
       await api.assignments.update(id, {
         title: meta.title,
         description: meta.description,
@@ -121,6 +144,33 @@ export function HomeworkDetailPage() {
         type: meta.type,
         dueAt: dueAt.toISOString(),
         expectedMinutes: minutes ? Number(minutes) : null,
+        gradingMode: meta.gradingMode,
+        maxScore:
+          meta.gradingMode === 'NONE'
+            ? null
+            : maxScore
+              ? Number(maxScore)
+              : null,
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('common.error'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSaveGrade(studentId: string) {
+    if (!id) return;
+    const draft = gradeDrafts[studentId] ?? { score: '', feedback: '' };
+    setBusy(true);
+    setError('');
+    try {
+      const scoreTrim = draft.score.trim();
+      await api.assignments.grade(id, {
+        studentId,
+        score: scoreTrim === '' ? null : Number(scoreTrim),
+        feedback: draft.feedback.trim() || null,
       });
       await load();
     } catch (err) {
@@ -285,6 +335,38 @@ export function HomeworkDetailPage() {
             placeholder={t('homework.expectedMinutesHint')}
           />
         </label>
+        <label className="text-sm">
+          <span className="es-label">{t('homework.gradingMode')}</span>
+          <select
+            className="mt-1 w-full es-input"
+            value={meta.gradingMode}
+            onChange={(e) =>
+              setMeta({ ...meta, gradingMode: e.target.value })
+            }
+          >
+            <option value="NONE">{t('homework.gradingNone')}</option>
+            <option value="MANUAL">{t('homework.gradingManual')}</option>
+          </select>
+          <span className="block text-xs es-muted mt-1">
+            {t('homework.gradingHint')}
+          </span>
+        </label>
+        {meta.gradingMode !== 'NONE' ? (
+          <label className="text-sm">
+            <span className="es-label">{t('homework.maxScore')}</span>
+            <input
+              type="number"
+              min={0}
+              step="0.5"
+              className="mt-1 w-full es-input"
+              value={meta.maxScore}
+              onChange={(e) => setMeta({ ...meta, maxScore: e.target.value })}
+              placeholder="10"
+            />
+          </label>
+        ) : (
+          <div className="hidden sm:block" />
+        )}
         <label className="text-sm sm:col-span-2">
           <span className="es-label">{t('common.title')}</span>
           <input
@@ -425,38 +507,118 @@ export function HomeworkDetailPage() {
           />
         </div>
         <ul className="divide-y divide-[color:var(--line)]">
-          {filteredStudents.map((row) => (
-            <li
-              key={row.student.id}
-              className="px-4 py-2.5 flex items-center gap-3 text-sm"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="font-medium truncate">
-                  {row.student.firstName} {row.student.lastName}
+          {filteredStudents.map((row) => {
+            const graded = meta.gradingMode !== 'NONE';
+            const draft = gradeDrafts[row.student.id] ?? {
+              score: '',
+              feedback: '',
+            };
+            return (
+              <li key={row.student.id} className="px-4 py-3 text-sm space-y-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium truncate">
+                      {row.student.firstName} {row.student.lastName}
+                    </div>
+                    <div className="es-muted text-xs truncate">
+                      {row.student.email}
+                    </div>
+                  </div>
+                  <span
+                    className={
+                      row.done
+                        ? 'text-xs font-semibold text-[color:var(--brand-primary)]'
+                        : 'text-xs es-muted'
+                    }
+                  >
+                    {row.done ? t('homework.done') : t('homework.notDone')}
+                  </span>
+                  {row.score != null && graded ? (
+                    <span className="text-xs font-semibold">
+                      {t('homework.scoreLabel', {
+                        score: row.score,
+                        max:
+                          detail.maxScore != null
+                            ? String(detail.maxScore)
+                            : '—',
+                      })}
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="es-btn es-btn--ghost text-xs py-1 px-2"
+                    disabled={busy}
+                    onClick={() => void onToggleDone(row.student.id, row.done)}
+                  >
+                    {row.done
+                      ? t('homework.markUndone')
+                      : t('homework.markDone')}
+                  </button>
                 </div>
-                <div className="es-muted text-xs truncate">
-                  {row.student.email}
-                </div>
-              </div>
-              <span
-                className={
-                  row.done
-                    ? 'text-xs font-semibold text-[color:var(--brand-primary)]'
-                    : 'text-xs es-muted'
-                }
-              >
-                {row.done ? t('homework.done') : t('homework.notDone')}
-              </span>
-              <button
-                type="button"
-                className="es-btn es-btn--ghost text-xs py-1 px-2"
-                disabled={busy}
-                onClick={() => void onToggleDone(row.student.id, row.done)}
-              >
-                {row.done ? t('homework.markUndone') : t('homework.markDone')}
-              </button>
-            </li>
-          ))}
+                {row.submissionText ? (
+                  <p className="text-xs es-muted whitespace-pre-wrap rounded-[var(--radius-sm)] bg-[var(--soft-bg)] px-2.5 py-2">
+                    <span className="font-semibold text-[var(--page-fg)]">
+                      {t('homework.submissionText')}:{' '}
+                    </span>
+                    {row.submissionText}
+                  </p>
+                ) : null}
+                {graded ? (
+                  <div className="grid gap-2 sm:grid-cols-[7rem_1fr_auto] items-end">
+                    <label className="text-xs">
+                      <span className="es-label">{t('homework.score')}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.5"
+                        className="mt-1 w-full es-input text-sm"
+                        value={draft.score}
+                        onChange={(e) =>
+                          setGradeDrafts((prev) => ({
+                            ...prev,
+                            [row.student.id]: {
+                              ...draft,
+                              score: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder={
+                          detail.maxScore != null
+                            ? `0–${detail.maxScore}`
+                            : '0'
+                        }
+                      />
+                    </label>
+                    <label className="text-xs">
+                      <span className="es-label">{t('homework.feedback')}</span>
+                      <input
+                        className="mt-1 w-full es-input text-sm"
+                        value={draft.feedback}
+                        onChange={(e) =>
+                          setGradeDrafts((prev) => ({
+                            ...prev,
+                            [row.student.id]: {
+                              ...draft,
+                              feedback: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder={t('homework.feedbackHint')}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="es-btn text-xs py-1.5 px-2.5"
+                      disabled={busy}
+                      onClick={() => void onSaveGrade(row.student.id)}
+                    >
+                      {t('homework.saveGrade')}
+                    </button>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
           {filteredStudents.length === 0 && (
             <li className="px-4 py-6 text-center es-muted text-sm">
               {t('common.noResults')}

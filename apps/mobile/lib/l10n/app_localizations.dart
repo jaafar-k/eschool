@@ -922,11 +922,95 @@ abstract class AppLocalizations {
   /// **'Mark done'**
   String get markDone;
 
+  /// No description provided for @submitForGrading.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for grading'**
+  String get submitForGrading;
+
   /// No description provided for @mySubmission.
   ///
   /// In en, this message translates to:
   /// **'My submission'**
   String get mySubmission;
+
+  /// No description provided for @submissionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your note'**
+  String get submissionNote;
+
+  /// No description provided for @submissionNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional short answer or notes…'**
+  String get submissionNoteHint;
+
+  /// No description provided for @saveSubmissionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get saveSubmissionNote;
+
+  /// No description provided for @yourScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Your score: {score}'**
+  String yourScore(String score);
+
+  /// No description provided for @teacherFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher feedback'**
+  String get teacherFeedback;
+
+  /// No description provided for @gradingManualBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Graded assignment'**
+  String get gradingManualBadge;
+
+  /// No description provided for @gradeStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade'**
+  String get gradeStudent;
+
+  /// No description provided for @scoreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get scoreLabel;
+
+  /// No description provided for @maxScoreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {max}'**
+  String maxScoreLabel(String max);
+
+  /// No description provided for @feedbackLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback'**
+  String get feedbackLabel;
+
+  /// No description provided for @saveGrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Save grade'**
+  String get saveGrade;
+
+  /// No description provided for @notGradedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not graded yet'**
+  String get notGradedYet;
+
+  /// No description provided for @scoreOutOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{score} / {max}'**
+  String scoreOutOf(String score, String max);
 
   /// No description provided for @searchHint.
   ///

@@ -644,6 +644,8 @@ export const api = {
         subject: string;
         dueAt: string;
         expectedMinutes?: number | null;
+        gradingMode?: 'NONE' | 'MANUAL' | 'AUTO' | 'MIXED';
+        maxScore?: number | null;
         classId: string;
         class?: { id: string; name: string; group?: { name: string } | null };
         createdBy?: { id: string; firstName: string; lastName: string };
@@ -665,6 +667,11 @@ export const api = {
           };
           done: boolean;
           submissionId: string | null;
+          submissionText?: string | null;
+          submittedAt?: string | null;
+          score?: number | null;
+          feedback?: string | null;
+          gradedAt?: string | null;
           updatedAt: string | null;
         }[]
       >(`/assignments/${id}/students`),
@@ -702,9 +709,21 @@ export const api = {
       request(`/assignments/steps/${stepId}`, { method: 'DELETE' }),
     setCompletion: (
       id: string,
-      data: { done: boolean; studentId: string },
+      data: { done?: boolean; studentId: string; submissionText?: string | null },
     ) =>
       request(`/assignments/${id}/completion`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    grade: (
+      id: string,
+      data: {
+        studentId: string;
+        score: number | null;
+        feedback?: string | null;
+      },
+    ) =>
+      request(`/assignments/${id}/grade`, {
         method: 'PATCH',
         body: JSON.stringify(data),
       }),

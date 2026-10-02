@@ -434,10 +434,58 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
-  String get markDone => 'Mark done';
+  String get markDone => 'تعليم كمنجز';
 
   @override
-  String get mySubmission => 'My submission';
+  String get submitForGrading => 'إرسال للتقييم';
+
+  @override
+  String get mySubmission => 'تسليمي';
+
+  @override
+  String get submissionNote => 'ملاحظتك';
+
+  @override
+  String get submissionNoteHint => 'إجابة قصيرة أو ملاحظات (اختياري)…';
+
+  @override
+  String get saveSubmissionNote => 'حفظ الملاحظة';
+
+  @override
+  String yourScore(String score) {
+    return 'درجتك: $score';
+  }
+
+  @override
+  String get teacherFeedback => 'ملاحظات المعلم';
+
+  @override
+  String get gradingManualBadge => 'واجب مُقيَّم';
+
+  @override
+  String get gradeStudent => 'تقييم';
+
+  @override
+  String get scoreLabel => 'الدرجة';
+
+  @override
+  String maxScoreLabel(String max) {
+    return 'الحد الأقصى $max';
+  }
+
+  @override
+  String get feedbackLabel => 'ملاحظات';
+
+  @override
+  String get saveGrade => 'حفظ الدرجة';
+
+  @override
+  String get notGradedYet => 'لم يُقيَّم بعد';
+
+  @override
+  String scoreOutOf(String score, String max) {
+    return '$score / $max';
+  }
 
   @override
   String get searchHint => 'بحث…';
