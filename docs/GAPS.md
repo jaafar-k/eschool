@@ -66,7 +66,7 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 | M4 | **Group messaging / class channels** | MISSING | Schema is 1:1 only (`participantAId` / `participantBId`). |
 | M5 | **Calendar events** | PARTIAL | Timetable + holidays exist. Missing exams, PT meetings, school events on calendar. |
 | M6 | **Leave / absence requests** | MISSING | Parent submit → teacher/admin approve. `EXCUSED` status exists on attendance only. |
-| M7 | **Online quizzes / graded submissions** | MISSING | `AssignmentType.TEST` + file submission / done flag only; no questions, auto-score, or rubric. |
+| M7 | **Online quizzes / graded submissions** | MISSING | Today: `TEST` + file submit / `done` only. **Target (optional overlays):** default stays ungraded done/file homework. Opt-in `gradingMode` `NONE` (default) \| `MANUAL` \| `AUTO` \| `MIXED`; questions/auto-score only when AUTO/MIXED; manual points/feedback when MANUAL/MIXED; gradebook (`GradeEntry`) sync opt-in per assignment. No forced quiz UI for plain homework. |
 | M8 | **Report cards (official + PDF)** | PARTIAL | Grades + student sheet exist; no official term report artifact / PDF export. |
 | M9 | **Push notifications** | MISSING | No FCM/APNs (or similar); no notification preferences. |
 
@@ -81,6 +81,17 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 | L3 | **Behavior / discipline notes** | MISSING | Incidents, praise, parent visibility. |
 
 ---
+
+## Planned approach notes
+
+### M7 — Quizzes / grading (optional)
+
+- **Default = today’s behavior.** New fields default so existing HOMEWORK/TEST keep working as ungraded (or teacher-toggled done) + optional file submission. No questions required.
+- **`gradingMode`:** `NONE` (default) \| `MANUAL` \| `AUTO` \| `MIXED`. UI only shows question builder / grade roster when mode ≠ `NONE`.
+- **AUTO/MIXED:** optional `QuizQuestion` (+ options); student attempt/submit; auto-score MC/T/F (SHORT later).
+- **MANUAL/MIXED:** teacher enters points + feedback on `AssignmentCompletion`; open text/file still use existing attachments.
+- **Gradebook:** writing a `GradeEntry` is a separate opt-in (`syncToGradebook` or explicit publish) — many scored assignments may stay assignment-local.
+- **Not in MVP:** question banks, proctoring, rubrics-as-required, forced grading on every assignment.
 
 ## Suggested build order (next)
 
