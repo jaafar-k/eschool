@@ -213,5 +213,28 @@
   "stepHint": "ex. Regarder la vidéo sur la loi de Hooke",
   "noSteps": "Aucune étape",
   "cannotPreviewFile": "Aperçu indisponible pour ce type de fichier",
-  "mediaLoadFailed": "Impossible de charger le média"
+  "mediaLoadFailed": "Impossible de charger le média",
+  "autoQuiz": "Quiz auto-noté",
+  "autoQuizHint": "QCM et vrai/faux — noté à la remise",
+  "quizQuestions": "Questions du quiz",
+  "addMcq": "Ajouter QCM",
+  "addTrueFalse": "Ajouter vrai/faux",
+  "questionPrompt": "Question",
+  "optionLabel": "Option {n}",
+  "@optionLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "correctOption": "Bonne réponse",
+  "points": "Points",
+  "submitQuiz": "Remettre le quiz",
+  "quizSubmitted": "Quiz remis",
+  "autoGradedBadge": "Quiz auto-noté",
+  "yourAnswer": "Votre réponse",
+  "correctAnswer": "Correct",
+  "incorrectAnswer": "Incorrect",
+  "noQuestionsYet": "Aucune question pour l'instant",
+  "trueLabel": "Vrai",
+  "falseLabel": "Faux"
 }

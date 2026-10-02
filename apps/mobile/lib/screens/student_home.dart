@@ -331,6 +331,9 @@ class _StudentParentHomeState extends State<StudentParentHome> {
             focus: focus,
             onToggle: _toggleDone,
             onRefresh: _init,
+            userId: widget.user['id'] as String?,
+            childId: childId,
+            role: widget.user['role'] as String? ?? 'STUDENT',
           ),
         ),
         KeepAlivePage(

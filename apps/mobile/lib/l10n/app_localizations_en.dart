@@ -569,4 +569,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mediaLoadFailed => 'Couldn’t load media';
+
+  @override
+  String get autoQuiz => 'Auto-graded quiz';
+
+  @override
+  String get autoQuizHint => 'Multiple choice & true/false — scored on submit';
+
+  @override
+  String get quizQuestions => 'Quiz questions';
+
+  @override
+  String get addMcq => 'Add multiple choice';
+
+  @override
+  String get addTrueFalse => 'Add true/false';
+
+  @override
+  String get questionPrompt => 'Question';
+
+  @override
+  String optionLabel(int n) {
+    return 'Option $n';
+  }
+
+  @override
+  String get correctOption => 'Correct answer';
+
+  @override
+  String get points => 'Points';
+
+  @override
+  String get submitQuiz => 'Submit quiz';
+
+  @override
+  String get quizSubmitted => 'Quiz submitted';
+
+  @override
+  String get autoGradedBadge => 'Auto-graded quiz';
+
+  @override
+  String get yourAnswer => 'Your answer';
+
+  @override
+  String get correctAnswer => 'Correct';
+
+  @override
+  String get incorrectAnswer => 'Incorrect';
+
+  @override
+  String get noQuestionsYet => 'No quiz questions yet';
+
+  @override
+  String get trueLabel => 'True';
+
+  @override
+  String get falseLabel => 'False';
 }

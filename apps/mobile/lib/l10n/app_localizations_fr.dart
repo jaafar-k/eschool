@@ -570,4 +570,60 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mediaLoadFailed => 'Impossible de charger le média';
+
+  @override
+  String get autoQuiz => 'Quiz auto-noté';
+
+  @override
+  String get autoQuizHint => 'QCM et vrai/faux — noté à la remise';
+
+  @override
+  String get quizQuestions => 'Questions du quiz';
+
+  @override
+  String get addMcq => 'Ajouter QCM';
+
+  @override
+  String get addTrueFalse => 'Ajouter vrai/faux';
+
+  @override
+  String get questionPrompt => 'Question';
+
+  @override
+  String optionLabel(int n) {
+    return 'Option $n';
+  }
+
+  @override
+  String get correctOption => 'Bonne réponse';
+
+  @override
+  String get points => 'Points';
+
+  @override
+  String get submitQuiz => 'Remettre le quiz';
+
+  @override
+  String get quizSubmitted => 'Quiz remis';
+
+  @override
+  String get autoGradedBadge => 'Quiz auto-noté';
+
+  @override
+  String get yourAnswer => 'Votre réponse';
+
+  @override
+  String get correctAnswer => 'Correct';
+
+  @override
+  String get incorrectAnswer => 'Incorrect';
+
+  @override
+  String get noQuestionsYet => 'Aucune question pour l\'instant';
+
+  @override
+  String get trueLabel => 'Vrai';
+
+  @override
+  String get falseLabel => 'Faux';
 }

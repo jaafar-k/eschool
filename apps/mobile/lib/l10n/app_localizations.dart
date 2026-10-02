@@ -1161,6 +1161,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t load media'**
   String get mediaLoadFailed;
+
+  /// No description provided for @autoQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-graded quiz'**
+  String get autoQuiz;
+
+  /// No description provided for @autoQuizHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple choice & true/false — scored on submit'**
+  String get autoQuizHint;
+
+  /// No description provided for @quizQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz questions'**
+  String get quizQuestions;
+
+  /// No description provided for @addMcq.
+  ///
+  /// In en, this message translates to:
+  /// **'Add multiple choice'**
+  String get addMcq;
+
+  /// No description provided for @addTrueFalse.
+  ///
+  /// In en, this message translates to:
+  /// **'Add true/false'**
+  String get addTrueFalse;
+
+  /// No description provided for @questionPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Question'**
+  String get questionPrompt;
+
+  /// No description provided for @optionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Option {n}'**
+  String optionLabel(int n);
+
+  /// No description provided for @correctOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct answer'**
+  String get correctOption;
+
+  /// No description provided for @points.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get points;
+
+  /// No description provided for @submitQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit quiz'**
+  String get submitQuiz;
+
+  /// No description provided for @quizSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz submitted'**
+  String get quizSubmitted;
+
+  /// No description provided for @autoGradedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-graded quiz'**
+  String get autoGradedBadge;
+
+  /// No description provided for @yourAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answer'**
+  String get yourAnswer;
+
+  /// No description provided for @correctAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get correctAnswer;
+
+  /// No description provided for @incorrectAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect'**
+  String get incorrectAnswer;
+
+  /// No description provided for @noQuestionsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No quiz questions yet'**
+  String get noQuestionsYet;
+
+  /// No description provided for @trueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'True'**
+  String get trueLabel;
+
+  /// No description provided for @falseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'False'**
+  String get falseLabel;
 }
 
 class _AppLocalizationsDelegate

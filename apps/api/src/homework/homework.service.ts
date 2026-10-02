@@ -4,7 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AssignmentType, GradingMode, Role } from '@prisma/client';
+import {
+  AssignmentType,
+  GradingMode,
+  QuizQuestionType,
+  Role,
+} from '@prisma/client';
 import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
@@ -12,10 +17,13 @@ import {
   AssignmentQueryDto,
   CompletionDto,
   CreateAssignmentDto,
+  CreateQuizQuestionDto,
   CreateStepDto,
   FocusQueryDto,
   GradeCompletionDto,
+  SubmitQuizDto,
   UpdateAssignmentDto,
+  UpdateQuizQuestionDto,
   UpdateStepDto,
 } from './dto';
 import { teacherOwnsClassOrCourse } from '../common/teacher-access';
@@ -196,6 +204,12 @@ export class HomeworkService {
           select: { id: true, firstName: true, lastName: true },
         },
         steps: { orderBy: { sortOrder: 'asc' } },
+        questions: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            options: { orderBy: { sortOrder: 'asc' } },
+          },
+        },
       },
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
@@ -226,12 +240,28 @@ export class HomeworkService {
     let score: number | null = null;
     let feedback: string | null = null;
     let gradedAt: Date | null = null;
+    let quizAnswers: {
+      questionId: string;
+      optionId: string | null;
+      isCorrect: boolean | null;
+      pointsAwarded: number | null;
+    }[] = [];
     if (studentId) {
       const completion = await this.prisma.assignmentCompletion.findUnique({
         where: {
           assignmentId_studentId: {
             assignmentId: id,
             studentId,
+          },
+        },
+        include: {
+          answers: {
+            select: {
+              questionId: true,
+              optionId: true,
+              isCorrect: true,
+              pointsAwarded: true,
+            },
           },
         },
       });
@@ -242,7 +272,13 @@ export class HomeworkService {
       score = completion?.score ?? null;
       feedback = completion?.feedback ?? null;
       gradedAt = completion?.gradedAt ?? null;
+      quizAnswers = completion?.answers ?? [];
     }
+
+    const revealCorrect =
+      isAdminRole(actor.role) ||
+      actor.role === Role.TEACHER ||
+      (!!studentId && done && gradedAt != null);
 
     const stepIds = assignment.steps.map((s) => s.id);
     const stepAttachments = stepIds.length
@@ -267,10 +303,25 @@ export class HomeworkService {
       attachments: byStep.get(s.id) ?? [],
     }));
 
-    const { steps: _s, ...rest } = assignment;
+    const { steps: _s, questions: rawQuestions, ...rest } = assignment;
+    const questions = rawQuestions.map((q) => ({
+      id: q.id,
+      type: q.type,
+      prompt: q.prompt,
+      points: q.points,
+      sortOrder: q.sortOrder,
+      options: q.options.map((o) => ({
+        id: o.id,
+        label: o.label,
+        sortOrder: o.sortOrder,
+        ...(revealCorrect ? { isCorrect: o.isCorrect } : {}),
+      })),
+    }));
     return {
       ...rest,
       steps,
+      questions,
+      questionCount: questions.length,
       done,
       submissionId,
       submissionText,
@@ -278,6 +329,251 @@ export class HomeworkService {
       score,
       feedback,
       gradedAt,
+      quizAnswers,
+    };
+  }
+
+  private validateQuestionOptions(
+    type: QuizQuestionType,
+    options: { label: string; isCorrect: boolean }[],
+  ) {
+    if (options.length < 2) {
+      throw new BadRequestException('At least two options required');
+    }
+    const correct = options.filter((o) => o.isCorrect);
+    if (correct.length !== 1) {
+      throw new BadRequestException('Exactly one correct option required');
+    }
+    if (type === QuizQuestionType.TRUE_FALSE && options.length !== 2) {
+      throw new BadRequestException('True/False must have exactly two options');
+    }
+  }
+
+  private async syncMaxScoreFromQuestions(assignmentId: string) {
+    const agg = await this.prisma.quizQuestion.aggregate({
+      where: { assignmentId },
+      _sum: { points: true },
+    });
+    await this.prisma.assignment.update({
+      where: { id: assignmentId },
+      data: { maxScore: agg._sum.points ?? 0 },
+    });
+  }
+
+  async createQuestion(
+    assignmentId: string,
+    dto: CreateQuizQuestionDto,
+    actor: AuthUser,
+  ) {
+    const assignment = await this.assertCanEditAssignment(assignmentId, actor);
+    if (
+      assignment.gradingMode !== GradingMode.AUTO &&
+      assignment.gradingMode !== GradingMode.MIXED
+    ) {
+      throw new BadRequestException(
+        'Set gradingMode to AUTO (or MIXED) before adding quiz questions',
+      );
+    }
+    this.validateQuestionOptions(dto.type, dto.options);
+    const max = await this.prisma.quizQuestion.aggregate({
+      where: { assignmentId },
+      _max: { sortOrder: true },
+    });
+    const question = await this.prisma.quizQuestion.create({
+      data: {
+        assignmentId,
+        type: dto.type,
+        prompt: dto.prompt.trim(),
+        points: dto.points ?? 1,
+        sortOrder: dto.sortOrder ?? (max._max.sortOrder ?? -1) + 1,
+        options: {
+          create: dto.options.map((o, i) => ({
+            label: o.label.trim(),
+            isCorrect: o.isCorrect,
+            sortOrder: o.sortOrder ?? i,
+          })),
+        },
+      },
+      include: { options: { orderBy: { sortOrder: 'asc' } } },
+    });
+    await this.syncMaxScoreFromQuestions(assignmentId);
+    return question;
+  }
+
+  async updateQuestion(
+    questionId: string,
+    dto: UpdateQuizQuestionDto,
+    actor: AuthUser,
+  ) {
+    const existing = await this.prisma.quizQuestion.findUnique({
+      where: { id: questionId },
+    });
+    if (!existing) throw new NotFoundException('Question not found');
+    await this.assertCanEditAssignment(existing.assignmentId, actor);
+    const type = dto.type ?? existing.type;
+    if (dto.options) this.validateQuestionOptions(type, dto.options);
+
+    const question = await this.prisma.$transaction(async (tx) => {
+      if (dto.options) {
+        await tx.quizOption.deleteMany({ where: { questionId } });
+      }
+      return tx.quizQuestion.update({
+        where: { id: questionId },
+        data: {
+          ...(dto.type !== undefined ? { type: dto.type } : {}),
+          ...(dto.prompt !== undefined ? { prompt: dto.prompt.trim() } : {}),
+          ...(dto.points !== undefined ? { points: dto.points } : {}),
+          ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+          ...(dto.options
+            ? {
+                options: {
+                  create: dto.options.map((o, i) => ({
+                    label: o.label.trim(),
+                    isCorrect: o.isCorrect,
+                    sortOrder: o.sortOrder ?? i,
+                  })),
+                },
+              }
+            : {}),
+        },
+        include: { options: { orderBy: { sortOrder: 'asc' } } },
+      });
+    });
+    await this.syncMaxScoreFromQuestions(existing.assignmentId);
+    return question;
+  }
+
+  async deleteQuestion(questionId: string, actor: AuthUser) {
+    const existing = await this.prisma.quizQuestion.findUnique({
+      where: { id: questionId },
+    });
+    if (!existing) throw new NotFoundException('Question not found');
+    await this.assertCanEditAssignment(existing.assignmentId, actor);
+    await this.prisma.quizQuestion.delete({ where: { id: questionId } });
+    await this.syncMaxScoreFromQuestions(existing.assignmentId);
+    return { ok: true };
+  }
+
+  async submitQuiz(
+    assignmentId: string,
+    dto: SubmitQuizDto,
+    actor: AuthUser,
+  ) {
+    const assignment = await this.prisma.assignment.findFirst({
+      where: {
+        id: assignmentId,
+        deletedAt: null,
+        class: { schoolId: actor.schoolId },
+      },
+      include: {
+        questions: {
+          include: { options: true },
+        },
+      },
+    });
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    if (
+      assignment.gradingMode !== GradingMode.AUTO &&
+      assignment.gradingMode !== GradingMode.MIXED
+    ) {
+      throw new BadRequestException('This assignment is not an auto-graded quiz');
+    }
+    if (!assignment.questions.length) {
+      throw new BadRequestException('Quiz has no questions');
+    }
+
+    const studentId = await this.resolveStudentId(actor, dto.childId);
+    if (!studentId) throw new ForbiddenException('Students only');
+    const classIds = await this.classIdsForStudent(studentId);
+    if (!classIds.includes(assignment.classId)) {
+      throw new ForbiddenException('Not enrolled');
+    }
+
+    const existing = await this.prisma.assignmentCompletion.findUnique({
+      where: {
+        assignmentId_studentId: { assignmentId, studentId },
+      },
+    });
+    if (existing?.done && existing.gradedAt) {
+      throw new BadRequestException('Quiz already submitted');
+    }
+
+    const byQuestion = new Map(
+      dto.answers.map((a) => [a.questionId, a.optionId]),
+    );
+    let total = 0;
+    const answerRows: {
+      questionId: string;
+      optionId: string;
+      isCorrect: boolean;
+      pointsAwarded: number;
+    }[] = [];
+
+    for (const q of assignment.questions) {
+      const optionId = byQuestion.get(q.id);
+      if (!optionId) {
+        throw new BadRequestException(`Missing answer for question ${q.id}`);
+      }
+      const opt = q.options.find((o) => o.id === optionId);
+      if (!opt) {
+        throw new BadRequestException(`Invalid option for question ${q.id}`);
+      }
+      const isCorrect = opt.isCorrect;
+      const pointsAwarded = isCorrect ? q.points : 0;
+      total += pointsAwarded;
+      answerRows.push({ questionId: q.id, optionId, isCorrect, pointsAwarded });
+    }
+
+    const now = new Date();
+    const maxScore =
+      assignment.maxScore ??
+      assignment.questions.reduce((s, q) => s + q.points, 0);
+
+    const completion = await this.prisma.$transaction(async (tx) => {
+      const c = await tx.assignmentCompletion.upsert({
+        where: {
+          assignmentId_studentId: { assignmentId, studentId },
+        },
+        create: {
+          assignmentId,
+          studentId,
+          done: true,
+          submittedAt: now,
+          score: total,
+          gradedAt: now,
+          feedback: null,
+        },
+        update: {
+          done: true,
+          submittedAt: now,
+          score: total,
+          gradedAt: now,
+        },
+      });
+      await tx.quizAnswer.deleteMany({ where: { completionId: c.id } });
+      await tx.quizAnswer.createMany({
+        data: answerRows.map((r) => ({
+          completionId: c.id,
+          questionId: r.questionId,
+          optionId: r.optionId,
+          isCorrect: r.isCorrect,
+          pointsAwarded: r.pointsAwarded,
+        })),
+      });
+      if (assignment.maxScore == null) {
+        await tx.assignment.update({
+          where: { id: assignmentId },
+          data: { maxScore },
+        });
+      }
+      return c;
+    });
+
+    return {
+      completion,
+      score: total,
+      maxScore,
+      answers: answerRows,
     };
   }
 

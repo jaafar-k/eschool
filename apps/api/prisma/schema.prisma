@@ -27,12 +27,17 @@ enum AssignmentType {
   TEST
 }
 
-/** Optional scoring. NONE = ungraded (default). AUTO/MIXED reserved for quiz phase. */
+/** Optional scoring. NONE = ungraded (default). MANUAL = teacher score. AUTO = MC/T&F quiz. */
 enum GradingMode {
   NONE
   MANUAL
   AUTO
   MIXED
+}
+
+enum QuizQuestionType {
+  MC
+  TRUE_FALSE
 }
 
 /** Polymorphic attachment target (lesson materials, assignment files, step media, or student submission). */
@@ -268,14 +273,15 @@ model Assignment {
   dueAt            DateTime
   /** Optional estimated minutes to finish (teacher-set). */
   expectedMinutes  Int?
-  /** NONE = no scoring UI (default). MANUAL = teacher points + feedback. */
+  /** NONE = no scoring UI (default). MANUAL = teacher points + feedback. AUTO = quiz. */
   gradingMode      GradingMode    @default(NONE)
-  /** Max points when gradingMode != NONE. */
+  /** Max points when gradingMode != NONE. For AUTO, usually sum of question points. */
   maxScore         Float?
   deletedAt        DateTime?
   createdAt        DateTime       @default(now())
   completions      AssignmentCompletion[]
   steps            AssignmentStep[]
+  questions        QuizQuestion[]
 }
 
 model AssignmentStep {
@@ -297,7 +303,7 @@ model AssignmentCompletion {
   /** Optional free-text answer / notes with the submission. */
   submissionText String?
   submittedAt    DateTime?
-  /** Teacher-awarded points (only when assignment.gradingMode allows). */
+  /** Final score (auto and/or manual). */
   score          Float?
   feedback       String?
   gradedAt       DateTime?
@@ -306,9 +312,54 @@ model AssignmentCompletion {
   updatedAt      DateTime   @updatedAt
   assignment     Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   student        User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers        QuizAnswer[]
 
   @@unique([assignmentId, studentId])
   @@index([gradedById])
+}
+
+model QuizQuestion {
+  id           String           @id @default(cuid())
+  assignmentId String
+  assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  type         QuizQuestionType
+  prompt       String
+  points       Float            @default(1)
+  sortOrder    Int              @default(0)
+  createdAt    DateTime         @default(now())
+  options      QuizOption[]
+  answers      QuizAnswer[]
+
+  @@index([assignmentId])
+}
+
+model QuizOption {
+  id         String       @id @default(cuid())
+  questionId String
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  label      String
+  isCorrect  Boolean      @default(false)
+  sortOrder  Int          @default(0)
+  answers    QuizAnswer[]
+
+  @@index([questionId])
+}
+
+model QuizAnswer {
+  id             String               @id @default(cuid())
+  completionId   String
+  completion     AssignmentCompletion @relation(fields: [completionId], references: [id], onDelete: Cascade)
+  questionId     String
+  question       QuizQuestion         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  optionId       String?
+  option         QuizOption?          @relation(fields: [optionId], references: [id], onDelete: SetNull)
+  isCorrect      Boolean?
+  pointsAwarded  Float?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@unique([completionId, questionId])
+  @@index([questionId])
 }
 
 model Course {

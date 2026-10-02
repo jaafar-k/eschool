@@ -1,4 +1,6 @@
 import {
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
@@ -11,9 +13,10 @@ import {
   Min,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { AssignmentType, GradingMode } from '@prisma/client';
+import { AssignmentType, GradingMode, QuizQuestionType } from '@prisma/client';
 
 export class CreateAssignmentDto {
   @IsEnum(AssignmentType)
@@ -208,4 +211,98 @@ export class GradeCompletionDto {
   @IsString()
   @MaxLength(5000)
   feedback?: string | null;
+}
+
+export class QuizOptionInputDto {
+  @IsString()
+  @MinLength(1)
+  label!: string;
+
+  @IsBoolean()
+  isCorrect!: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+}
+
+export class CreateQuizQuestionDto {
+  @IsEnum(QuizQuestionType)
+  type!: QuizQuestionType;
+
+  @IsString()
+  @MinLength(1)
+  prompt!: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  points?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+
+  @IsArray()
+  @ArrayMinSize(2)
+  @ValidateNested({ each: true })
+  @Type(() => QuizOptionInputDto)
+  options!: QuizOptionInputDto[];
+}
+
+export class UpdateQuizQuestionDto {
+  @IsOptional()
+  @IsEnum(QuizQuestionType)
+  type?: QuizQuestionType;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  prompt?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  points?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  sortOrder?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(2)
+  @ValidateNested({ each: true })
+  @Type(() => QuizOptionInputDto)
+  options?: QuizOptionInputDto[];
+}
+
+export class QuizAnswerInputDto {
+  @IsString()
+  @MinLength(1)
+  questionId!: string;
+
+  @IsString()
+  @MinLength(1)
+  optionId!: string;
+}
+
+export class SubmitQuizDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => QuizAnswerInputDto)
+  answers!: QuizAnswerInputDto[];
+
+  @IsOptional()
+  @IsString()
+  childId?: string;
 }

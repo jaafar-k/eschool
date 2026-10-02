@@ -253,5 +253,28 @@
   "stepHint": "e.g. Watch the video about Hooke's Law",
   "noSteps": "No steps yet",
   "cannotPreviewFile": "Preview not available for this file type",
-  "mediaLoadFailed": "Couldn’t load media"
+  "mediaLoadFailed": "Couldn’t load media",
+  "autoQuiz": "Auto-graded quiz",
+  "autoQuizHint": "Multiple choice & true/false — scored on submit",
+  "quizQuestions": "Quiz questions",
+  "addMcq": "Add multiple choice",
+  "addTrueFalse": "Add true/false",
+  "questionPrompt": "Question",
+  "optionLabel": "Option {n}",
+  "@optionLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "correctOption": "Correct answer",
+  "points": "Points",
+  "submitQuiz": "Submit quiz",
+  "quizSubmitted": "Quiz submitted",
+  "autoGradedBadge": "Auto-graded quiz",
+  "yourAnswer": "Your answer",
+  "correctAnswer": "Correct",
+  "incorrectAnswer": "Incorrect",
+  "noQuestionsYet": "No quiz questions yet",
+  "trueLabel": "True",
+  "falseLabel": "False"
 }

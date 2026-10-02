@@ -15,10 +15,13 @@ import {
   AssignmentQueryDto,
   CompletionDto,
   CreateAssignmentDto,
+  CreateQuizQuestionDto,
   CreateStepDto,
   FocusQueryDto,
   GradeCompletionDto,
+  SubmitQuizDto,
   UpdateAssignmentDto,
+  UpdateQuizQuestionDto,
   UpdateStepDto,
 } from './dto';
 import { BulkIdsDto } from '../common/bulk-ids.dto';
@@ -133,5 +136,44 @@ export class HomeworkController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.homework.gradeCompletion(id, dto, user);
+  }
+
+  @Post(':id/questions')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  createQuestion(
+    @Param('id') id: string,
+    @Body() dto: CreateQuizQuestionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.homework.createQuestion(id, dto, user);
+  }
+
+  @Patch('questions/:questionId')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  updateQuestion(
+    @Param('questionId') questionId: string,
+    @Body() dto: UpdateQuizQuestionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.homework.updateQuestion(questionId, dto, user);
+  }
+
+  @Delete('questions/:questionId')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  deleteQuestion(
+    @Param('questionId') questionId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.homework.deleteQuestion(questionId, user);
+  }
+
+  @Post(':id/quiz/submit')
+  @Roles(Role.STUDENT, Role.PARENT)
+  submitQuiz(
+    @Param('id') id: string,
+    @Body() dto: SubmitQuizDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.homework.submitQuiz(id, dto, user);
   }
 }

@@ -172,5 +172,28 @@
       "score": { "type": "String" },
       "max": { "type": "String" }
     }
-  }
+  },
+  "autoQuiz": "اختبار مصحح تلقائياً",
+  "autoQuizHint": "اختيار من متعدد وصح/خطأ — تُحسب الدرجة عند التسليم",
+  "quizQuestions": "أسئلة الاختبار",
+  "addMcq": "إضافة اختيار من متعدد",
+  "addTrueFalse": "إضافة صح/خطأ",
+  "questionPrompt": "السؤال",
+  "optionLabel": "الخيار {n}",
+  "@optionLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "correctOption": "الإجابة الصحيحة",
+  "points": "النقاط",
+  "submitQuiz": "تسليم الاختبار",
+  "quizSubmitted": "تم التسليم",
+  "autoGradedBadge": "اختبار مصحح تلقائياً",
+  "yourAnswer": "إجابتك",
+  "correctAnswer": "صحيح",
+  "incorrectAnswer": "خطأ",
+  "noQuestionsYet": "لا أسئلة بعد",
+  "trueLabel": "صح",
+  "falseLabel": "خطأ"
 }

@@ -66,7 +66,7 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 | M4 | **Group messaging / class channels** | MISSING | Schema is 1:1 only (`participantAId` / `participantBId`). |
 | M5 | **Calendar events** | PARTIAL | Timetable + holidays exist. Missing exams, PT meetings, school events on calendar. |
 | M6 | **Leave / absence requests** | MISSING | Parent submit → teacher/admin approve. `EXCUSED` status exists on attendance only. |
-| M7 | **Online quizzes / graded submissions** | PARTIAL | **Phase B done:** optional `gradingMode` (`NONE` default \| `MANUAL` \| `AUTO`/`MIXED` reserved), `maxScore`, completion `submissionText`/`score`/`feedback`; `PATCH /assignments/:id/grade`; admin + mobile teacher grade / student note+score. Seed: Forces worksheet MANUAL /10. **Still missing:** Phase A auto-quiz questions, gradebook sync. |
+| M7 | **Online quizzes / graded submissions** | PARTIAL | **Phase A+B done:** optional `gradingMode` `NONE` (default) \| `MANUAL` \| `AUTO` \| `MIXED`. MANUAL: text/file + teacher score. AUTO: `QuizQuestion`/`QuizOption`/`QuizAnswer` (MC + TRUE_FALSE), `POST …/quiz/submit` auto-scores. Mobile teacher authoring + student take. **Still missing:** gradebook sync, SHORT answers, question banks. |
 | M8 | **Report cards (official + PDF)** | PARTIAL | Grades + student sheet exist; no official term report artifact / PDF export. |
 | M9 | **Push notifications** | MISSING | No FCM/APNs (or similar); no notification preferences. |
 
@@ -87,8 +87,8 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 ### M7 — Quizzes / grading (optional)
 
 - **Default = today’s behavior.** `gradingMode` defaults to `NONE` so existing HOMEWORK/TEST stay ungraded done/file homework.
-- **Phase B (shipped):** `MANUAL` mode — student optional `submissionText` + files; teacher/admin `PATCH …/grade` with score/feedback; admin detail roster + mobile teacher sheet; student sees score/feedback.
-- **Phase A (todo):** `AUTO`/`MIXED` quiz questions + auto-score.
+- **Phase B (shipped):** `MANUAL` mode — student optional `submissionText` + files; teacher/admin `PATCH …/grade` with score/feedback.
+- **Phase A (shipped):** `AUTO` quiz — MC + TRUE_FALSE questions; teacher CRUD; student submit auto-grades; correct answers revealed after submit.
 - **Gradebook:** still separate — no auto `GradeEntry` sync yet.
 - **Not required:** question banks, proctoring, forced grading on every assignment.
 
@@ -105,6 +105,7 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 
 ## Recently closed
 
+- **2026-10-02 — M7 Phase A Auto quizzes:** MC + TRUE_FALSE questions; `POST …/quiz/submit` auto-score; mobile teacher authoring + student take; student home opens assignment tiles.
 - **2026-10-02 — M7 Phase B Manual grading:** Optional `gradingMode`/`maxScore`; completion score/feedback/submissionText; `PATCH /assignments/:id/grade`; admin + mobile teacher/student UX. Auto-quiz (Phase A) still open.
 - **2026-10-01 — M2 Multi-school / branches:** `Organization` + `School` as campus; `ORG_ADMIN` role; `GET/POST /schools`, `POST /schools/active`; admin Branches page + sidebar switcher; seed Downtown + North.
 - **2026-10-01 — A3 Comments moderation:** Admin moderation page; `hiddenAt`/`hiddenById`; school-wide list; EN/FR/AR blocked words on create/edit; hide/unhide/delete.

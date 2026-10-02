@@ -145,6 +145,7 @@ export function HomeworkCreatePage() {
           >
             <option value="NONE">{t('homework.gradingNone')}</option>
             <option value="MANUAL">{t('homework.gradingManual')}</option>
+            <option value="AUTO">{t('homework.gradingAuto')}</option>
           </select>
           <span className="block text-xs es-muted mt-1">
             {t('homework.gradingHint')}

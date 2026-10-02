@@ -569,4 +569,61 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mediaLoadFailed => 'تعذر تحميل الوسائط';
+
+  @override
+  String get autoQuiz => 'اختبار مصحح تلقائياً';
+
+  @override
+  String get autoQuizHint =>
+      'اختيار من متعدد وصح/خطأ — تُحسب الدرجة عند التسليم';
+
+  @override
+  String get quizQuestions => 'أسئلة الاختبار';
+
+  @override
+  String get addMcq => 'إضافة اختيار من متعدد';
+
+  @override
+  String get addTrueFalse => 'إضافة صح/خطأ';
+
+  @override
+  String get questionPrompt => 'السؤال';
+
+  @override
+  String optionLabel(int n) {
+    return 'الخيار $n';
+  }
+
+  @override
+  String get correctOption => 'الإجابة الصحيحة';
+
+  @override
+  String get points => 'النقاط';
+
+  @override
+  String get submitQuiz => 'تسليم الاختبار';
+
+  @override
+  String get quizSubmitted => 'تم التسليم';
+
+  @override
+  String get autoGradedBadge => 'اختبار مصحح تلقائياً';
+
+  @override
+  String get yourAnswer => 'إجابتك';
+
+  @override
+  String get correctAnswer => 'صحيح';
+
+  @override
+  String get incorrectAnswer => 'خطأ';
+
+  @override
+  String get noQuestionsYet => 'لا أسئلة بعد';
+
+  @override
+  String get trueLabel => 'صح';
+
+  @override
+  String get falseLabel => 'خطأ';
 }
