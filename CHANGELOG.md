@@ -10,6 +10,7 @@ Format: newest first. When closing an item from [`docs/GAPS.md`](docs/GAPS.md), 
 
 ### Added
 
+- **Messaging moderation (GAPS A2):** Admin `/messages` school-wide DM feed (filter visibility, search, hide/unhide/delete). API: `GET /messages/moderation`, `PATCH /messages/:id/visibility`, `DELETE /messages/:id`, blocked-words catalog. `Message.hiddenAt` / `hiddenById`. Send rejects shared EN/FR/AR blocklist; participants no longer see hidden messages in threads or conversation previews.
 - **Quiz retries:** Teachers set `Assignment.maxRetries` (extra attempts after the first) on AUTO/MIXED MC & T&F quizzes. Completions track `attemptCount`; submit allows retakes until exhausted. Mobile create/edit + student “Try again”; admin homework create/detail field.
 - **Auto-graded quizzes (GAPS M7 Phase A):** `QuizQuestion` / `QuizOption` / `QuizAnswer` (MC + TRUE_FALSE). Opt-in `gradingMode: AUTO`. API question CRUD + `POST /assignments/:id/quiz/submit` auto-scores. Mobile: teacher adds questions on AUTO tests; student answers + sees score/correctness after submit. Max score syncs from question points.
 - **Manual assignment grading (GAPS M7 Phase B):** Optional `Assignment.gradingMode` (`NONE` default \| `MANUAL`) + `maxScore`. Completions gain `submissionText`, `score`, `feedback`, `gradedAt`. API `PATCH /assignments/:id/grade`; completion patch accepts text. Admin homework create/detail grading controls + roster score/feedback. Mobile: student note + score/feedback; teacher taps student to grade. Seed Forces worksheet is MANUAL /10 with demo submission.

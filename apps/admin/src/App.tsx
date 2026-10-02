@@ -39,6 +39,7 @@ import { HomeworkCreatePage } from './pages/HomeworkCreatePage';
 import { HomeworkDetailPage } from './pages/HomeworkDetailPage';
 import { BrandingPage } from './pages/BrandingPage';
 import { CommentsModerationPage } from './pages/CommentsModerationPage';
+import { MessagesModerationPage } from './pages/MessagesModerationPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { SemestersPage } from './pages/SemestersPage';
 import { SemesterCreatePage } from './pages/SemesterCreatePage';
@@ -122,6 +123,7 @@ export default function App() {
           <Route path="schedule/new" element={<ScheduleCreatePage />} />
           <Route path="schedule/:id/edit" element={<ScheduleEditPage />} />
           <Route path="comments" element={<CommentsModerationPage />} />
+          <Route path="messages" element={<MessagesModerationPage />} />
           <Route path="branches" element={<BranchesPage />} />
           <Route path="branding" element={<BrandingPage />} />
         </Route>

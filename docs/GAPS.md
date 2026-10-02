@@ -41,6 +41,7 @@ Verified present; **not** open work:
 | **Announcements edit (T3)** | `GET/PATCH /announcements/:id` + admin `/announcements/:id/edit` |
 | **Branding logo upload (T6)** | `POST/DELETE /schools/mine/logo` + public `GET /public/logos/:file`; BrandingPage upload |
 | **Comments moderation (A3)** | Admin `/comments` — hide/unhide/delete; EN/FR/AR blocklist on create/edit |
+| **Messaging moderation (A2)** | Admin `/messages` — school-wide DM feed; hide/unhide/delete; same blocklist on send |
 | Schedule UX / offline | Homework calendar filters; teacher timetable scope (own sessions vs section) + week view; offline GET cache via SharedPreferences + offline banner |
 
 ---
@@ -49,7 +50,7 @@ Verified present; **not** open work:
 
 | ID | Gap | Status | Notes / target |
 |----|-----|--------|----------------|
-| A2 | **Messaging admin overview / moderation** | MISSING | No admin routes; API is student/teacher only. Need school-wide overview, flag/hide/delete. Reuse comment blocklist patterns. |
+| — | *(none open)* | — | A2 messaging moderation shipped. |
 
 ---
 
@@ -61,7 +62,7 @@ Verified present; **not** open work:
 | T4 | **CSV import / export** | MISSING | Bulk delete exists; no CSV for users, enrollments, grades, etc. |
 | T5 | **Audit / activity log** | MISSING | No model, API, or admin UI. |
 
-*Cross-cutting deletes:* most entities already support delete/deactivate. Remaining delete gaps fold into chapter/lesson delete and A2 (messages).
+*Cross-cutting deletes:* most entities already support delete/deactivate. Remaining delete gaps fold into chapter/lesson delete.
 
 ---
 
@@ -102,17 +103,17 @@ Verified present; **not** open work:
 
 ## Suggested build order (next)
 
-1. **A2** — messaging moderation (reuse comment hide + blocklist patterns)
-2. **T4 / T5 / M1** — CSV + audit/privacy
-3. **M5 / M6 / M9** — calendar events, leave, push
-4. **M4 / M7 / M8** — channels, quizzes (remaining), report cards
-5. **L\*** — low-priority modules
-6. **T2** — admin attachments for lessons/steps + preview
+1. **T4 / T5 / M1** — CSV + audit/privacy
+2. **M5 / M6 / M9** — calendar events, leave, push
+3. **M4 / M7 / M8** — channels, quizzes (remaining), report cards
+4. **L\*** — low-priority modules
+5. **T2** — admin attachments for lessons/steps + preview
 
 ---
 
 ## Recently closed
 
+- **2026-10-02 — A2 Messaging moderation:** Admin `/messages` overview; `Message.hiddenAt`/`hiddenById`; `GET /messages/moderation`, `PATCH …/:id/visibility`, `DELETE …/:id`; shared EN/FR/AR blocklist on send; participants no longer see hidden messages.
 - **2026-10-02 — M7 Phase A Auto quizzes:** MC + TRUE_FALSE questions; `POST …/quiz/submit` auto-score; mobile teacher authoring + student take; student home opens assignment tiles.
 - **2026-10-02 — M7 Phase B Manual grading:** Optional `gradingMode`/`maxScore`; completion score/feedback/submissionText; `PATCH /assignments/:id/grade`; admin + mobile teacher/student UX.
 - **2026-10-01 — M2 Multi-school / branches:** `Organization` + `School` as campus; `ORG_ADMIN` role; `GET/POST /schools`, `POST /schools/active`; admin Branches page + sidebar switcher; seed Downtown + North.
@@ -128,6 +129,7 @@ Removed from the open list after 2026-10-01 verification (were on an older “mi
 - Users edit / deactivate / detail
 - Classes edit, unenroll, roster, student progress
 - Grades edit / delete
-- Broad entity delete + bulk-delete (except chapter/lesson/messages)
+- Broad entity delete + bulk-delete (except chapter/lesson)
 - Mobile homework steps / minutes / per-student status
 - Mobile attachments for lessons/steps/submissions + preview
+- Messaging admin moderation (hide / delete / blocklist)

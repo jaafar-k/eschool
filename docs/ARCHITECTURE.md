@@ -78,7 +78,7 @@ Registered in `app.module.ts`:
 | `AttachmentsModule` | `attachments` | Optional file uploads (lesson / assignment / submission) |
 | `CommentsModule` | `comments` | Comments on lessons, chapters, assignments; admin moderation + EN/FR/AR blocklist |
 | `ScheduleModule` | `schedule` | Timetable sessions |
-| `MessagesModule` | `messages` | 1:1 DMs (student ↔ teacher) |
+| `MessagesModule` | `messages` | 1:1 DMs (student ↔ teacher); admin moderation + shared EN/FR/AR blocklist |
 | `DashboardModule` | `dashboard` | Admin stats |
 | `PrismaModule` | — | Shared Prisma client |
 
@@ -107,7 +107,7 @@ Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@Current
 | Comments | `Comment` | Polymorphic `targetType` (`LESSON` \| `CHAPTER` \| `ASSIGNMENT`) + `targetId`; optional `hiddenAt` / `hiddenById` for admin moderation |
 | Schedule | `ScheduleSession` | Class + optional course, room, start/end |
 | Attendance | `AttendanceSession`, `AttendanceRecord` | Statuses PRESENT/ABSENT/LATE/EXCUSED |
-| Messaging | `Conversation`, `Message` | 1:1; `participantAId` &lt; `participantBId` for uniqueness |
+| Messaging | `Conversation`, `Message` | 1:1; `participantAId` &lt; `participantBId` for uniqueness; `Message.hiddenAt` / `hiddenById` for admin hide |
 | Semesters / grades | `Semester`, `GradeEntry` | Grades optionally tied to course + semester |
 | Comms | `Announcement` | Per class |
 
@@ -130,7 +130,7 @@ All under `/api/v1`:
 | Announcements | `GET|POST /announcements`, `GET|PATCH|DELETE /announcements/:id`, bulk-delete |
 | Grades | `GET|POST /grades` |
 | Semesters | `GET|POST /semesters`, `PATCH|DELETE /semesters/:id` |
-| Messages | `GET /messages/contacts`, conversations, thread messages, `POST /messages` |
+| Messages | `GET /messages/contacts`, conversations, thread messages, `POST /messages`; admin `GET /messages/moderation`, `PATCH …/:id/visibility`, `DELETE …/:id`, `GET /messages/moderation/blocked-words` |
 | Dashboard | `GET /dashboard/stats` (admin) |
 
 ### Seed / demo accounts
@@ -200,6 +200,7 @@ Protected layout (sidebar + outlet). Login accepts `ADMIN` and `ORG_ADMIN`. Org 
 | `/schedule` | Timetable / holidays |
 | `/branches` | Organization campuses; ORG_ADMIN create + switch |
 | `/comments` | Comment moderation (hide / unhide / delete, blocklist view) |
+| `/messages` | Message moderation (hide / unhide / delete, blocklist view) |
 | `/branding` | School name, colors, logo upload (+ optional URL) |
 
 ### UX cross-cuts
@@ -297,7 +298,7 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 | Student submission attach | — | Students/parents | `SUBMISSION` → `AssignmentCompletion` |
 | Comments on lesson/chapter/assignment | Moderation UI | Students/parents/teachers | Flat list; hidden filtered; EN/FR/AR blocklist on write |
 | Courses / schedule read | — | Students/parents (+ teachers via drawer) | Parents use `childId` |
-| Messages (1:1) | — | Students & teachers | Controller: STUDENT, TEACHER only |
+| Messages (1:1) | Moderation UI | Students & teachers | Admin: school-scoped hide/delete; participants see visible only |
 | Parent child switcher | — | Parents | `/classes/my-children` |
 
 ### Localization
