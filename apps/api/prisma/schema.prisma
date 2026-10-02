@@ -132,6 +132,7 @@ model User {
   attachmentsUploaded  Attachment[]
   commentsAuthored     Comment[]
   commentsHidden       Comment[]           @relation("CommentHiddenBy")
+  auditLogs            AuditLog[]
 }
 
 model RefreshToken {
@@ -510,4 +511,23 @@ model Comment {
   @@index([authorId])
   @@index([hiddenAt])
   @@index([createdAt])
+}
+
+/** Append-only school activity log for admin review (GAPS T5). */
+model AuditLog {
+  id         String   @id @default(cuid())
+  schoolId   String
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  /** Redacted JSON extras (counts, ids — never passwords / full CSV). */
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([schoolId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action])
 }

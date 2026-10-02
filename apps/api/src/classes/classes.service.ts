@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -15,10 +16,21 @@ import {
 } from './dto';
 import { AuthUser, sanitizeUser } from '../common/decorators';
 import { teacherOwnsClassOrCourse } from '../common/teacher-access';
+import { AuditService } from '../audit/audit.service';
+import {
+  emptyImportResult,
+  parseCsv,
+  requireHeaders,
+  toCsv,
+  type CsvImportResult,
+} from '../common/csv';
 
 @Injectable()
 export class ClassesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   async findAll(actor: AuthUser) {
     const where =
@@ -309,13 +321,22 @@ export class ClassesService {
       },
     });
     if (!student) throw new NotFoundException('Student not found');
-    return this.prisma.enrollment.upsert({
+    const enrollment = await this.prisma.enrollment.upsert({
       where: {
         classId_studentId: { classId, studentId: dto.studentId },
       },
       create: { classId, studentId: dto.studentId },
       update: {},
     });
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'ENROLLMENT_CREATE',
+      entityType: 'Enrollment',
+      entityId: enrollment.id,
+      summary: `Enrolled ${student.email} in class ${classId}`,
+    });
+    return enrollment;
   }
 
   async unenroll(classId: string, studentId: string, actor: AuthUser) {
@@ -325,7 +346,176 @@ export class ClassesService {
     });
     if (!enrollment) throw new NotFoundException('Enrollment not found');
     await this.prisma.enrollment.delete({ where: { id: enrollment.id } });
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'ENROLLMENT_DELETE',
+      entityType: 'Enrollment',
+      entityId: enrollment.id,
+      summary: `Unenrolled student ${studentId} from class ${classId}`,
+    });
     return { ok: true };
+  }
+
+  async exportEnrollmentsCsv(actor: AuthUser): Promise<string> {
+    const rows = await this.prisma.enrollment.findMany({
+      where: {
+        class: { schoolId: actor.schoolId, deletedAt: null },
+        student: { deletedAt: null },
+      },
+      include: {
+        student: { select: { email: true, firstName: true, lastName: true } },
+        class: {
+          select: {
+            id: true,
+            name: true,
+            sectionCode: true,
+            group: { select: { name: true } },
+          },
+        },
+      },
+      orderBy: [{ class: { name: 'asc' } }, { student: { lastName: 'asc' } }],
+    });
+    const csv = toCsv(
+      [
+        'studentEmail',
+        'studentFirstName',
+        'studentLastName',
+        'classId',
+        'className',
+        'groupName',
+      ],
+      rows.map((r) => [
+        r.student.email,
+        r.student.firstName,
+        r.student.lastName,
+        r.class.id,
+        r.class.sectionCode || r.class.name,
+        r.class.group?.name ?? '',
+      ]),
+    );
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'ENROLLMENT_EXPORT',
+      entityType: 'Enrollment',
+      summary: `Exported ${rows.length} enrollments to CSV`,
+      metadata: { count: rows.length },
+    });
+    return csv;
+  }
+
+  async importEnrollmentsCsv(
+    buffer: Buffer,
+    actor: AuthUser,
+  ): Promise<CsvImportResult> {
+    let parsed: ReturnType<typeof parseCsv>;
+    try {
+      parsed = parseCsv(buffer.toString('utf8'));
+      requireHeaders(parsed.headers, ['studentEmail']);
+      if (!parsed.headers.includes('classId') && !parsed.headers.includes('className')) {
+        throw new Error('CSV must include classId or className');
+      }
+    } catch (e) {
+      throw new BadRequestException(
+        e instanceof Error ? e.message : 'Invalid CSV',
+      );
+    }
+
+    const result = emptyImportResult();
+    let rowNum = 1;
+    for (const row of parsed.rows) {
+      rowNum++;
+      const email = (row.studentEmail || '').toLowerCase().trim();
+      const classId = (row.classId || '').trim();
+      const className = (row.className || '').trim();
+      const groupName = (row.groupName || '').trim();
+
+      if (!email) {
+        result.errors.push({ row: rowNum, message: 'studentEmail required' });
+        continue;
+      }
+
+      try {
+        const student = await this.prisma.user.findFirst({
+          where: {
+            email,
+            schoolId: actor.schoolId,
+            role: Role.STUDENT,
+            deletedAt: null,
+          },
+        });
+        if (!student) {
+          result.errors.push({
+            row: rowNum,
+            message: 'Student not found in this school',
+          });
+          continue;
+        }
+
+        let cls = classId
+          ? await this.prisma.classRoom.findFirst({
+              where: {
+                id: classId,
+                schoolId: actor.schoolId,
+                deletedAt: null,
+              },
+            })
+          : null;
+        if (!cls && className) {
+          cls = await this.prisma.classRoom.findFirst({
+            where: {
+              schoolId: actor.schoolId,
+              deletedAt: null,
+              OR: [{ name: className }, { sectionCode: className }],
+              ...(groupName
+                ? { group: { name: groupName, schoolId: actor.schoolId } }
+                : {}),
+            },
+          });
+        }
+        if (!cls) {
+          result.errors.push({
+            row: rowNum,
+            message: 'Class not found in this school',
+          });
+          continue;
+        }
+
+        const existing = await this.prisma.enrollment.findUnique({
+          where: {
+            classId_studentId: { classId: cls.id, studentId: student.id },
+          },
+        });
+        if (existing) {
+          result.skipped++;
+          continue;
+        }
+        await this.prisma.enrollment.create({
+          data: { classId: cls.id, studentId: student.id },
+        });
+        result.created++;
+      } catch (e) {
+        result.errors.push({
+          row: rowNum,
+          message: e instanceof Error ? e.message : 'Failed to import row',
+        });
+      }
+    }
+
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'ENROLLMENT_IMPORT',
+      entityType: 'Enrollment',
+      summary: `Imported enrollments CSV (created ${result.created}, skipped ${result.skipped}, errors ${result.errors.length})`,
+      metadata: {
+        created: result.created,
+        skipped: result.skipped,
+        errorCount: result.errors.length,
+      },
+    });
+    return result;
   }
 
   async linkParent(dto: ParentLinkDto, actor: AuthUser) {

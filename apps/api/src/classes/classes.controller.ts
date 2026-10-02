@@ -1,14 +1,22 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '@prisma/client';
+import { memoryStorage } from 'multer';
+import type { Response } from 'express';
 import { ClassesService } from './classes.service';
 import {
   CreateClassDto,
@@ -38,6 +46,36 @@ export class ClassesController {
   @Roles(Role.ADMIN, Role.TEACHER)
   findGroups(@CurrentUser() user: AuthUser) {
     return this.classes.findGroups(user);
+  }
+
+  @Get('enrollments/export')
+  @Roles(Role.ADMIN)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="enrollments.csv"')
+  async exportEnrollments(
+    @CurrentUser() user: AuthUser,
+    @Res() res: Response,
+  ) {
+    const csv = await this.classes.exportEnrollmentsCsv(user);
+    res.send(csv);
+  }
+
+  @Post('enrollments/import')
+  @Roles(Role.ADMIN)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 1 * 1024 * 1024 },
+    }),
+  )
+  importEnrollments(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('CSV file required');
+    }
+    return this.classes.importEnrollmentsCsv(file.buffer, user);
   }
 
   @Post('groups')

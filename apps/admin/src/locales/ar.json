@@ -11,6 +11,7 @@
     "homework": "الواجبات",
     "schedule": "الجدول",
     "comments": "التعليقات",
+    "audit": "سجل التدقيق",
     "branches": "الفروع",
     "branding": "الهوية",
     "adminPanel": "لوحة الإدارة",
@@ -327,6 +328,22 @@
       "fr": "الفرنسية",
       "ar": "العربية"
     }
+  },
+  "csv": {
+    "export": "تصدير CSV",
+    "import": "استيراد CSV",
+    "importResult": "الاستيراد: {{created}} أُنشئ، {{updated}} حُدّث، {{skipped}} تُخطّي، {{errors}} أخطاء",
+    "rowError": "صف {{row}}: {{message}}"
+  },
+  "audit": {
+    "title": "سجل التدقيق",
+    "subtitle": "نشاط المدرسة للمستخدمين والتسجيلات والدرجات واستيراد CSV",
+    "search": "بحث في الإجراء أو الفاعل أو الملخص…",
+    "actor": "الفاعل",
+    "action": "الإجراء",
+    "entity": "الكيان",
+    "entityType": "نوع الكيان",
+    "summary": "الملخص"
   },
   "branding": {
     "title": "هوية المدرسة",

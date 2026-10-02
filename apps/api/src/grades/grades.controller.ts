@@ -1,15 +1,23 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
   Query,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '@prisma/client';
+import { memoryStorage } from 'multer';
+import type { Response } from 'express';
 import { GradesService } from './grades.service';
 import {
   CreateGradeDto,
@@ -37,6 +45,33 @@ export class GradesController {
   @Roles(Role.ADMIN, Role.TEACHER)
   bulkRemove(@Body() dto: BulkIdsDto, @CurrentUser() user: AuthUser) {
     return this.grades.bulkRemove(dto.ids, user);
+  }
+
+  @Get('export')
+  @Roles(Role.ADMIN)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="grades.csv"')
+  async exportCsv(@CurrentUser() user: AuthUser, @Res() res: Response) {
+    const csv = await this.grades.exportCsv(user);
+    res.send(csv);
+  }
+
+  @Post('import')
+  @Roles(Role.ADMIN)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 1 * 1024 * 1024 },
+    }),
+  )
+  importCsv(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('CSV file required');
+    }
+    return this.grades.importCsv(file.buffer, user);
   }
 
   @Get('students')

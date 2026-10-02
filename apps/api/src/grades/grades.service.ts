@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -13,6 +14,14 @@ import {
   UpdateGradeDto,
 } from './dto';
 import { teacherOwnsClassOrCourse } from '../common/teacher-access';
+import { AuditService } from '../audit/audit.service';
+import {
+  emptyImportResult,
+  parseCsv,
+  requireHeaders,
+  toCsv,
+  type CsvImportResult,
+} from '../common/csv';
 
 type GradeRow = {
   id: string;
@@ -26,7 +35,10 @@ type GradeRow = {
 
 @Injectable()
 export class GradesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   private async assertTeacherClassAccess(classId: string, actor: AuthUser) {
     const cls = await this.prisma.classRoom.findFirst({
@@ -88,7 +100,7 @@ export class GradesService {
       if (!semester) throw new ForbiddenException('Semester not found');
     }
 
-    return this.prisma.gradeEntry.create({
+    const created = await this.prisma.gradeEntry.create({
       data: {
         classId: dto.classId,
         studentId: dto.studentId,
@@ -108,6 +120,15 @@ export class GradesService {
         semester: { select: { id: true, name: true, sortOrder: true } },
       },
     });
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'GRADE_CREATE',
+      entityType: 'GradeEntry',
+      entityId: created.id,
+      summary: `Created grade ${created.subject} for student ${dto.studentId}`,
+    });
+    return created;
   }
 
   async update(id: string, dto: UpdateGradeDto, actor: AuthUser) {
@@ -139,7 +160,7 @@ export class GradesService {
       if (!semester) throw new ForbiddenException('Semester not found');
     }
 
-    return this.prisma.gradeEntry.update({
+    const updated = await this.prisma.gradeEntry.update({
       where: { id },
       data: {
         ...(dto.subject !== undefined ? { subject: dto.subject } : {}),
@@ -162,6 +183,15 @@ export class GradesService {
         semester: { select: { id: true, name: true, sortOrder: true } },
       },
     });
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'GRADE_UPDATE',
+      entityType: 'GradeEntry',
+      entityId: updated.id,
+      summary: `Updated grade ${updated.subject}`,
+    });
+    return updated;
   }
 
   async list(query: GradeQueryDto, actor: AuthUser) {
@@ -571,6 +601,14 @@ export class GradesService {
       where: { id },
       data: { deletedAt: new Date() },
     });
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'GRADE_DELETE',
+      entityType: 'GradeEntry',
+      entityId: id,
+      summary: `Deleted grade ${id}`,
+    });
     return { ok: true };
   }
 
@@ -597,6 +635,252 @@ export class GradesService {
       where,
       data: { deletedAt: new Date() },
     });
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'GRADE_BULK_DELETE',
+      entityType: 'GradeEntry',
+      summary: `Deleted ${result.count} grades`,
+      metadata: { count: result.count },
+    });
     return { ok: true, count: result.count };
+  }
+
+  async exportCsv(actor: AuthUser): Promise<string> {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    const rows = await this.prisma.gradeEntry.findMany({
+      where: {
+        deletedAt: null,
+        class: { schoolId: actor.schoolId, deletedAt: null },
+      },
+      include: {
+        student: { select: { email: true, firstName: true, lastName: true } },
+        class: {
+          select: {
+            id: true,
+            name: true,
+            sectionCode: true,
+            group: { select: { name: true } },
+          },
+        },
+        course: { select: { name: true } },
+        semester: { select: { name: true } },
+      },
+      orderBy: [{ datedAt: 'desc' }],
+    });
+    const csv = toCsv(
+      [
+        'studentEmail',
+        'classId',
+        'className',
+        'groupName',
+        'subject',
+        'score',
+        'letter',
+        'courseName',
+        'semesterName',
+        'datedAt',
+      ],
+      rows.map((r) => [
+        r.student.email,
+        r.class.id,
+        r.class.sectionCode || r.class.name,
+        r.class.group?.name ?? '',
+        r.subject,
+        r.score ?? '',
+        r.letter ?? '',
+        r.course?.name ?? '',
+        r.semester?.name ?? '',
+        r.datedAt.toISOString().slice(0, 10),
+      ]),
+    );
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'GRADE_EXPORT',
+      entityType: 'GradeEntry',
+      summary: `Exported ${rows.length} grades to CSV`,
+      metadata: { count: rows.length },
+    });
+    return csv;
+  }
+
+  async importCsv(buffer: Buffer, actor: AuthUser): Promise<CsvImportResult> {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    let parsed: ReturnType<typeof parseCsv>;
+    try {
+      parsed = parseCsv(buffer.toString('utf8'));
+      requireHeaders(parsed.headers, ['studentEmail', 'subject']);
+      if (!parsed.headers.includes('classId') && !parsed.headers.includes('className')) {
+        throw new Error('CSV must include classId or className');
+      }
+    } catch (e) {
+      throw new BadRequestException(
+        e instanceof Error ? e.message : 'Invalid CSV',
+      );
+    }
+
+    const result = emptyImportResult();
+    let rowNum = 1;
+    for (const row of parsed.rows) {
+      rowNum++;
+      const email = (row.studentEmail || '').toLowerCase().trim();
+      const subject = (row.subject || '').trim();
+      const classId = (row.classId || '').trim();
+      const className = (row.className || '').trim();
+      const groupName = (row.groupName || '').trim();
+      const scoreRaw = (row.score || '').trim();
+      const letter = (row.letter || '').trim() || undefined;
+      const courseName = (row.courseName || '').trim();
+      const semesterName = (row.semesterName || '').trim();
+      const datedAt = (row.datedAt || '').trim();
+
+      if (!email || !subject) {
+        result.errors.push({
+          row: rowNum,
+          message: 'studentEmail and subject are required',
+        });
+        continue;
+      }
+
+      let score: number | undefined;
+      if (scoreRaw) {
+        score = Number(scoreRaw);
+        if (Number.isNaN(score)) {
+          result.errors.push({ row: rowNum, message: 'score must be a number' });
+          continue;
+        }
+      }
+
+      try {
+        const student = await this.prisma.user.findFirst({
+          where: {
+            email,
+            schoolId: actor.schoolId,
+            role: Role.STUDENT,
+            deletedAt: null,
+          },
+        });
+        if (!student) {
+          result.errors.push({
+            row: rowNum,
+            message: 'Student not found in this school',
+          });
+          continue;
+        }
+
+        let cls = classId
+          ? await this.prisma.classRoom.findFirst({
+              where: {
+                id: classId,
+                schoolId: actor.schoolId,
+                deletedAt: null,
+              },
+            })
+          : null;
+        if (!cls && className) {
+          cls = await this.prisma.classRoom.findFirst({
+            where: {
+              schoolId: actor.schoolId,
+              deletedAt: null,
+              OR: [{ name: className }, { sectionCode: className }],
+              ...(groupName
+                ? { group: { name: groupName, schoolId: actor.schoolId } }
+                : {}),
+            },
+          });
+        }
+        if (!cls) {
+          result.errors.push({
+            row: rowNum,
+            message: 'Class not found in this school',
+          });
+          continue;
+        }
+
+        const enrolled = await this.prisma.enrollment.findUnique({
+          where: {
+            classId_studentId: { classId: cls.id, studentId: student.id },
+          },
+        });
+        if (!enrolled) {
+          result.errors.push({
+            row: rowNum,
+            message: 'Student is not enrolled in that class',
+          });
+          continue;
+        }
+
+        let courseId: string | undefined;
+        if (courseName) {
+          const course = await this.prisma.course.findFirst({
+            where: {
+              name: courseName,
+              classId: cls.id,
+              deletedAt: null,
+            },
+          });
+          if (!course) {
+            result.errors.push({
+              row: rowNum,
+              message: `Course "${courseName}" not found in class`,
+            });
+            continue;
+          }
+          courseId = course.id;
+        }
+
+        let semesterId: string | undefined;
+        if (semesterName) {
+          const semester = await this.prisma.semester.findFirst({
+            where: {
+              name: semesterName,
+              schoolId: actor.schoolId,
+              deletedAt: null,
+            },
+          });
+          if (!semester) {
+            result.errors.push({
+              row: rowNum,
+              message: `Semester "${semesterName}" not found`,
+            });
+            continue;
+          }
+          semesterId = semester.id;
+        }
+
+        await this.prisma.gradeEntry.create({
+          data: {
+            classId: cls.id,
+            studentId: student.id,
+            subject,
+            score,
+            letter,
+            courseId,
+            semesterId,
+            datedAt: datedAt ? new Date(datedAt) : new Date(),
+          },
+        });
+        result.created++;
+      } catch (e) {
+        result.errors.push({
+          row: rowNum,
+          message: e instanceof Error ? e.message : 'Failed to import row',
+        });
+      }
+    }
+
+    await this.audit.log({
+      schoolId: actor.schoolId,
+      actorId: actor.id,
+      action: 'GRADE_IMPORT',
+      entityType: 'GradeEntry',
+      summary: `Imported grades CSV (created ${result.created}, errors ${result.errors.length})`,
+      metadata: {
+        created: result.created,
+        errorCount: result.errors.length,
+      },
+    });
+    return result;
   }
 }

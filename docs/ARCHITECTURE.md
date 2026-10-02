@@ -66,7 +66,8 @@ Registered in `app.module.ts`:
 | Module | Path prefix | Responsibility |
 |--------|-------------|----------------|
 | `AuthModule` | `auth` | Login, refresh, `me` |
-| `UsersModule` | `users` | Admin user CRUD |
+| `UsersModule` | `users` | Admin user CRUD + CSV export/import |
+| `AuditModule` | `audit-logs` | Append-only school activity log (admin) |
 | `SchoolsModule` | `schools` | Organization branches, active-branch switch, mine branding |
 | `ClassesModule` | `classes` | Classes, enrollments, parent links, student progress |
 | `AttendanceModule` | `attendance` | Sessions + records |
@@ -99,7 +100,7 @@ Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@Current
 |------|--------|-------|
 | Organization / branches | `Organization`, `School` | Org owns many campus `School` rows (`organizationId`, optional `code`/`area`). All tenant data is scoped by `School.id` (`schoolId`) |
 | School / branding | `School` | `name`, `timezone`, `logoUrl`, `primaryColor`, `secondaryColor`, `code`, `area` |
-| Users | `User`, `RefreshToken` | Scoped by `schoolId`; bcrypt password hash |
+| Users | `User`, `RefreshToken`, `AuditLog` | Scoped by `schoolId`; bcrypt password hash; append-only audit |
 | Classes | `ClassGroup` (main class / grade), `ClassRoom` (section), `Enrollment`, `ParentLink` | Optional class (homeroom) teacher; sections belong to a group; parent↔child links |
 | Courses | `Course`, `Chapter`, `Lesson` | Course has dedicated teacher; nested chapters/lessons |
 | Assignments | `Assignment`, `AssignmentCompletion`, `AssignmentStep`, `QuizQuestion`, `QuizOption`, `QuizAnswer` | Types `HOMEWORK` \| `TEST`; optional `gradingMode` (`NONE` default \| `MANUAL` \| `AUTO` \| `MIXED`) + `maxScore`; AUTO quizzes use MC/TRUE_FALSE questions; completion may hold `submissionText`, `score`, `feedback` + quiz answers; steps with attachments via `AttachmentTargetType.STEP` |
@@ -119,16 +120,16 @@ All under `/api/v1`:
 |-------|-------------|
 | Auth | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` |
 | Schools | `GET /schools` (org-scoped branches), `POST /schools` (ORG_ADMIN create branch), `POST /schools/active` (ORG_ADMIN switch), `GET|PATCH /schools/mine`, `POST|DELETE /schools/mine/logo`; public `GET /public/logos/:filename` |
-| Users | `GET|POST /users`, `GET|PATCH /users/:id` (admin) |
-| Classes | `GET|POST /classes`, `GET|POST /classes/groups`, enrollments, `GET /classes/my-children` (parent), parent-links |
+| Users | `GET|POST /users`, `GET|PATCH|DELETE /users/:id`, `POST /users/bulk-delete`, `GET /users/export`, `POST /users/import` |
+| Classes | `GET|POST /classes`, `GET|POST /classes/groups`, enrollments, `GET /classes/enrollments/export`, `POST /classes/enrollments/import`, `GET /classes/my-children` (parent), parent-links |
 | Assignments | `GET /assignments/focus`, list/create/patch, `GET …/:id`, `GET …/:id/students`, `PATCH …/completion`, `PATCH …/grade` (MANUAL), question CRUD `POST …/:id/questions` + `PATCH/DELETE …/questions/:id`, `POST …/:id/quiz/submit` (AUTO) |
 | Courses | `GET /courses`, `GET /courses/:id`, create + `PATCH` course/chapter/lesson, nested create chapters/lessons |
 | Attachments | `GET /attachments?targetType&targetId`, `POST /attachments` (multipart), `GET …/:id/download`, `DELETE …/:id` |
-| Comments | `GET /comments?targetType&targetId`, `POST /comments`, `PATCH|DELETE …/:id`, admin `GET /comments/moderation`, `PATCH …/:id/visibility`, `GET /comments/moderation/blocked-words` |
+| Audit | `GET /audit-logs` (ADMIN; school-scoped) |
 | Schedule | `GET|POST /schedule` |
 | Attendance | `POST /attendance/sessions` (upsert by class+day), `GET /attendance`, `DELETE` / bulk-delete |
 | Announcements | `GET|POST /announcements`, `GET|PATCH|DELETE /announcements/:id`, bulk-delete |
-| Grades | `GET|POST /grades` |
+| Grades | `GET|POST /grades`, `GET /grades/export`, `POST /grades/import` |
 | Semesters | `GET|POST /semesters`, `PATCH|DELETE /semesters/:id` |
 | Messages | `GET /messages/contacts`, conversations, thread messages, `POST /messages` |
 | Dashboard | `GET /dashboard/stats` (admin) |
@@ -200,6 +201,7 @@ Protected layout (sidebar + outlet). Login accepts `ADMIN` and `ORG_ADMIN`. Org 
 | `/schedule` | Timetable / holidays |
 | `/branches` | Organization campuses; ORG_ADMIN create + switch |
 | `/comments` | Comment moderation (hide / unhide / delete, blocklist view) |
+| `/audit` | School audit log (users, enrollments, grades, CSV) |
 | `/branding` | School name, colors, logo upload (+ optional URL) |
 
 ### UX cross-cuts

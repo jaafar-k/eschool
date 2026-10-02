@@ -11,6 +11,7 @@
     "homework": "Homework",
     "schedule": "Schedule",
     "comments": "Comments",
+    "audit": "Audit log",
     "branches": "Branches",
     "branding": "Branding",
     "adminPanel": "Admin panel",
@@ -306,6 +307,22 @@
       "fr": "French",
       "ar": "Arabic"
     }
+  },
+  "csv": {
+    "export": "Export CSV",
+    "import": "Import CSV",
+    "importResult": "Import: {{created}} created, {{updated}} updated, {{skipped}} skipped, {{errors}} errors",
+    "rowError": "Row {{row}}: {{message}}"
+  },
+  "audit": {
+    "title": "Audit log",
+    "subtitle": "School activity for users, enrollments, grades, and CSV imports",
+    "search": "Search action, actor, summary…",
+    "actor": "Actor",
+    "action": "Action",
+    "entity": "Entity",
+    "entityType": "Entity type",
+    "summary": "Summary"
   },
   "branding": {
     "title": "School branding",

@@ -4,6 +4,7 @@ import { Users } from 'lucide-react';
 import { api, type User } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import { CsvTools } from '../components/CsvTools';
 import {
   BulkDeleteBar,
   DeleteRowButton,
@@ -18,6 +19,7 @@ export function UsersPage() {
   const { t } = useTranslation();
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   async function load() {
     setUsers(await api.users.list());
@@ -94,8 +96,21 @@ export function UsersPage() {
         icon={Users}
         createTo="/users/new"
         createLabel={t('users.create')}
+        actions={
+          <CsvTools
+            onExport={() => api.users.exportCsv()}
+            onImport={(file) => api.users.importCsv(file)}
+            onImported={() => load()}
+            onError={(m) => setError(m)}
+            onNotice={(m) => {
+              setNotice(m);
+              setError('');
+            }}
+          />
+        }
       />
       {error && <p className="es-error mb-4">{error}</p>}
+      {notice && <p className="es-muted mb-4 text-sm">{notice}</p>}
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}

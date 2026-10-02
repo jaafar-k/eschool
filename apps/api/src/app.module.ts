@@ -16,6 +16,7 @@ import { ScheduleModule } from './schedule/schedule.module';
 import { MessagesModule } from './messages/messages.module';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { CommentsModule } from './comments/comments.module';
+import { AuditModule } from './audit/audit.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { CommentsModule } from './comments/comments.module';
     MessagesModule,
     AttachmentsModule,
     CommentsModule,
+    AuditModule,
   ],
 })
 export class AppModule {}
