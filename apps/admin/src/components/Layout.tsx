@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,11 +13,14 @@ import {
   ClipboardList,
   CalendarClock,
   Palette,
+  MessageSquareWarning,
+  Building2,
   LogOut,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { useBranding } from '../branding';
+import { api, type School as SchoolType } from '../lib/api';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
@@ -31,13 +35,47 @@ const navIcons: Record<string, LucideIcon> = {
   '/semesters': CalendarRange,
   '/homework': ClipboardList,
   '/schedule': CalendarClock,
+  '/comments': MessageSquareWarning,
+  '/branches': Building2,
   '/branding': Palette,
 };
 
 export function Layout() {
-  const { user, logout } = useAuth();
-  const { school } = useBranding();
+  const { user, logout, setUserFromSwitch } = useAuth();
+  const { school, refresh } = useBranding();
   const { t } = useTranslation();
+  const isOrgAdmin = user?.role === 'ORG_ADMIN';
+  const [branches, setBranches] = useState<SchoolType[]>([]);
+  const [switching, setSwitching] = useState(false);
+
+  const loadBranches = useCallback(async () => {
+    if (!user) return;
+    try {
+      const res = await api.schools.branches();
+      setBranches(res.branches);
+    } catch {
+      setBranches([]);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void loadBranches();
+  }, [loadBranches, user?.schoolId]);
+
+  async function onBranchChange(schoolId: string) {
+    if (!isOrgAdmin || !schoolId || schoolId === user?.schoolId) return;
+    setSwitching(true);
+    try {
+      const res = await api.schools.switchBranch(schoolId);
+      setUserFromSwitch(res.user);
+      await refresh();
+      await loadBranches();
+    } catch {
+      /* keep current branch */
+    } finally {
+      setSwitching(false);
+    }
+  }
 
   const links = [
     { to: '/', label: t('nav.dashboard'), end: true },
@@ -50,8 +88,15 @@ export function Layout() {
     { to: '/semesters', label: t('nav.semesters') },
     { to: '/homework', label: t('nav.homework') },
     { to: '/schedule', label: t('nav.schedule') },
+    { to: '/comments', label: t('nav.comments') },
+    { to: '/branches', label: t('nav.branches') },
     { to: '/branding', label: t('nav.branding') },
   ];
+
+  const branchLabel =
+    school?.area ||
+    school?.code ||
+    (school?.organization?.name ? t('nav.branch') : null);
 
   return (
     <div className="es-shell">
@@ -69,11 +114,37 @@ export function Layout() {
             <div className="text-[0.9375rem] font-bold tracking-tight truncate text-[var(--page-fg)]">
               {school?.name || 'eSchool'}
             </div>
-            <div className="text-[0.6875rem] es-muted mt-0.5">
-              {t('nav.adminPanel')}
+            <div className="text-[0.6875rem] es-muted mt-0.5 truncate">
+              {branchLabel
+                ? `${t('nav.adminPanel')} · ${branchLabel}`
+                : t('nav.adminPanel')}
             </div>
           </div>
         </div>
+
+        {isOrgAdmin && branches.length > 0 ? (
+          <div className="px-3 pt-2 pb-1">
+            <label className="block">
+              <span className="text-[0.625rem] uppercase tracking-wide es-muted font-semibold">
+                {t('nav.activeBranch')}
+              </span>
+              <select
+                className="mt-1 w-full es-input text-xs py-1.5"
+                value={user?.schoolId ?? ''}
+                disabled={switching}
+                onChange={(e) => void onBranchChange(e.target.value)}
+                aria-label={t('nav.activeBranch')}
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.area ? `${b.area} — ${b.name}` : b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : null}
+
         <nav className="flex-1 p-3 space-y-0.5 overflow-auto">
           {links.map((l) => {
             const Icon = navIcons[l.to] ?? LayoutDashboard;
@@ -99,6 +170,11 @@ export function Layout() {
           </div>
           <div className="text-[0.8125rem] font-medium truncate text-[var(--page-fg)]">
             {user?.firstName} {user?.lastName}
+            {user?.role === 'ORG_ADMIN' ? (
+              <span className="block text-[0.6875rem] es-muted font-normal mt-0.5">
+                {t('nav.orgAdmin')}
+              </span>
+            ) : null}
           </div>
           <button
             type="button"

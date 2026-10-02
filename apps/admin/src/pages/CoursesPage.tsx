@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen } from 'lucide-react';
 import { api } from '../lib/api';
@@ -200,7 +201,13 @@ export function CoursesPage() {
                 </td>
                 <td className="px-4 py-3">{c._count?.chapters ?? 0}</td>
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <Link
+                      to={`/courses/${c.id}/curriculum`}
+                      className="text-xs font-medium text-[color:var(--brand-primary)]"
+                    >
+                      {t('courses.curriculum')}
+                    </Link>
                     <EditRowLink to={`/courses/${c.id}/edit`} />
                     <DeleteRowButton
                       onClick={() => onDeactivate(c.id)}

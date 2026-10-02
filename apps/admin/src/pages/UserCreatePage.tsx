@@ -5,7 +5,7 @@ import { UserPlus } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 
-const roles = ['ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] as const;
+const roles = ['ADMIN', 'ORG_ADMIN', 'TEACHER', 'PARENT', 'STUDENT'] as const;
 
 export function UserCreatePage() {
   const { t } = useTranslation();

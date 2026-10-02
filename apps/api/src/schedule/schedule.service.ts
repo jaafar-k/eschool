@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, Role, ScheduleSessionKind } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import {
@@ -121,7 +122,7 @@ export class ScheduleService {
     if (!existing) throw new NotFoundException('Session not found');
     if (actor.role === Role.TEACHER) {
       await this.assertCanEditClass(existing.classId, actor);
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
     return existing;
@@ -249,7 +250,7 @@ export class ScheduleService {
         },
       });
       if (!enrollment) throw new ForbiddenException();
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
 
@@ -335,11 +336,11 @@ export class ScheduleService {
   }
 
   async bulkRemove(ids: string[], actor: AuthUser) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
     const where =
-      actor.role === Role.ADMIN
+      isAdminRole(actor.role)
         ? {
             id: { in: ids },
             deletedAt: null,
@@ -384,7 +385,7 @@ export class ScheduleService {
   ) {
     if (classId) {
       await this.assertCanEditClass(classId, actor);
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException('Only admins can manage school holidays');
     }
   }

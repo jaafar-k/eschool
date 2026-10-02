@@ -14,6 +14,8 @@ type AuthState = {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  /** After org-admin branch switch — update cached user.schoolId. */
+  setUserFromSwitch: (user: User) => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -40,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.login(email, password);
-    if (res.user.role !== 'ADMIN') {
+    if (res.user.role !== 'ADMIN' && res.user.role !== 'ORG_ADMIN') {
       throw new Error('Admin access only');
     }
     localStorage.setItem('accessToken', res.accessToken);
@@ -54,9 +56,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const setUserFromSwitch = useCallback((next: User) => {
+    setUser(next);
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, login, logout }),
-    [user, loading, login, logout],
+    () => ({ user, loading, login, logout, setUserFromSwitch }),
+    [user, loading, login, logout, setUserFromSwitch],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

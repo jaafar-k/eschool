@@ -10,11 +10,33 @@ class StudentDashboard extends StatelessWidget {
     required this.focus,
     required this.onToggle,
     required this.onRefresh,
+    this.userId,
+    this.childId,
+    this.role = 'STUDENT',
   });
 
   final Map<String, dynamic>? focus;
   final Future<void> Function(Map<String, dynamic>) onToggle;
   final Future<void> Function() onRefresh;
+  final String? userId;
+  final String? childId;
+  final String role;
+
+  Future<void> _open(BuildContext context, Map<String, dynamic> item) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AssignmentDetailScreen(
+          assignmentId: item['id'] as String,
+          role: role,
+          userId: userId,
+          childId: childId,
+          canEdit: false,
+          onChanged: onRefresh,
+        ),
+      ),
+    );
+    await onRefresh();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +76,7 @@ class StudentDashboard extends StatelessWidget {
               (item) => _AssignmentTile(
                 item: item,
                 onToggle: onToggle,
+                onOpen: () => _open(context, item),
                 showDone: true,
               ),
             ),
@@ -71,6 +94,7 @@ class StudentDashboard extends StatelessWidget {
                   (item) => _AssignmentTile(
                     item: item,
                     onToggle: onToggle,
+                    onOpen: () => _open(context, item),
                     showDone: true,
                   ),
                 ),
@@ -89,6 +113,7 @@ class StudentDashboard extends StatelessWidget {
                   (item) => _AssignmentTile(
                     item: item,
                     onToggle: onToggle,
+                    onOpen: () => _open(context, item),
                     showDone: true,
                   ),
                 ),
@@ -229,19 +254,25 @@ class _AssignmentTile extends StatelessWidget {
 
     return DenseListRow(
       accent: color,
-      onTap: onOpen ??
-          (showDone && onToggle != null ? () => onToggle!(item) : null),
+      onTap: onOpen,
       child: Row(
         children: [
           if (showDone)
             Padding(
               padding: const EdgeInsets.only(right: AppSpace.md),
-              child: Icon(
-                done
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked,
-                size: 22,
-                color: done ? AppColors.leaf : context.mutedInk,
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                icon: Icon(
+                  done
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked,
+                  size: 22,
+                  color: done ? AppColors.leaf : context.mutedInk,
+                ),
+                onPressed:
+                    onToggle == null ? null : () => onToggle!(item),
               ),
             ),
           Expanded(

@@ -318,6 +318,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noAttendance => 'لا حضور بعد';
 
   @override
+  String get takeAttendance => 'تسجيل الحضور';
+
+  @override
+  String get saveAttendance => 'حفظ الحضور';
+
+  @override
+  String get attendanceSaved => 'تم حفظ الحضور';
+
+  @override
+  String get attendanceEmptyRoster => 'لا طلاب في هذا الصف';
+
+  @override
+  String get attendanceSetAll => 'تعيين الكل';
+
+  @override
+  String get attendancePresent => 'حاضر';
+
+  @override
+  String get attendanceAbsent => 'غائب';
+
+  @override
+  String get attendanceLate => 'متأخر';
+
+  @override
+  String get attendanceExcused => 'معذور';
+
+  @override
   String get classLabel => 'الفصل';
 
   @override
@@ -407,10 +434,58 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
-  String get markDone => 'Mark done';
+  String get markDone => 'تعليم كمنجز';
 
   @override
-  String get mySubmission => 'My submission';
+  String get submitForGrading => 'إرسال للتقييم';
+
+  @override
+  String get mySubmission => 'تسليمي';
+
+  @override
+  String get submissionNote => 'ملاحظتك';
+
+  @override
+  String get submissionNoteHint => 'إجابة قصيرة أو ملاحظات (اختياري)…';
+
+  @override
+  String get saveSubmissionNote => 'حفظ الملاحظة';
+
+  @override
+  String yourScore(String score) {
+    return 'درجتك: $score';
+  }
+
+  @override
+  String get teacherFeedback => 'ملاحظات المعلم';
+
+  @override
+  String get gradingManualBadge => 'واجب مُقيَّم';
+
+  @override
+  String get gradeStudent => 'تقييم';
+
+  @override
+  String get scoreLabel => 'الدرجة';
+
+  @override
+  String maxScoreLabel(String max) {
+    return 'الحد الأقصى $max';
+  }
+
+  @override
+  String get feedbackLabel => 'ملاحظات';
+
+  @override
+  String get saveGrade => 'حفظ الدرجة';
+
+  @override
+  String get notGradedYet => 'لم يُقيَّم بعد';
+
+  @override
+  String scoreOutOf(String score, String max) {
+    return '$score / $max';
+  }
 
   @override
   String get searchHint => 'بحث…';
@@ -494,4 +569,61 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mediaLoadFailed => 'تعذر تحميل الوسائط';
+
+  @override
+  String get autoQuiz => 'اختبار مصحح تلقائياً';
+
+  @override
+  String get autoQuizHint =>
+      'اختيار من متعدد وصح/خطأ — تُحسب الدرجة عند التسليم';
+
+  @override
+  String get quizQuestions => 'أسئلة الاختبار';
+
+  @override
+  String get addMcq => 'إضافة اختيار من متعدد';
+
+  @override
+  String get addTrueFalse => 'إضافة صح/خطأ';
+
+  @override
+  String get questionPrompt => 'السؤال';
+
+  @override
+  String optionLabel(int n) {
+    return 'الخيار $n';
+  }
+
+  @override
+  String get correctOption => 'الإجابة الصحيحة';
+
+  @override
+  String get points => 'النقاط';
+
+  @override
+  String get submitQuiz => 'تسليم الاختبار';
+
+  @override
+  String get quizSubmitted => 'تم التسليم';
+
+  @override
+  String get autoGradedBadge => 'اختبار مصحح تلقائياً';
+
+  @override
+  String get yourAnswer => 'إجابتك';
+
+  @override
+  String get correctAnswer => 'صحيح';
+
+  @override
+  String get incorrectAnswer => 'خطأ';
+
+  @override
+  String get noQuestionsYet => 'لا أسئلة بعد';
+
+  @override
+  String get trueLabel => 'صح';
+
+  @override
+  String get falseLabel => 'خطأ';
 }

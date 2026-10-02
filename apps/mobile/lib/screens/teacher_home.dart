@@ -158,7 +158,9 @@ class _TeacherHomeState extends State<TeacherHome> {
               title: l10n.attendance,
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AttendanceScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const AttendanceScreen(isStaff: true),
+                  ),
                 );
               },
             ),
@@ -195,6 +197,7 @@ class _TeacherHomeState extends State<TeacherHome> {
     final subjectCtrl = TextEditingController();
     String classId = classes.first['id'] as String;
     DateTime due = DateTime.now().toUtc().add(const Duration(days: 1));
+    bool autoQuiz = type == 'TEST';
     final primary = brandingController.primary;
 
     final ok = await showModalBottomSheet<bool>(
@@ -282,6 +285,16 @@ class _TeacherHomeState extends State<TeacherHome> {
                       }
                     },
                   ),
+                  if (type == 'TEST') ...[
+                    const SizedBox(height: AppSpace.sm),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.autoQuiz),
+                      subtitle: Text(l10n.autoQuizHint),
+                      value: autoQuiz,
+                      onChanged: (v) => setModal(() => autoQuiz = v),
+                    ),
+                  ],
                   const SizedBox(height: AppSpace.md),
                   FilledButton(
                     onPressed: () => Navigator.pop(ctx, true),
@@ -302,7 +315,10 @@ class _TeacherHomeState extends State<TeacherHome> {
       'subject': subjectCtrl.text.trim(),
       'classId': classId,
       'dueAt': due.toIso8601String(),
-      'description': '',
+      'description': autoQuiz
+          ? 'Auto-graded quiz (multiple choice & true/false).'
+          : '',
+      if (autoQuiz) 'gradingMode': 'AUTO',
     }) as Map<String, dynamic>;
     await _load();
     if (!mounted) return;

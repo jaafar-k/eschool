@@ -106,6 +106,7 @@ export function UsersPage() {
         filterOptions={[
           { value: '', label: t('common.all') },
           { value: 'ADMIN', label: 'ADMIN' },
+          { value: 'ORG_ADMIN', label: 'ORG_ADMIN' },
           { value: 'TEACHER', label: 'TEACHER' },
           { value: 'PARENT', label: 'PARENT' },
           { value: 'STUDENT', label: 'STUDENT' },

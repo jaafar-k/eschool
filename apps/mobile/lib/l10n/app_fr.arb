@@ -98,6 +98,15 @@
   "noAnnouncements": "Aucune annonce",
   "attendance": "Présences",
   "noAttendance": "Pas encore de présences",
+  "takeAttendance": "Faire l'appel",
+  "saveAttendance": "Enregistrer",
+  "attendanceSaved": "Présences enregistrées",
+  "attendanceEmptyRoster": "Aucun élève dans cette classe",
+  "attendanceSetAll": "Tout définir",
+  "attendancePresent": "Présent",
+  "attendanceAbsent": "Absent",
+  "attendanceLate": "En retard",
+  "attendanceExcused": "Excusé",
   "classLabel": "Classe",
   "dueDate": "Échéance",
   "messages": "Messages",
@@ -128,6 +137,36 @@
   "noDescription": "Pas de description",
   "cancel": "Annuler",
   "markDone": "Marquer terminé",
+  "submitForGrading": "Remettre pour notation",
+  "submissionNote": "Votre note",
+  "submissionNoteHint": "Réponse courte ou notes (facultatif)…",
+  "saveSubmissionNote": "Enregistrer la note",
+  "yourScore": "Votre note : {score}",
+  "@yourScore": {
+    "placeholders": {
+      "score": { "type": "String" }
+    }
+  },
+  "teacherFeedback": "Commentaire du professeur",
+  "gradingManualBadge": "Devoir noté",
+  "gradeStudent": "Noter",
+  "scoreLabel": "Note",
+  "maxScoreLabel": "Max {max}",
+  "@maxScoreLabel": {
+    "placeholders": {
+      "max": { "type": "String" }
+    }
+  },
+  "feedbackLabel": "Commentaire",
+  "saveGrade": "Enregistrer la note",
+  "notGradedYet": "Pas encore noté",
+  "scoreOutOf": "{score} / {max}",
+  "@scoreOutOf": {
+    "placeholders": {
+      "score": { "type": "String" },
+      "max": { "type": "String" }
+    }
+  },
   "mySubmission": "Ma remise",
   "searchHint": "Rechercher…",
   "searchStudents": "Rechercher des élèves",
@@ -174,5 +213,28 @@
   "stepHint": "ex. Regarder la vidéo sur la loi de Hooke",
   "noSteps": "Aucune étape",
   "cannotPreviewFile": "Aperçu indisponible pour ce type de fichier",
-  "mediaLoadFailed": "Impossible de charger le média"
+  "mediaLoadFailed": "Impossible de charger le média",
+  "autoQuiz": "Quiz auto-noté",
+  "autoQuizHint": "QCM et vrai/faux — noté à la remise",
+  "quizQuestions": "Questions du quiz",
+  "addMcq": "Ajouter QCM",
+  "addTrueFalse": "Ajouter vrai/faux",
+  "questionPrompt": "Question",
+  "optionLabel": "Option {n}",
+  "@optionLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "correctOption": "Bonne réponse",
+  "points": "Points",
+  "submitQuiz": "Remettre le quiz",
+  "quizSubmitted": "Quiz remis",
+  "autoGradedBadge": "Quiz auto-noté",
+  "yourAnswer": "Votre réponse",
+  "correctAnswer": "Correct",
+  "incorrectAnswer": "Incorrect",
+  "noQuestionsYet": "Aucune question pour l'instant",
+  "trueLabel": "Vrai",
+  "falseLabel": "Faux"
 }

@@ -7,6 +7,7 @@ import { ListToolbar, SortableTh } from '../components/ListToolbar';
 import {
   BulkDeleteBar,
   DeleteRowButton,
+  EditRowLink,
   RowCheckbox,
   SelectAllTh,
 } from '../components/BulkActions';
@@ -16,12 +17,17 @@ import { useRowSelection } from '../hooks/useRowSelection';
 type Session = {
   id: string;
   date: string;
-  class?: { name: string };
+  classId?: string;
+  class?: { id?: string; name: string };
   records?: {
     status: string;
     student: { firstName: string; lastName: string };
   }[];
 };
+
+function sessionDateParam(date: string) {
+  return date.slice(0, 10);
+}
 
 export function AttendancePage() {
   const { t } = useTranslation();
@@ -98,7 +104,12 @@ export function AttendancePage() {
 
   return (
     <div>
-      <PageHeader title={t('attendance.title')} icon={CalendarCheck} />
+      <PageHeader
+        title={t('attendance.title')}
+        icon={CalendarCheck}
+        createTo="/attendance/take"
+        createLabel={t('attendance.take')}
+      />
       {error && <p className="es-error mb-4">{error}</p>}
       <ListToolbar
         query={list.query}
@@ -178,7 +189,17 @@ export function AttendancePage() {
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <DeleteRowButton onClick={() => onDelete(s.id)} />
+                  <div className="flex items-center gap-3">
+                    {(s.classId || s.class?.id) && (
+                      <EditRowLink
+                        to={`/attendance/take?classId=${encodeURIComponent(
+                          s.classId || s.class?.id || '',
+                        )}&date=${encodeURIComponent(sessionDateParam(s.date))}`}
+                        labelKey="attendance.retake"
+                      />
+                    )}
+                    <DeleteRowButton onClick={() => onDelete(s.id)} />
+                  </div>
                 </td>
               </tr>
             ))}

@@ -318,6 +318,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noAttendance => 'No attendance yet';
 
   @override
+  String get takeAttendance => 'Take attendance';
+
+  @override
+  String get saveAttendance => 'Save attendance';
+
+  @override
+  String get attendanceSaved => 'Attendance saved';
+
+  @override
+  String get attendanceEmptyRoster => 'No students in this class';
+
+  @override
+  String get attendanceSetAll => 'Set all';
+
+  @override
+  String get attendancePresent => 'Present';
+
+  @override
+  String get attendanceAbsent => 'Absent';
+
+  @override
+  String get attendanceLate => 'Late';
+
+  @override
+  String get attendanceExcused => 'Excused';
+
+  @override
   String get classLabel => 'Class';
 
   @override
@@ -410,7 +437,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get markDone => 'Mark done';
 
   @override
+  String get submitForGrading => 'Submit for grading';
+
+  @override
   String get mySubmission => 'My submission';
+
+  @override
+  String get submissionNote => 'Your note';
+
+  @override
+  String get submissionNoteHint => 'Optional short answer or notes…';
+
+  @override
+  String get saveSubmissionNote => 'Save note';
+
+  @override
+  String yourScore(String score) {
+    return 'Your score: $score';
+  }
+
+  @override
+  String get teacherFeedback => 'Teacher feedback';
+
+  @override
+  String get gradingManualBadge => 'Graded assignment';
+
+  @override
+  String get gradeStudent => 'Grade';
+
+  @override
+  String get scoreLabel => 'Score';
+
+  @override
+  String maxScoreLabel(String max) {
+    return 'Max $max';
+  }
+
+  @override
+  String get feedbackLabel => 'Feedback';
+
+  @override
+  String get saveGrade => 'Save grade';
+
+  @override
+  String get notGradedYet => 'Not graded yet';
+
+  @override
+  String scoreOutOf(String score, String max) {
+    return '$score / $max';
+  }
 
   @override
   String get searchHint => 'Search…';
@@ -494,4 +569,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mediaLoadFailed => 'Couldn’t load media';
+
+  @override
+  String get autoQuiz => 'Auto-graded quiz';
+
+  @override
+  String get autoQuizHint => 'Multiple choice & true/false — scored on submit';
+
+  @override
+  String get quizQuestions => 'Quiz questions';
+
+  @override
+  String get addMcq => 'Add multiple choice';
+
+  @override
+  String get addTrueFalse => 'Add true/false';
+
+  @override
+  String get questionPrompt => 'Question';
+
+  @override
+  String optionLabel(int n) {
+    return 'Option $n';
+  }
+
+  @override
+  String get correctOption => 'Correct answer';
+
+  @override
+  String get points => 'Points';
+
+  @override
+  String get submitQuiz => 'Submit quiz';
+
+  @override
+  String get quizSubmitted => 'Quiz submitted';
+
+  @override
+  String get autoGradedBadge => 'Auto-graded quiz';
+
+  @override
+  String get yourAnswer => 'Your answer';
+
+  @override
+  String get correctAnswer => 'Correct';
+
+  @override
+  String get incorrectAnswer => 'Incorrect';
+
+  @override
+  String get noQuestionsYet => 'No quiz questions yet';
+
+  @override
+  String get trueLabel => 'True';
+
+  @override
+  String get falseLabel => 'False';
 }

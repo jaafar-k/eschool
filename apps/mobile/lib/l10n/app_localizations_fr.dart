@@ -319,6 +319,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noAttendance => 'Pas encore de présences';
 
   @override
+  String get takeAttendance => 'Faire l\'appel';
+
+  @override
+  String get saveAttendance => 'Enregistrer';
+
+  @override
+  String get attendanceSaved => 'Présences enregistrées';
+
+  @override
+  String get attendanceEmptyRoster => 'Aucun élève dans cette classe';
+
+  @override
+  String get attendanceSetAll => 'Tout définir';
+
+  @override
+  String get attendancePresent => 'Présent';
+
+  @override
+  String get attendanceAbsent => 'Absent';
+
+  @override
+  String get attendanceLate => 'En retard';
+
+  @override
+  String get attendanceExcused => 'Excusé';
+
+  @override
   String get classLabel => 'Classe';
 
   @override
@@ -411,7 +438,55 @@ class AppLocalizationsFr extends AppLocalizations {
   String get markDone => 'Marquer terminé';
 
   @override
+  String get submitForGrading => 'Remettre pour notation';
+
+  @override
   String get mySubmission => 'Ma remise';
+
+  @override
+  String get submissionNote => 'Votre note';
+
+  @override
+  String get submissionNoteHint => 'Réponse courte ou notes (facultatif)…';
+
+  @override
+  String get saveSubmissionNote => 'Enregistrer la note';
+
+  @override
+  String yourScore(String score) {
+    return 'Votre note : $score';
+  }
+
+  @override
+  String get teacherFeedback => 'Commentaire du professeur';
+
+  @override
+  String get gradingManualBadge => 'Devoir noté';
+
+  @override
+  String get gradeStudent => 'Noter';
+
+  @override
+  String get scoreLabel => 'Note';
+
+  @override
+  String maxScoreLabel(String max) {
+    return 'Max $max';
+  }
+
+  @override
+  String get feedbackLabel => 'Commentaire';
+
+  @override
+  String get saveGrade => 'Enregistrer la note';
+
+  @override
+  String get notGradedYet => 'Pas encore noté';
+
+  @override
+  String scoreOutOf(String score, String max) {
+    return '$score / $max';
+  }
 
   @override
   String get searchHint => 'Rechercher…';
@@ -495,4 +570,60 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mediaLoadFailed => 'Impossible de charger le média';
+
+  @override
+  String get autoQuiz => 'Quiz auto-noté';
+
+  @override
+  String get autoQuizHint => 'QCM et vrai/faux — noté à la remise';
+
+  @override
+  String get quizQuestions => 'Questions du quiz';
+
+  @override
+  String get addMcq => 'Ajouter QCM';
+
+  @override
+  String get addTrueFalse => 'Ajouter vrai/faux';
+
+  @override
+  String get questionPrompt => 'Question';
+
+  @override
+  String optionLabel(int n) {
+    return 'Option $n';
+  }
+
+  @override
+  String get correctOption => 'Bonne réponse';
+
+  @override
+  String get points => 'Points';
+
+  @override
+  String get submitQuiz => 'Remettre le quiz';
+
+  @override
+  String get quizSubmitted => 'Quiz remis';
+
+  @override
+  String get autoGradedBadge => 'Quiz auto-noté';
+
+  @override
+  String get yourAnswer => 'Votre réponse';
+
+  @override
+  String get correctAnswer => 'Correct';
+
+  @override
+  String get incorrectAnswer => 'Incorrect';
+
+  @override
+  String get noQuestionsYet => 'Aucune question pour l\'instant';
+
+  @override
+  String get trueLabel => 'Vrai';
+
+  @override
+  String get falseLabel => 'Faux';
 }

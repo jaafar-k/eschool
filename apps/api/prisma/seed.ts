@@ -1,4 +1,4 @@
-import { PrismaClient, Role, AssignmentType, AttendanceStatus, AttachmentTargetType, CommentTargetType } from '@prisma/client';
+import { PrismaClient, Role, AssignmentType, GradingMode, AttendanceStatus, AttachmentTargetType, CommentTargetType } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -42,6 +42,7 @@ async function main() {
   await prisma.lesson.deleteMany();
   await prisma.chapter.deleteMany();
   await prisma.scheduleSession.deleteMany();
+  await prisma.scheduleHoliday.deleteMany();
   await prisma.course.deleteMany();
   await prisma.assignmentCompletion.deleteMany();
   await prisma.assignment.deleteMany();
@@ -59,10 +60,31 @@ async function main() {
   await prisma.classGroup.deleteMany();
   await prisma.user.deleteMany();
   await prisma.school.deleteMany();
+  await prisma.organization.deleteMany();
+
+  const organization = await prisma.organization.create({
+    data: { name: 'Sunrise Academy' },
+  });
 
   const school = await prisma.school.create({
     data: {
-      name: 'Sunrise Academy',
+      organizationId: organization.id,
+      name: 'Sunrise Academy — Downtown',
+      code: 'DTN',
+      area: 'Downtown',
+      timezone: 'UTC',
+      primaryColor: '#1A6B7A',
+      secondaryColor: '#E07A5F',
+      logoUrl: null,
+    },
+  });
+
+  const northBranch = await prisma.school.create({
+    data: {
+      organizationId: organization.id,
+      name: 'Sunrise Academy — North',
+      code: 'NTH',
+      area: 'North District',
       timezone: 'UTC',
       primaryColor: '#1A6B7A',
       secondaryColor: '#E07A5F',
@@ -78,8 +100,19 @@ async function main() {
       passwordHash,
       firstName: 'Ada',
       lastName: 'Admin',
-      role: Role.ADMIN,
+      role: Role.ORG_ADMIN,
       schoolId: school.id,
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: 'branch-admin@eschool.test',
+      passwordHash,
+      firstName: 'Ben',
+      lastName: 'Branch',
+      role: Role.ADMIN,
+      schoolId: northBranch.id,
     },
   });
 
@@ -434,11 +467,24 @@ async function main() {
   });
   let completionId: string | null = null;
   if (firstHw) {
+    // Demo MANUAL grading: student submitted text+file; teacher can score in app
+    await prisma.assignment.update({
+      where: { id: firstHw.id },
+      data: {
+        gradingMode: GradingMode.MANUAL,
+        maxScore: 10,
+        description:
+          'Complete the Forces worksheet. Upload your work and add a short note. This assignment is manually graded (out of 10).',
+      },
+    });
     const completion = await prisma.assignmentCompletion.create({
       data: {
         assignmentId: firstHw.id,
         studentId: demoStudent.id,
         done: true,
+        submittedAt: new Date(),
+        submissionText:
+          'Friction opposes motion. I drew free-body diagrams for questions 1–4.',
       },
     });
     completionId = completion.id;
@@ -664,12 +710,33 @@ async function main() {
 
   const totalStudents = Object.values(studentsByClass).reduce((n, a) => n + a.length, 0);
 
-  console.log(`Seeded Sunrise Academy (${totalStudents} students, 4 classes)`);
+  // Minimal roster on North branch to prove isolation
+  const northGroup = await prisma.classGroup.create({
+    data: {
+      schoolId: northBranch.id,
+      name: 'Grade 5',
+      gradeLevel: '5',
+    },
+  });
+  await prisma.classRoom.create({
+    data: {
+      schoolId: northBranch.id,
+      groupId: northGroup.id,
+      name: '5-A',
+      sectionCode: 'A',
+      gradeLevel: '5',
+    },
+  });
+
+  console.log(
+    `Seeded Sunrise Academy org (${totalStudents} downtown students, 4 classes + North branch)`,
+  );
   console.log('Password for all accounts: Password1');
   console.log('');
-  console.log('Admin:   admin@eschool.test');
-  console.log('Parent:  parent@eschool.test  → child student@eschool.test (5-A)');
-  console.log('Student: student@eschool.test (5-A)');
+  console.log('Org admin (all branches): admin@eschool.test');
+  console.log('Branch admin (North only): branch-admin@eschool.test');
+  console.log('Parent:  parent@eschool.test  → child student@eschool.test (5-A Downtown)');
+  console.log('Student: student@eschool.test (5-A Downtown)');
   console.log('');
   console.log('Teachers (course-assigned; class teacher optional):');
   console.log('  math-teacher@eschool.test              → Math G5A/B + G6A/B (4 classes)');
@@ -679,10 +746,13 @@ async function main() {
   console.log('  arabic-teacher@eschool.test            → Arabic all + homeroom Grade 6B');
   console.log('  history-geography-teacher@eschool.test → History + Geography (G6)');
   console.log('');
-  console.log('Class groups: Grade 5 (5-A, 5-B), Grade 6 (6-A, 6-B)');
+  console.log('Branches: Downtown (DTN), North (NTH)');
+  console.log('Class groups (Downtown): Grade 5 (5-A, 5-B), Grade 6 (6-A, 6-B)');
   console.log('Homeroom: 5-A (English), 6-B (Arabic)');
   console.log('Sample DMs: student@eschool.test ↔ classmate + math-teacher');
-  console.log(`School id: ${school.id} | Admin id: ${admin.id}`);
+  console.log(
+    `Org id: ${organization.id} | Downtown: ${school.id} | North: ${northBranch.id} | OrgAdmin: ${admin.id}`,
+  );
 }
 
 main()

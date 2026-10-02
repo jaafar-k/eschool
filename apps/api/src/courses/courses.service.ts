@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import {
@@ -266,7 +267,7 @@ export class CoursesService {
   }
 
   async bulkRemove(ids: string[], actor: AuthUser) {
-    if (actor.role !== Role.ADMIN) {
+    if (!isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
     const result = await this.prisma.course.updateMany({
@@ -371,7 +372,7 @@ export class CoursesService {
     if (actor.role === Role.TEACHER && course.teacherId !== actor.id) {
       throw new ForbiddenException('Not your course');
     }
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
   }
