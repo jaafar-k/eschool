@@ -53,6 +53,8 @@ export class CommentsService {
     if (comment.authorId !== actor.id && actor.role !== Role.ADMIN) {
       throw new ForbiddenException();
     }
+    // School-scope admin (and confirm author still has access to target)
+    await this.assertCanAccess(comment.targetType, comment.targetId, actor);
     return this.prisma.comment.update({
       where: { id },
       data: { body: dto.body.trim() },
@@ -70,7 +72,11 @@ export class CommentsService {
     ) {
       throw new ForbiddenException();
     }
-    if (actor.role === Role.TEACHER && comment.authorId !== actor.id) {
+    // School-scope admin/teacher mutations of others' comments
+    if (
+      actor.role === Role.ADMIN ||
+      (actor.role === Role.TEACHER && comment.authorId !== actor.id)
+    ) {
       await this.assertCanAccess(comment.targetType, comment.targetId, actor);
     }
     await this.prisma.comment.delete({ where: { id } });

@@ -1,27 +1,25 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import { Role } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles, CurrentUser, AuthUser } from '../common/decorators';
 import { UpdateSchoolBrandingDto } from './dto';
+import { SchoolsService } from './schools.service';
 
 @Controller('schools')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class SchoolsController {
-  constructor(private prisma: PrismaService) {}
+  constructor(private schools: SchoolsService) {}
 
   @Get()
   @Roles(Role.ADMIN)
-  findAll() {
-    return this.prisma.school.findMany({ orderBy: { name: 'asc' } });
+  findAll(@CurrentUser() user: AuthUser) {
+    return this.schools.findAll(user);
   }
 
   @Get('mine')
   mine(@CurrentUser() user: AuthUser) {
-    return this.prisma.school.findUniqueOrThrow({
-      where: { id: user.schoolId },
-    });
+    return this.schools.mine(user);
   }
 
   @Patch('mine')
@@ -30,19 +28,6 @@ export class SchoolsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: UpdateSchoolBrandingDto,
   ) {
-    return this.prisma.school.update({
-      where: { id: user.schoolId },
-      data: {
-        ...(dto.name !== undefined ? { name: dto.name } : {}),
-        ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
-        ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl || null } : {}),
-        ...(dto.primaryColor !== undefined
-          ? { primaryColor: dto.primaryColor || null }
-          : {}),
-        ...(dto.secondaryColor !== undefined
-          ? { secondaryColor: dto.secondaryColor || null }
-          : {}),
-      },
-    });
+    return this.schools.updateMine(user, dto);
   }
 }

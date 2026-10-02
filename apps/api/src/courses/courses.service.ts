@@ -6,6 +6,7 @@ import {
 import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
+import { teacherOwnsClassOrCourse } from '../common/teacher-access';
 import {
   CourseQueryDto,
   CreateChapterDto,
@@ -207,13 +208,21 @@ export class CoursesService {
 
   async create(dto: CreateCourseDto, actor: AuthUser) {
     const cls = await this.prisma.classRoom.findFirst({
-      where: { id: dto.classId, schoolId: actor.schoolId, deletedAt: null },
+      where: {
+        id: dto.classId,
+        schoolId: actor.schoolId,
+        deletedAt: null,
+        ...(actor.role === Role.TEACHER
+          ? teacherOwnsClassOrCourse(actor.id)
+          : {}),
+      },
     });
     if (!cls) throw new ForbiddenException('Class not found');
+    // Teachers may only create courses they teach (cannot assign another teacher)
     const teacherId =
-      dto.teacherId ||
-      (actor.role === Role.TEACHER ? actor.id : cls.teacherId) ||
-      actor.id;
+      actor.role === Role.TEACHER
+        ? actor.id
+        : dto.teacherId || cls.teacherId || actor.id;
     return this.prisma.course.create({
       data: {
         name: dto.name,

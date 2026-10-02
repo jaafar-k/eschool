@@ -30,7 +30,11 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, actor: AuthUser) {
-    const schoolId = dto.schoolId || actor.schoolId;
+    // Admins may only provision users in their own school (ignore/reject foreign schoolId)
+    if (dto.schoolId && dto.schoolId !== actor.schoolId) {
+      throw new ForbiddenException('Cannot create users in another school');
+    }
+    const schoolId = actor.schoolId;
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
     });
