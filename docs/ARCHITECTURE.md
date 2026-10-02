@@ -251,9 +251,9 @@ lib/
 
 **Student / parent drawer:** Settings · Grades · Attendance · Announcements · Sign out  
 
-**Teacher tabs:** Home · Homework · Courses · Classes · Messages  
+**Teacher tabs:** Home · Homework · Courses · Timetable · Messages  
 
-**Teacher drawer / actions:** Settings · Grades · Attendance (session list + take-roll FAB) · Announcements · Sign out; FAB on Homework to add assignments  
+**Teacher drawer / actions:** My classes · Settings · Grades · Attendance (session list + take-roll FAB) · Announcements · Sign out; FAB on Homework to add assignments. Timetable defaults to the teacher’s own sessions across sections; a scope picker can switch to a section’s full timetable.
 
 Teacher homework detail: edit, attachments, comments, per-student completion status. Class detail: enrolled students + upcoming sessions for courses they teach. Search on list pages (homework, courses, classes, timetable, messages, grades, attendance, announcements).
 
@@ -273,7 +273,7 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 ### API client
 
-`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`.
+`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`. Successful GET JSON responses are cached in SharedPreferences (LRU, size-capped — no `path_provider` dependency for offline mode). Pages still refresh from the network when opened; if the server is unreachable, the last cached body for that path is returned and a light offline banner is shown. Mutations are not queued offline.
 
 ---
 

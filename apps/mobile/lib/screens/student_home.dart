@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
 import '../theme.dart';
 import '../widgets/keep_alive_page.dart';
+import '../widgets/offline_banner.dart';
 import 'announcements_screen.dart';
 import 'attendance_screen.dart';
 import 'courses_screen.dart';
@@ -240,6 +241,7 @@ class _StudentParentHomeState extends State<StudentParentHome> {
                           ),
                         ],
                       ),
+                      const OfflineBanner(),
                       if (isParent && children.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(

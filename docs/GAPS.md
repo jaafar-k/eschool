@@ -4,23 +4,28 @@
 >
 > Last verified against the codebase: **2026-10-01**.
 
-Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
+Status legend: **MISSING** · **PARTIAL** (API and/or one client exists; named client still thin) · ~~DONE~~ (removed from this file when closed)
 
 ---
 
 ## How to maintain this file
 
 1. **Discover / request** → add under the right priority section with a one-line scope.
-2. **Ship** → delete the item here.
-3. **Always with a ship:** `CHANGELOG.md`, `docs/ARCHITECTURE.md`, and `docs/DESIGN.md` if UI patterns changed.
+2. **Ship** → delete the item (or move a one-liner to CHANGELOG “Done previously” only if useful).
+3. **Always with a ship:**
+   - `CHANGELOG.md` — what changed for users/devs
+   - `docs/ARCHITECTURE.md` — modules, models, endpoints, clients
+   - `docs/DESIGN.md` — if visual/interaction patterns changed
 
 ---
 
 ## Already done (do not re-plan)
 
+Verified present; **not** open work:
+
 | Area | What exists |
 |------|-------------|
-| Users | Admin create, list, edit, deactivate |
+| Users | Admin create, list, edit, deactivate (`/users/:id/edit`) |
 | Classes | Edit group/section, roster, unenroll, student progress |
 | Grades | Create, list, edit, delete, student grade sheet |
 | Semesters | CRUD + bulk delete |
@@ -36,6 +41,7 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 | **Announcements edit (T3)** | `GET/PATCH /announcements/:id` + admin `/announcements/:id/edit` |
 | **Branding logo upload (T6)** | `POST/DELETE /schools/mine/logo` + public `GET /public/logos/:file`; BrandingPage upload |
 | **Comments moderation (A3)** | Admin `/comments` — hide/unhide/delete; EN/FR/AR blocklist on create/edit |
+| Schedule UX / offline | Homework calendar filters; teacher timetable scope (own sessions vs section) + week view; offline GET cache via SharedPreferences + offline banner |
 
 ---
 
@@ -55,6 +61,8 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 | T4 | **CSV import / export** | MISSING | Bulk delete exists; no CSV for users, enrollments, grades, etc. |
 | T5 | **Audit / activity log** | MISSING | No model, API, or admin UI. |
 
+*Cross-cutting deletes:* most entities already support delete/deactivate. Remaining delete gaps fold into chapter/lesson delete and A2 (messages).
+
 ---
 
 ## P2 — Medium priority product
@@ -68,7 +76,7 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 | M6 | **Leave / absence requests** | MISSING | Parent submit → teacher/admin approve. `EXCUSED` status exists on attendance only. |
 | M7 | **Online quizzes / graded submissions** | PARTIAL | **Phase A+B done:** optional `gradingMode` `NONE` (default) \| `MANUAL` \| `AUTO` \| `MIXED`. MANUAL: text/file + teacher score. AUTO: `QuizQuestion`/`QuizOption`/`QuizAnswer` (MC + TRUE_FALSE), `POST …/quiz/submit` auto-scores. Mobile teacher authoring + student take. **Still missing:** gradebook sync, SHORT answers, question banks. |
 | M8 | **Report cards (official + PDF)** | PARTIAL | Grades + student sheet exist; no official term report artifact / PDF export. |
-| M9 | **Push notifications** | MISSING | No FCM/APNs (or similar); no notification preferences. |
+| M9 | **Push notifications** | MISSING | No FCM/APNs (or similar); no notification preferences. Targets: due homework, grades, absence, messages, announcements. |
 
 ---
 
@@ -97,7 +105,7 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 1. **A2** — messaging moderation (reuse comment hide + blocklist patterns)
 2. **T4 / T5 / M1** — CSV + audit/privacy
 3. **M5 / M6 / M9** — calendar events, leave, push
-4. **M4 / M7 / M8** — channels, quizzes, report cards
+4. **M4 / M7 / M8** — channels, quizzes (remaining), report cards
 5. **L\*** — low-priority modules
 6. **T2** — admin attachments for lessons/steps + preview
 
@@ -106,7 +114,7 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 ## Recently closed
 
 - **2026-10-02 — M7 Phase A Auto quizzes:** MC + TRUE_FALSE questions; `POST …/quiz/submit` auto-score; mobile teacher authoring + student take; student home opens assignment tiles.
-- **2026-10-02 — M7 Phase B Manual grading:** Optional `gradingMode`/`maxScore`; completion score/feedback/submissionText; `PATCH /assignments/:id/grade`; admin + mobile teacher/student UX. Auto-quiz (Phase A) still open.
+- **2026-10-02 — M7 Phase B Manual grading:** Optional `gradingMode`/`maxScore`; completion score/feedback/submissionText; `PATCH /assignments/:id/grade`; admin + mobile teacher/student UX.
 - **2026-10-01 — M2 Multi-school / branches:** `Organization` + `School` as campus; `ORG_ADMIN` role; `GET/POST /schools`, `POST /schools/active`; admin Branches page + sidebar switcher; seed Downtown + North.
 - **2026-10-01 — A3 Comments moderation:** Admin moderation page; `hiddenAt`/`hiddenById`; school-wide list; EN/FR/AR blocked words on create/edit; hide/unhide/delete.
 - **2026-10-01 — T6 Logo upload:** multipart `POST /schools/mine/logo`, public serve at `/api/v1/public/logos/:file`, BrandingPage upload/clear (URL field kept as optional).
@@ -114,6 +122,9 @@ Status legend: **MISSING** · **PARTIAL** · ~~DONE~~ (removed when closed)
 - **2026-10-01 — T1 Homework admin depth:** `/homework/:id` with expected minutes, steps CRUD, per-student status + toggle; create/list support minutes.
 - **2026-10-01 — A1 Curriculum admin:** `/courses/:id/curriculum` create/edit chapters and lessons (API already existed; no delete endpoints yet).
 - **2026-10-01 — A4 / M3 Take attendance:** Admin take page + teacher mobile take-roll (API upsert already existed).
+
+Removed from the open list after 2026-10-01 verification (were on an older “missing” list but already shipped):
+
 - Users edit / deactivate / detail
 - Classes edit, unenroll, roster, student progress
 - Grades edit / delete

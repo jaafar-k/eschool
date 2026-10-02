@@ -195,5 +195,26 @@
   "incorrectAnswer": "خطأ",
   "noQuestionsYet": "لا أسئلة بعد",
   "trueLabel": "صح",
-  "falseLabel": "خطأ"
+  "falseLabel": "خطأ",
+  "offlineBanner": "أنت غير متصل — تُعرض البيانات المحفوظة. اسحب للتحديث عند عودة الاتصال.",
+  "timetableScope": "عرض",
+  "myTeachingSessions": "حصصي التدريسية",
+  "sectionTimetable": "{section} — الجدول الكامل",
+  "@sectionTimetable": {
+    "placeholders": {
+      "section": { "type": "String" }
+    }
+  },
+  "prevWeek": "الأسبوع السابق",
+  "nextWeek": "الأسبوع التالي",
+  "room": "القاعة",
+  "noSessionsThisWeek": "لا حصص هذا الأسبوع",
+  "viewDay": "يوم",
+  "viewWeek": "أسبوع",
+  "filters": "عوامل التصفية",
+  "filterView": "العرض",
+  "filterUnfinishedOnly": "غير المنجزة فقط",
+  "filterUnfinishedOnlyHint": "إخفاء الواجبات التي علّمتها كمكتملة",
+  "resetFilters": "إعادة ضبط",
+  "applyFilters": "تطبيق"
 }

@@ -626,4 +626,55 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get falseLabel => 'خطأ';
+
+  @override
+  String get offlineBanner =>
+      'أنت غير متصل — تُعرض البيانات المحفوظة. اسحب للتحديث عند عودة الاتصال.';
+
+  @override
+  String get timetableScope => 'عرض';
+
+  @override
+  String get myTeachingSessions => 'حصصي التدريسية';
+
+  @override
+  String sectionTimetable(String section) {
+    return '$section — الجدول الكامل';
+  }
+
+  @override
+  String get prevWeek => 'الأسبوع السابق';
+
+  @override
+  String get nextWeek => 'الأسبوع التالي';
+
+  @override
+  String get room => 'القاعة';
+
+  @override
+  String get noSessionsThisWeek => 'لا حصص هذا الأسبوع';
+
+  @override
+  String get viewDay => 'يوم';
+
+  @override
+  String get viewWeek => 'أسبوع';
+
+  @override
+  String get filters => 'عوامل التصفية';
+
+  @override
+  String get filterView => 'العرض';
+
+  @override
+  String get filterUnfinishedOnly => 'غير المنجزة فقط';
+
+  @override
+  String get filterUnfinishedOnlyHint => 'إخفاء الواجبات التي علّمتها كمكتملة';
+
+  @override
+  String get resetFilters => 'إعادة ضبط';
+
+  @override
+  String get applyFilters => 'تطبيق';
 }

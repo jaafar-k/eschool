@@ -39,9 +39,16 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
   String query = '';
   /// Teacher: null = all, `g:ID` = main class, `s:ID` = section.
   String? classFilter;
+  /// Students/parents: only show unfinished assignments when true.
+  bool unfinishedOnly = false;
 
   bool get isTeacher =>
       widget.role == 'TEACHER' || widget.role == 'ADMIN';
+
+  bool get _filtersActive =>
+      range != HwRange.day ||
+      unfinishedOnly ||
+      (isTeacher && classFilter != null);
 
   @override
   void initState() {
@@ -104,6 +111,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
       ];
       if (widget.childId != null) parts.add('childId=${widget.childId}');
       if (widget.mineOnly) parts.add('mine=true');
+      if (!isTeacher && unfinishedOnly) parts.add('status=undone');
       if (isTeacher && classFilter != null) {
         if (classFilter!.startsWith('g:')) {
           parts.add('classGroupId=${classFilter!.substring(2)}');
@@ -163,10 +171,129 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     }
   }
 
-  void _setRange(HwRange r) {
-    if (r == range) return;
-    setState(() => range = r);
-    _load();
+  void _openFilters() async {
+    final l10n = AppLocalizations.of(context)!;
+    var draftRange = range;
+    var draftUnfinished = unfinishedOnly;
+    var draftClass = classFilter;
+
+    final applied = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModal) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpace.section,
+                0,
+                AppSpace.section,
+                MediaQuery.of(ctx).viewInsets.bottom + AppSpace.section,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.filters,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: AppSpace.section),
+                  Text(
+                    l10n.filterView,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: context.mutedInk,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  SegmentedButton<HwRange>(
+                    segments: [
+                      ButtonSegment(
+                        value: HwRange.day,
+                        label: Text(l10n.dayView),
+                      ),
+                      ButtonSegment(
+                        value: HwRange.week,
+                        label: Text(l10n.week),
+                      ),
+                      ButtonSegment(
+                        value: HwRange.month,
+                        label: Text(l10n.month),
+                      ),
+                    ],
+                    selected: {draftRange},
+                    onSelectionChanged: (s) {
+                      setModal(() => draftRange = s.first);
+                    },
+                  ),
+                  if (!isTeacher) ...[
+                    const SizedBox(height: AppSpace.section),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.filterUnfinishedOnly),
+                      subtitle: Text(
+                        l10n.filterUnfinishedOnlyHint,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: context.mutedInk,
+                        ),
+                      ),
+                      value: draftUnfinished,
+                      onChanged: (v) => setModal(() => draftUnfinished = v),
+                    ),
+                  ],
+                  if (isTeacher) ...[
+                    const SizedBox(height: AppSpace.section),
+                    DropdownButtonFormField<String?>(
+                      key: ValueKey(draftClass),
+                      initialValue: draftClass,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: l10n.filterClass,
+                      ),
+                      items: _classFilterItems(l10n),
+                      onChanged: (v) => setModal(() => draftClass = v),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpace.section),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          setModal(() {
+                            draftRange = HwRange.day;
+                            draftUnfinished = false;
+                            draftClass = null;
+                          });
+                        },
+                        child: Text(l10n.resetFilters),
+                      ),
+                      const Spacer(),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(l10n.applyFilters),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (applied == true && mounted) {
+      setState(() {
+        range = draftRange;
+        unfinishedOnly = draftUnfinished;
+        classFilter = draftClass;
+      });
+      await _load();
+    }
   }
 
   List<DropdownMenuItem<String?>> _classFilterItems(AppLocalizations l10n) {
@@ -333,68 +460,30 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpace.page,
+            AppSpace.sm,
             AppSpace.md,
-            AppSpace.page,
-            AppSpace.sm,
-          ),
-          child: Wrap(
-            spacing: AppSpace.sm,
-            children: [
-              ChoiceChip(
-                label: Text(l10n.dayView),
-                selected: range == HwRange.day,
-                onSelected: (_) => _setRange(HwRange.day),
-                visualDensity: VisualDensity.compact,
-              ),
-              ChoiceChip(
-                label: Text(l10n.week),
-                selected: range == HwRange.week,
-                onSelected: (_) => _setRange(HwRange.week),
-                visualDensity: VisualDensity.compact,
-              ),
-              ChoiceChip(
-                label: Text(l10n.month),
-                selected: range == HwRange.month,
-                onSelected: (_) => _setRange(HwRange.month),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        ),
-        if (isTeacher)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.page,
-              0,
-              AppSpace.page,
-              AppSpace.sm,
-            ),
-            child: DropdownButtonFormField<String?>(
-              key: ValueKey(classFilter),
-              initialValue: classFilter,
-              isExpanded: true,
-              isDense: true,
-              decoration: InputDecoration(
-                labelText: l10n.filterClass,
-                isDense: true,
-              ),
-              items: _classFilterItems(l10n),
-              onChanged: (v) {
-                setState(() => classFilter = v);
-                _load();
-              },
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.sm,
-            0,
             AppSpace.sm,
             AppSpace.sm,
           ),
           child: Row(
             children: [
+              IconButton(
+                onPressed: _openFilters,
+                icon: Badge(
+                  isLabelVisible: _filtersActive,
+                  smallSize: 8,
+                  child: Icon(
+                    _filtersActive
+                        ? Icons.filter_alt_rounded
+                        : Icons.filter_alt_outlined,
+                    size: 22,
+                  ),
+                ),
+                color: _filtersActive
+                    ? Theme.of(context).colorScheme.primary
+                    : muted,
+                tooltip: l10n.filters,
+              ),
               IconButton(
                 onPressed: () => _shift(-1),
                 icon: const Icon(Icons.chevron_left_rounded),

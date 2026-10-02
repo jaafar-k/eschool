@@ -225,7 +225,7 @@
   },
   "schedule": {
     "title": "Schedule",
-    "subtitle": "Timetable sessions per class section",
+    "subtitle": "Timetable by section or by teacher",
     "create": "Add session",
     "edit": "Edit session",
     "room": "Room",
@@ -261,7 +261,15 @@
     "endAfterStart": "End time must be after start time",
     "addAt": "Add session on",
     "noClasses": "Create a class section first to build its timetable.",
-    "calendarHint": "Click an empty slot to add a session, a session to edit it, or a day header to mark a holiday."
+    "noTeachers": "No teachers yet — create teacher accounts to view their sessions.",
+    "calendarHint": "Click an empty slot to add a session, a session to edit it, or a day header to mark a holiday.",
+    "teacherCalendarHint": "Showing this teacher’s sessions across all sections. Click a session to edit, or an empty slot to add one (you’ll pick the section).",
+    "viewBy": "View by",
+    "viewSection": "Section",
+    "viewTeacher": "Teacher",
+    "sectionRequired": "Choose a section",
+    "pickSectionHint": "Choose which section this session belongs to",
+    "holidayNeedsSection": "Switch to Section view to mark class holidays"
   },
   "comments": {
     "title": "Comment moderation",

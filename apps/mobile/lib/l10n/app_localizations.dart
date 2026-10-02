@@ -1269,6 +1269,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'False'**
   String get falseLabel;
+
+  /// No description provided for @offlineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re offline — showing saved data. Pull to refresh when back online.'**
+  String get offlineBanner;
+
+  /// No description provided for @timetableScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get timetableScope;
+
+  /// No description provided for @myTeachingSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'My teaching sessions'**
+  String get myTeachingSessions;
+
+  /// No description provided for @sectionTimetable.
+  ///
+  /// In en, this message translates to:
+  /// **'{section} — full timetable'**
+  String sectionTimetable(String section);
+
+  /// No description provided for @prevWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous week'**
+  String get prevWeek;
+
+  /// No description provided for @nextWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Next week'**
+  String get nextWeek;
+
+  /// No description provided for @room.
+  ///
+  /// In en, this message translates to:
+  /// **'Room'**
+  String get room;
+
+  /// No description provided for @noSessionsThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'No sessions this week'**
+  String get noSessionsThisWeek;
+
+  /// No description provided for @viewDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get viewDay;
+
+  /// No description provided for @viewWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get viewWeek;
+
+  /// No description provided for @filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get filters;
+
+  /// No description provided for @filterView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get filterView;
+
+  /// No description provided for @filterUnfinishedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished only'**
+  String get filterUnfinishedOnly;
+
+  /// No description provided for @filterUnfinishedOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide assignments you’ve already marked done'**
+  String get filterUnfinishedOnlyHint;
+
+  /// No description provided for @resetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get resetFilters;
+
+  /// No description provided for @applyFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get applyFilters;
 }
 
 class _AppLocalizationsDelegate

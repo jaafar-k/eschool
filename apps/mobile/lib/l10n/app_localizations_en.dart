@@ -625,4 +625,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get falseLabel => 'False';
+
+  @override
+  String get offlineBanner =>
+      'You’re offline — showing saved data. Pull to refresh when back online.';
+
+  @override
+  String get timetableScope => 'Show';
+
+  @override
+  String get myTeachingSessions => 'My teaching sessions';
+
+  @override
+  String sectionTimetable(String section) {
+    return '$section — full timetable';
+  }
+
+  @override
+  String get prevWeek => 'Previous week';
+
+  @override
+  String get nextWeek => 'Next week';
+
+  @override
+  String get room => 'Room';
+
+  @override
+  String get noSessionsThisWeek => 'No sessions this week';
+
+  @override
+  String get viewDay => 'Day';
+
+  @override
+  String get viewWeek => 'Week';
+
+  @override
+  String get filters => 'Filters';
+
+  @override
+  String get filterView => 'View';
+
+  @override
+  String get filterUnfinishedOnly => 'Unfinished only';
+
+  @override
+  String get filterUnfinishedOnlyHint =>
+      'Hide assignments you’ve already marked done';
+
+  @override
+  String get resetFilters => 'Reset';
+
+  @override
+  String get applyFilters => 'Apply';
 }
