@@ -32,6 +32,7 @@
     "@nestjs/jwt": "^12.0.2",
     "@nestjs/passport": "^12.0.0",
     "@nestjs/platform-express": "^11.2.5",
+    "@nestjs/throttler": "^6.7.1",
     "@prisma/client": "^6.19.0",
     "@types/multer": "^2.2.0",
     "bcryptjs": "^3.0.3",
