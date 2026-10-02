@@ -604,10 +604,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get submitQuiz => 'تسليم الاختبار';
 
   @override
+  String get submitRetry => 'تسليم المحاولة';
+
+  @override
   String get quizSubmitted => 'تم التسليم';
 
   @override
   String get autoGradedBadge => 'اختبار مصحح تلقائياً';
+
+  @override
+  String get quizMaxRetries => 'عدد المحاولات الإضافية';
+
+  @override
+  String get quizMaxRetriesHint => 'محاولات بعد الأولى (0 = محاولة واحدة فقط)';
+
+  @override
+  String quizRetriesLabel(int n) {
+    return '$n محاولات إضافية';
+  }
+
+  @override
+  String quizAttemptStatus(int used, int total) {
+    return 'المحاولة $used من $total';
+  }
+
+  @override
+  String retryQuiz(int n) {
+    return 'أعد المحاولة ($n متبقية)';
+  }
 
   @override
   String get yourAnswer => 'إجابتك';

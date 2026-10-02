@@ -229,7 +229,29 @@
   "correctOption": "Bonne réponse",
   "points": "Points",
   "submitQuiz": "Remettre le quiz",
+  "submitRetry": "Remettre la nouvelle tentative",
   "quizSubmitted": "Quiz remis",
+  "quizMaxRetries": "Tentatives supplémentaires",
+  "quizMaxRetriesHint": "Essais après le premier (0 = un seul essai)",
+  "quizRetriesLabel": "{n} nouvelles tentatives",
+  "@quizRetriesLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "quizAttemptStatus": "Tentative {used} sur {total}",
+  "@quizAttemptStatus": {
+    "placeholders": {
+      "used": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "retryQuiz": "Réessayer ({n} restantes)",
+  "@retryQuiz": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
   "autoGradedBadge": "Quiz auto-noté",
   "yourAnswer": "Votre réponse",
   "correctAnswer": "Correct",

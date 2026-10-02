@@ -1222,6 +1222,12 @@ abstract class AppLocalizations {
   /// **'Submit quiz'**
   String get submitQuiz;
 
+  /// No description provided for @submitRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit retry'**
+  String get submitRetry;
+
   /// No description provided for @quizSubmitted.
   ///
   /// In en, this message translates to:
@@ -1233,6 +1239,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Auto-graded quiz'**
   String get autoGradedBadge;
+
+  /// No description provided for @quizMaxRetries.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed retries'**
+  String get quizMaxRetries;
+
+  /// No description provided for @quizMaxRetriesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra attempts after the first (0 = one try only)'**
+  String get quizMaxRetriesHint;
+
+  /// No description provided for @quizRetriesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} retries'**
+  String quizRetriesLabel(int n);
+
+  /// No description provided for @quizAttemptStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt {used} of {total}'**
+  String quizAttemptStatus(int used, int total);
+
+  /// No description provided for @retryQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again ({n} left)'**
+  String retryQuiz(int n);
 
   /// No description provided for @yourAnswer.
   ///

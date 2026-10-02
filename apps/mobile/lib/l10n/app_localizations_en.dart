@@ -603,10 +603,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get submitQuiz => 'Submit quiz';
 
   @override
+  String get submitRetry => 'Submit retry';
+
+  @override
   String get quizSubmitted => 'Quiz submitted';
 
   @override
   String get autoGradedBadge => 'Auto-graded quiz';
+
+  @override
+  String get quizMaxRetries => 'Allowed retries';
+
+  @override
+  String get quizMaxRetriesHint =>
+      'Extra attempts after the first (0 = one try only)';
+
+  @override
+  String quizRetriesLabel(int n) {
+    return '$n retries';
+  }
+
+  @override
+  String quizAttemptStatus(int used, int total) {
+    return 'Attempt $used of $total';
+  }
+
+  @override
+  String retryQuiz(int n) {
+    return 'Try again ($n left)';
+  }
 
   @override
   String get yourAnswer => 'Your answer';

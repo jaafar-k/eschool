@@ -269,8 +269,30 @@
   "correctOption": "Correct answer",
   "points": "Points",
   "submitQuiz": "Submit quiz",
+  "submitRetry": "Submit retry",
   "quizSubmitted": "Quiz submitted",
   "autoGradedBadge": "Auto-graded quiz",
+  "quizMaxRetries": "Allowed retries",
+  "quizMaxRetriesHint": "Extra attempts after the first (0 = one try only)",
+  "quizRetriesLabel": "{n} retries",
+  "@quizRetriesLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "quizAttemptStatus": "Attempt {used} of {total}",
+  "@quizAttemptStatus": {
+    "placeholders": {
+      "used": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "retryQuiz": "Try again ({n} left)",
+  "@retryQuiz": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
   "yourAnswer": "Your answer",
   "correctAnswer": "Correct",
   "incorrectAnswer": "Incorrect",

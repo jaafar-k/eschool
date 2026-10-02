@@ -96,6 +96,10 @@ export class HomeworkService {
         : dto.maxScore !== undefined
           ? dto.maxScore
           : null;
+    const maxRetries =
+      gradingMode === GradingMode.AUTO || gradingMode === GradingMode.MIXED
+        ? dto.maxRetries ?? 0
+        : 0;
     return this.prisma.assignment.create({
       data: {
         type: dto.type,
@@ -108,6 +112,7 @@ export class HomeworkService {
         expectedMinutes: dto.expectedMinutes ?? null,
         gradingMode,
         maxScore,
+        maxRetries,
       },
       include: { class: true },
     });
@@ -129,8 +134,11 @@ export class HomeworkService {
       });
       if (!cls) throw new ForbiddenException('Not your class');
     }
-    const { dueAt, expectedMinutes, gradingMode, maxScore, ...rest } = dto;
+    const { dueAt, expectedMinutes, gradingMode, maxScore, maxRetries, ...rest } =
+      dto;
     const nextMode = gradingMode ?? existing.gradingMode;
+    const quizMode =
+      nextMode === GradingMode.AUTO || nextMode === GradingMode.MIXED;
     return this.prisma.assignment.update({
       where: { id },
       data: {
@@ -140,6 +148,11 @@ export class HomeworkService {
           ? { maxScore: nextMode === GradingMode.NONE ? null : maxScore }
           : gradingMode === GradingMode.NONE
             ? { maxScore: null }
+            : {}),
+        ...(maxRetries !== undefined
+          ? { maxRetries: quizMode ? maxRetries : 0 }
+          : gradingMode !== undefined && !quizMode
+            ? { maxRetries: 0 }
             : {}),
         ...(dueAt !== undefined ? { dueAt: new Date(dueAt) } : {}),
         ...(expectedMinutes !== undefined
@@ -240,6 +253,7 @@ export class HomeworkService {
     let score: number | null = null;
     let feedback: string | null = null;
     let gradedAt: Date | null = null;
+    let attemptCount = 0;
     let quizAnswers: {
       questionId: string;
       optionId: string | null;
@@ -272,8 +286,12 @@ export class HomeworkService {
       score = completion?.score ?? null;
       feedback = completion?.feedback ?? null;
       gradedAt = completion?.gradedAt ?? null;
+      attemptCount = completion?.attemptCount ?? 0;
       quizAnswers = completion?.answers ?? [];
     }
+
+    const maxAttempts = (assignment.maxRetries ?? 0) + 1;
+    const retriesRemaining = Math.max(0, maxAttempts - attemptCount);
 
     const revealCorrect =
       isAdminRole(actor.role) ||
@@ -329,6 +347,8 @@ export class HomeworkService {
       score,
       feedback,
       gradedAt,
+      attemptCount,
+      retriesRemaining,
       quizAnswers,
     };
   }
@@ -494,8 +514,15 @@ export class HomeworkService {
         assignmentId_studentId: { assignmentId, studentId },
       },
     });
-    if (existing?.done && existing.gradedAt) {
-      throw new BadRequestException('Quiz already submitted');
+    const maxRetries = assignment.maxRetries ?? 0;
+    const maxAttempts = maxRetries + 1;
+    const usedAttempts = existing?.attemptCount ?? 0;
+    if (existing?.done && existing.gradedAt && usedAttempts >= maxAttempts) {
+      throw new BadRequestException(
+        maxRetries === 0
+          ? 'Quiz already submitted'
+          : 'No quiz retries remaining',
+      );
     }
 
     const byQuestion = new Map(
@@ -528,6 +555,7 @@ export class HomeworkService {
     const maxScore =
       assignment.maxScore ??
       assignment.questions.reduce((s, q) => s + q.points, 0);
+    const nextAttempt = usedAttempts + 1;
 
     const completion = await this.prisma.$transaction(async (tx) => {
       const c = await tx.assignmentCompletion.upsert({
@@ -542,12 +570,14 @@ export class HomeworkService {
           score: total,
           gradedAt: now,
           feedback: null,
+          attemptCount: 1,
         },
         update: {
           done: true,
           submittedAt: now,
           score: total,
           gradedAt: now,
+          attemptCount: nextAttempt,
         },
       });
       await tx.quizAnswer.deleteMany({ where: { completionId: c.id } });
@@ -573,6 +603,8 @@ export class HomeworkService {
       completion,
       score: total,
       maxScore,
+      attemptCount: nextAttempt,
+      retriesRemaining: Math.max(0, maxAttempts - nextAttempt),
       answers: answerRows,
     };
   }

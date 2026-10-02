@@ -39,6 +39,7 @@ type Detail = {
   expectedMinutes?: number | null;
   gradingMode?: 'NONE' | 'MANUAL' | 'AUTO' | 'MIXED';
   maxScore?: number | null;
+  maxRetries?: number;
   class?: { id: string; name: string; group?: { name: string } | null };
   steps: Step[];
 };
@@ -61,6 +62,7 @@ export function HomeworkDetailPage() {
     expectedMinutes: '',
     gradingMode: 'NONE',
     maxScore: '',
+    maxRetries: '0',
   });
   const [newStep, setNewStep] = useState('');
   const [editingStepId, setEditingStepId] = useState<string | null>(null);
@@ -91,6 +93,7 @@ export function HomeworkDetailPage() {
           a.expectedMinutes != null ? String(a.expectedMinutes) : '',
         gradingMode: a.gradingMode ?? 'NONE',
         maxScore: a.maxScore != null ? String(a.maxScore) : '',
+        maxRetries: a.maxRetries != null ? String(a.maxRetries) : '0',
       });
       const drafts: Record<string, { score: string; feedback: string }> = {};
       for (const row of roster) {
@@ -137,6 +140,9 @@ export function HomeworkDetailPage() {
       dueAt.setUTCHours(12, 0, 0, 0);
       const minutes = meta.expectedMinutes.trim();
       const maxScore = meta.maxScore.trim();
+      const maxRetries = meta.maxRetries.trim();
+      const quizMode =
+        meta.gradingMode === 'AUTO' || meta.gradingMode === 'MIXED';
       await api.assignments.update(id, {
         title: meta.title,
         description: meta.description,
@@ -151,6 +157,7 @@ export function HomeworkDetailPage() {
             : maxScore
               ? Number(maxScore)
               : null,
+        maxRetries: quizMode ? Math.max(0, Number(maxRetries) || 0) : 0,
       });
       await load();
     } catch (err) {
@@ -368,6 +375,23 @@ export function HomeworkDetailPage() {
         ) : (
           <div className="hidden sm:block" />
         )}
+        {meta.gradingMode === 'AUTO' || meta.gradingMode === 'MIXED' ? (
+          <label className="text-sm sm:col-span-2">
+            <span className="es-label">{t('homework.maxRetries')}</span>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              className="mt-1 w-full es-input"
+              value={meta.maxRetries}
+              onChange={(e) => setMeta({ ...meta, maxRetries: e.target.value })}
+              placeholder="0"
+            />
+            <span className="block text-xs es-muted mt-1">
+              {t('homework.maxRetriesHint')}
+            </span>
+          </label>
+        ) : null}
         <label className="text-sm sm:col-span-2">
           <span className="es-label">{t('common.title')}</span>
           <input

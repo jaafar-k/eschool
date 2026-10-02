@@ -604,10 +604,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get submitQuiz => 'Remettre le quiz';
 
   @override
+  String get submitRetry => 'Remettre la nouvelle tentative';
+
+  @override
   String get quizSubmitted => 'Quiz remis';
 
   @override
   String get autoGradedBadge => 'Quiz auto-noté';
+
+  @override
+  String get quizMaxRetries => 'Tentatives supplémentaires';
+
+  @override
+  String get quizMaxRetriesHint =>
+      'Essais après le premier (0 = un seul essai)';
+
+  @override
+  String quizRetriesLabel(int n) {
+    return '$n nouvelles tentatives';
+  }
+
+  @override
+  String quizAttemptStatus(int used, int total) {
+    return 'Tentative $used sur $total';
+  }
+
+  @override
+  String retryQuiz(int n) {
+    return 'Réessayer ($n restantes)';
+  }
 
   @override
   String get yourAnswer => 'Votre réponse';

@@ -188,7 +188,29 @@
   "correctOption": "الإجابة الصحيحة",
   "points": "النقاط",
   "submitQuiz": "تسليم الاختبار",
+  "submitRetry": "تسليم المحاولة",
   "quizSubmitted": "تم التسليم",
+  "quizMaxRetries": "عدد المحاولات الإضافية",
+  "quizMaxRetriesHint": "محاولات بعد الأولى (0 = محاولة واحدة فقط)",
+  "quizRetriesLabel": "{n} محاولات إضافية",
+  "@quizRetriesLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "quizAttemptStatus": "المحاولة {used} من {total}",
+  "@quizAttemptStatus": {
+    "placeholders": {
+      "used": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "retryQuiz": "أعد المحاولة ({n} متبقية)",
+  "@retryQuiz": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
   "autoGradedBadge": "اختبار مصحح تلقائياً",
   "yourAnswer": "إجابتك",
   "correctAnswer": "صحيح",
