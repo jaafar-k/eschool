@@ -79,12 +79,18 @@ export class AnnouncementsService {
 
   async list(query: AnnouncementQueryDto, actor: AuthUser) {
     const classIds = await this.classIdsForViewer(actor, query.childId);
+    // Intersect query.classId with the viewer's allowed set (never replace it)
+    let scopedClassIds = classIds;
+    if (query.classId) {
+      if (!classIds.includes(query.classId)) {
+        throw new ForbiddenException('Not allowed for this class');
+      }
+      scopedClassIds = [query.classId];
+    }
     return this.prisma.announcement.findMany({
       where: {
         deletedAt: null,
-        classId: query.classId
-          ? query.classId
-          : { in: classIds.length ? classIds : ['__none__'] },
+        classId: { in: scopedClassIds.length ? scopedClassIds : ['__none__'] },
       },
       include: {
         author: { select: { id: true, firstName: true, lastName: true } },

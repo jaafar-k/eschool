@@ -309,7 +309,11 @@ export class AttachmentsService {
     att: { uploaderId: string; targetType: AttachmentTargetType; targetId: string },
     actor: AuthUser,
   ) {
-    if (isAdminRole(actor.role)) return;
+    // Admins may only mutate attachments in their own school
+    if (isAdminRole(actor.role)) {
+      await this.assertCanView(att.targetType, att.targetId, actor);
+      return;
+    }
     if (att.uploaderId === actor.id) return;
 
     if (

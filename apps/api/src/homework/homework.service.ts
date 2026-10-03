@@ -760,7 +760,37 @@ export class HomeworkService {
       where.class = { schoolId: actor.schoolId, deletedAt: null };
     }
 
-    if (query.classId) where.classId = query.classId;
+    // Only narrow to classId when the viewer is already allowed to see that class
+    if (query.classId) {
+      if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
+        const allowed = (where.classId as { in: string[] }).in;
+        if (!allowed.includes(query.classId)) {
+          throw new ForbiddenException('Not enrolled in this class');
+        }
+      } else if (actor.role === Role.TEACHER) {
+        const owned = await this.prisma.classRoom.findFirst({
+          where: {
+            id: query.classId,
+            schoolId: actor.schoolId,
+            deletedAt: null,
+            ...teacherOwnsClassOrCourse(actor.id),
+          },
+          select: { id: true },
+        });
+        if (!owned) throw new ForbiddenException('Not your class');
+      } else {
+        const cls = await this.prisma.classRoom.findFirst({
+          where: {
+            id: query.classId,
+            schoolId: actor.schoolId,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!cls) throw new ForbiddenException('Class not found');
+      }
+      where.classId = query.classId;
+    }
     if (query.classGroupId) {
       where.class = {
         ...(typeof where.class === 'object' && where.class !== null
