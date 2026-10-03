@@ -244,6 +244,65 @@ body {
   letter-spacing: 0.02em;
 }
 
+/* Role chips — soft tint from design tokens (5 roles only) */
+.es-role {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: var(--soft-bg);
+  color: var(--muted);
+}
+
+.es-role--student {
+  background: color-mix(in srgb, var(--brand-primary) 16%, transparent);
+  color: var(--brand-primary-deep);
+}
+
+.es-role--teacher {
+  background: color-mix(in srgb, var(--leaf) 18%, transparent);
+  color: var(--leaf);
+}
+
+.es-role--parent {
+  background: color-mix(in srgb, var(--dusk) 18%, transparent);
+  color: var(--dusk);
+}
+
+.es-role--admin {
+  background: color-mix(in srgb, var(--sun) 20%, transparent);
+  color: var(--sun);
+}
+
+.es-role--org-admin {
+  background: color-mix(in srgb, var(--brand-secondary) 18%, transparent);
+  color: var(--brand-secondary);
+}
+
+.dark .es-role--student {
+  color: color-mix(in srgb, var(--brand-primary) 70%, white);
+}
+
+.dark .es-role--teacher {
+  color: color-mix(in srgb, var(--leaf) 65%, white);
+}
+
+.dark .es-role--parent {
+  color: color-mix(in srgb, var(--dusk) 70%, white);
+}
+
+.dark .es-role--admin {
+  color: color-mix(in srgb, var(--sun) 70%, white);
+}
+
+.dark .es-role--org-admin {
+  color: color-mix(in srgb, var(--brand-secondary) 75%, white);
+}
+
 .es-tr {
   border-top: 1px solid var(--row-border);
 }

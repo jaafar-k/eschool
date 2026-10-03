@@ -4,6 +4,7 @@ import { MessageSquareWarning, Eye, EyeOff, Trash2, BookOpen } from 'lucide-reac
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import { RoleBadge } from '../components/RoleBadge';
 import { useListQuery } from '../hooks/useListQuery';
 
 type ModComment = {
@@ -295,9 +296,13 @@ export function CommentsModerationPage() {
                         ? `${c.author.firstName} ${c.author.lastName}`
                         : '—'}
                     </div>
-                    <div className="text-xs es-muted">
-                      {c.author?.role}
-                      {c.author?.email ? ` · ${c.author.email}` : ''}
+                    <div className="text-xs es-muted flex flex-wrap items-center gap-1.5">
+                      {c.author?.role ? (
+                        <RoleBadge role={c.author.role} />
+                      ) : null}
+                      {c.author?.email ? (
+                        <span>· {c.author.email}</span>
+                      ) : null}
                     </div>
                   </td>
                   <td className="px-4 py-3">

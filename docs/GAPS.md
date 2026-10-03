@@ -41,6 +41,8 @@ Verified present; **not** open work:
 | **Announcements edit (T3)** | `GET/PATCH /announcements/:id` + admin `/announcements/:id/edit` |
 | **Branding logo upload (T6)** | `POST/DELETE /schools/mine/logo` + public `GET /public/logos/:file`; BrandingPage upload |
 | **Comments moderation (A3)** | Admin `/comments` — hide/unhide/delete; EN/FR/AR blocklist on create/edit |
+| **CSV import / export (T4)** | Users, enrollments, grades: admin Export/Import CSV (school-scoped; no admin roles via import) |
+| **Audit activity log (T5)** | `AuditLog` model; `GET /audit-logs`; admin `/audit`; hooks on user/enrollment/grade writes + CSV |
 | Schedule UX / offline | Homework calendar filters; teacher timetable scope (own sessions vs section) + week view; offline GET cache via SharedPreferences + offline banner |
 
 ---
@@ -58,8 +60,6 @@ Verified present; **not** open work:
 | ID | Gap | Status | Notes / target |
 |----|-----|--------|----------------|
 | T2 | **Attachments in admin** | PARTIAL | Admin uploads for homework only; no lesson/step/submission attach in admin; no in-app preview (download only). Mobile already covers multi-target + preview. |
-| T4 | **CSV import / export** | MISSING | Bulk delete exists; no CSV for users, enrollments, grades, etc. |
-| T5 | **Audit / activity log** | MISSING | No model, API, or admin UI. |
 
 *Cross-cutting deletes:* most entities already support delete/deactivate. Remaining delete gaps fold into chapter/lesson delete and A2 (messages).
 
@@ -103,7 +103,7 @@ Verified present; **not** open work:
 ## Suggested build order (next)
 
 1. **A2** — messaging moderation (reuse comment hide + blocklist patterns)
-2. **T4 / T5 / M1** — CSV + audit/privacy
+2. **M1** — privacy controls (consent, subject export/delete) on top of T5
 3. **M5 / M6 / M9** — calendar events, leave, push
 4. **M4 / M7 / M8** — channels, quizzes (remaining), report cards
 5. **L\*** — low-priority modules
@@ -113,6 +113,7 @@ Verified present; **not** open work:
 
 ## Recently closed
 
+- **2026-10-02 — T4 CSV + T5 Audit:** Admin CSV export/import for users, enrollments, grades; `AuditLog` + `/audit` page; write/CSV actions logged school-scoped.
 - **2026-10-02 — M7 Phase A Auto quizzes:** MC + TRUE_FALSE questions; `POST …/quiz/submit` auto-score; mobile teacher authoring + student take; student home opens assignment tiles.
 - **2026-10-02 — M7 Phase B Manual grading:** Optional `gradingMode`/`maxScore`; completion score/feedback/submissionText; `PATCH /assignments/:id/grade`; admin + mobile teacher/student UX.
 - **2026-10-01 — M2 Multi-school / branches:** `Organization` + `School` as campus; `ORG_ADMIN` role; `GET/POST /schools`, `POST /schools/active`; admin Branches page + sidebar switcher; seed Downtown + North.

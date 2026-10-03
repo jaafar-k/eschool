@@ -11,6 +11,7 @@
     "homework": "Devoirs",
     "schedule": "Emploi du temps",
     "comments": "Commentaires",
+    "audit": "Journal d'audit",
     "branches": "Succursales",
     "branding": "Identité",
     "adminPanel": "Administration",
@@ -326,6 +327,22 @@
       "fr": "Français",
       "ar": "Arabe"
     }
+  },
+  "csv": {
+    "export": "Exporter CSV",
+    "import": "Importer CSV",
+    "importResult": "Import : {{created}} créés, {{updated}} mis à jour, {{skipped}} ignorés, {{errors}} erreurs",
+    "rowError": "Ligne {{row}} : {{message}}"
+  },
+  "audit": {
+    "title": "Journal d'audit",
+    "subtitle": "Activité de l'école : utilisateurs, inscriptions, notes et imports CSV",
+    "search": "Rechercher action, acteur, résumé…",
+    "actor": "Acteur",
+    "action": "Action",
+    "entity": "Entité",
+    "entityType": "Type d'entité",
+    "summary": "Résumé"
   },
   "branding": {
     "title": "Identité de l'école",

@@ -14,6 +14,7 @@ import {
   CalendarClock,
   Palette,
   MessageSquareWarning,
+  ScrollText,
   Building2,
   LogOut,
   type LucideIcon,
@@ -36,6 +37,7 @@ const navIcons: Record<string, LucideIcon> = {
   '/homework': ClipboardList,
   '/schedule': CalendarClock,
   '/comments': MessageSquareWarning,
+  '/audit': ScrollText,
   '/branches': Building2,
   '/branding': Palette,
 };
@@ -89,6 +91,7 @@ export function Layout() {
     { to: '/homework', label: t('nav.homework') },
     { to: '/schedule', label: t('nav.schedule') },
     { to: '/comments', label: t('nav.comments') },
+    { to: '/audit', label: t('nav.audit') },
     { to: '/branches', label: t('nav.branches') },
     { to: '/branding', label: t('nav.branding') },
   ];

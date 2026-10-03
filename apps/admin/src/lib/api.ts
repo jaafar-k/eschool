@@ -93,9 +93,53 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `Request failed (${res.status})`);
+    const msg = Array.isArray(body.message)
+      ? body.message.join(', ')
+      : body.message;
+    throw new Error(msg || `Request failed (${res.status})`);
   }
   if (res.status === 204) return undefined as T;
+  return res.json();
+}
+
+export type CsvImportResult = {
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: { row: number; message: string }[];
+};
+
+async function downloadCsv(path: string, filename: string) {
+  const token = localStorage.getItem('accessToken');
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.message || `Download failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function importCsvFile(path: string, file: File): Promise<CsvImportResult> {
+  const token = localStorage.getItem('accessToken');
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.message || `Import failed (${res.status})`);
+  }
   return res.json();
 }
 
@@ -187,6 +231,8 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ ids }),
       }),
+    exportCsv: () => downloadCsv('/users/export', 'users.csv'),
+    importCsv: (file: File) => importCsvFile('/users/import', file),
   },
   classes: {
     list: () =>
@@ -318,6 +364,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ parentId, childId }),
       }),
+    exportEnrollmentsCsv: () =>
+      downloadCsv('/classes/enrollments/export', 'enrollments.csv'),
+    importEnrollmentsCsv: (file: File) =>
+      importCsvFile('/classes/enrollments/import', file),
   },
   courses: {
     list: () =>
@@ -594,6 +644,8 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ ids }),
       }),
+    exportCsv: () => downloadCsv('/grades/export', 'grades.csv'),
+    importCsv: (file: File) => importCsvFile('/grades/import', file),
   },
   semesters: {
     list: () =>
@@ -818,5 +870,26 @@ export const api = {
     remove: (id: string) =>
       request(`/attachments/${id}`, { method: 'DELETE' }),
     downloadUrl: (id: string) => `${API_BASE}/attachments/${id}/download`,
+  },
+  auditLogs: {
+    list: (params?: string) =>
+      request<
+        {
+          id: string;
+          action: string;
+          entityType: string;
+          entityId?: string | null;
+          summary: string;
+          metadata?: unknown;
+          createdAt: string;
+          actor?: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            email?: string;
+            role?: string;
+          } | null;
+        }[]
+      >(`/audit-logs${params ? `?${params}` : ''}`),
   },
 };
