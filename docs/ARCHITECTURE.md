@@ -88,10 +88,11 @@ Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@Current
 
 - **Roles enum:** `ADMIN` | `ORG_ADMIN` | `TEACHER` | `PARENT` | `STUDENT`
 - **`ORG_ADMIN`:** organization-level admin; `RolesGuard` treats them as satisfying any `@Roles(ADMIN)` endpoint. They may create branches and switch active `User.schoolId` within their org (JWT strategy reloads user from DB each request, so switch takes effect immediately).
-- **Login** `POST /auth/login` → access JWT (payload: `sub`, `email`, `role`) + opaque refresh token (DB, ~7 days)
-- **Refresh** `POST /auth/refresh` rotates refresh token
+- **Login** `POST /auth/login` → access JWT (payload: `sub`, `email`, `role`) + opaque refresh token (DB, ~7 days). **Must** be rate-limited (see §8).
+- **Refresh** `POST /auth/refresh` rotates refresh token. **Must** be rate-limited; prefer hashed storage + logout/revoke (see §8).
 - **Me** `GET /auth/me` (JWT required)
-- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call (service still scopes by school/role). Prefer `isAdminRole()` in services for ADMIN/ORG_ADMIN checks.
+- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call — **service-layer scoping is mandatory** (see §8). Prefer `isAdminRole()` in services for ADMIN/ORG_ADMIN checks.
+- **`JWT_SECRET` must be set** in every environment; the API must fail closed if it is missing (no hardcoded fallback in `jwt.strategy.ts`).
 
 ### Domain models (Prisma)
 
@@ -311,6 +312,10 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 Both clients apply school **primary/secondary** colors from the API and support **system / light / dark**. Mobile also exposes **font scale**. Defaults match seed branding (`#1A6B7A`, `#E07A5F`).
 
+### Security
+
+Authorization, tenant scoping, auth hardening, uploads, and HTTP defaults are defined in **§8. Security & authorization**. Clients never replace API checks.
+
 ---
 
 ## 6. Libraries & techniques
@@ -322,11 +327,14 @@ Both clients apply school **primary/secondary** colors from the API and support 
 | NestJS modules/controllers | Clear domain boundaries, DI |
 | Prisma | Type-safe schema + migrations; SQLite for zero-ops local |
 | Passport JWT + bcryptjs | Stateless access tokens + hashed passwords |
-| RefreshToken table | Revocable long-lived sessions |
-| Multer (memory) + local `uploads/` | Optional attachments without cloud storage |
+| RefreshToken table | Revocable long-lived sessions (hash at rest; expose logout — §8) |
+| Multer (memory) + local `uploads/` | Optional attachments; keep `@nestjs/platform-express` / multer patched; MIME allowlists required (§8) |
 | class-validator / ValidationPipe | DTO validation at the edge |
-| `@Roles` + RolesGuard | Declarative RBAC |
-| ConfigModule | Env-based secrets and JWT TTL |
+| `@Roles` + RolesGuard | Declarative RBAC; not a substitute for school/enrollment checks |
+| `teacherOwnsClassOrCourse` | Shared teacher class-ownership Prisma filter (`common/teacher-access.ts`) |
+| `isAdminRole` | Shared ADMIN / ORG_ADMIN check (`common/roles.ts`) |
+| Helmet + tight CORS | Security headers and allowlisted origins in non-local deploys (§8) |
+| ConfigModule | Env-based secrets and JWT TTL; fail closed without `JWT_SECRET` |
 
 ### Admin
 
@@ -337,7 +345,7 @@ Both clients apply school **primary/secondary** colors from the API and support 
 | Tailwind 4 | Utility styling + CSS variables for brand/theme |
 | i18next | JSON locales + RTL |
 | Vite `/api` proxy | Same-origin API in dev without CORS friction |
-| localStorage tokens | Simple JWT session for admin |
+| localStorage tokens | Current admin session storage — XSS-sensitive; API remains source of truth (§8) |
 
 ### Mobile
 
@@ -406,7 +414,84 @@ flutter run
 flutter run --dart-define=API_BASE=http://10.0.2.2:3000/api/v1
 ```
 
-Ensure the API is running and CORS remains enabled (`origin: true` in `main.ts`).
+Ensure the API is running. Local CORS may reflect any origin for convenience; **production must use an allowlist** (see §8).
+
+---
+
+## 8. Security & authorization
+
+Standing rules for API and clients. Prefer short, enforceable checks in services over relying on controllers alone. Patterns below reflect lessons from the 2026-10 security scan; H1–H6 remediations landed in [PR #2](https://github.com/jaafar-k/eschool/pull/2). Auth throttling / multer upgrades (H8/H9) may still be in flight — treat the rules as required either way.
+
+### Tenant boundary (school / org)
+
+| Rule | Detail |
+|------|--------|
+| **Actor school is authoritative** | Persist and filter with `actor.schoolId` from `@CurrentUser()` / JWT-validated user. **Must not** trust client-supplied `schoolId` to choose another tenant. |
+| **Reject foreign `schoolId` on writes** | On admin create/update (e.g. users), if a DTO carries `schoolId` and it differs from `actor.schoolId`, reject (`ForbiddenException`). Always write `actor.schoolId`. |
+| **List endpoints stay scoped** | Admin school/branch listing must be limited to the actor’s school or (for `ORG_ADMIN`) schools in `actor`’s organization — never unscoped `findMany` across the DB. See `SchoolsService.listBranches`. |
+| **ORG_ADMIN stays org-scoped** | Branch create/switch must verify the target school’s `organizationId` matches the actor’s. Active campus is still `User.schoolId`; data queries remain school-scoped after switch. |
+
+### Query filters must not override viewer scope (IDOR)
+
+List/detail filters such as `classId`, `classGroupId`, `courseId`, or `childId` **must only narrow** an already-authorized set.
+
+| Role | Allowed scope helpers |
+|------|------------------------|
+| Student / parent | Enrollment / `ParentLink` (e.g. `classIdsForStudent`, `classIdsForViewer`, `resolveStudentId`) |
+| Teacher | `teacherOwnsClassOrCourse(actor.id)` plus `schoolId: actor.schoolId` (`common/teacher-access.ts`) |
+| Admin / org admin | `schoolId: actor.schoolId` (or org-scoped branch APIs only) |
+
+**Must not** build `where` from viewer scope and then replace it with `where.classId = query.classId` (or similar). Validate membership first; intersect or reject. Same pattern applies to announcements, assignments, grades, schedule, and any new list API.
+
+### Mutations: ownership, enrollment, admin school checks
+
+- **Teachers creating/editing class-bound resources** (courses, assignments, announcements, attendance sessions, etc.) **must** pass `teacherOwnsClassOrCourse` (or equivalent) for the target class — same-school alone is not enough.
+- **Force teacher identity where it confers access:** on course create, teachers **must** get `teacherId = actor.id` (cannot assign another teacher to gain ownership).
+- **Admin is not global:** attachment/comment (and similar) update/delete for admins **must** still go through school-scoped access helpers (`assertCanView` / `assertCanAccess` style), not “admin ⇒ skip checks”.
+- **Bulk or multi-id writes** (e.g. attendance `studentId`s) **must** verify each id is enrolled in the target class (and thus the actor’s school) after the class-level access check.
+- **Parent actions** **must** verify `ParentLink` before acting as a child (`childId` / `studentId`).
+
+### Auth hardening
+
+| Rule | Where |
+|------|--------|
+| **No hardcoded JWT secret fallback** | `apps/api/src/auth/jwt.strategy.ts` (and any `JwtService` sign path) **must** require `JWT_SECRET`; fail boot or refuse to sign if unset. |
+| **Rate-limit login and refresh** | `POST /auth/login` and `POST /auth/refresh` **must** be throttled (e.g. Nest Throttler on `AuthController` / global guard). |
+| **Refresh tokens** | Prefer store **hashed** tokens; keep rotation on refresh; expose **logout/revoke** that deletes the caller’s refresh row(s). |
+| **Password policy** | Prefer stronger minimums than demo seed length for real deployments; keep bcrypt cost appropriate for school PII. |
+| **RolesGuard caveat** | Omitting `@Roles` allows any authenticated user. That is intentional for multi-role reads — **services must still authorize**. Do not add unused always-true guard stubs. |
+| **Clients are not the security boundary** | Admin UI role gates (`auth.tsx`) and mobile role routing are UX only; the API enforces access. |
+
+### Uploads & dependencies
+
+- Attachment upload **must** enforce a **MIME / extension allowlist** in addition to size limits (do not trust client `mimetype` alone). Logo uploads already use an allowlist pattern in `SchoolsService` — mirror that for general attachments.
+- Keep **`multer` / `@nestjs/platform-express`** on patched versions; authenticated upload endpoints are DoS-sensitive.
+- Run `npm audit` on workspace changes; upgrade Prisma when advisories land in the tooling chain.
+- Prefer `Content-Disposition: attachment` on downloads (already used) so stored files are not executed inline.
+
+### HTTP surface (CORS, headers, tokens)
+
+| Rule | Detail |
+|------|--------|
+| **CORS** | Local may use reflective origins for Flutter/web demos. **Deployed API must allowlist** known admin/mobile origins — avoid `origin: true` + `credentials: true` as a production default (`main.ts`). |
+| **Security headers** | API (and any static admin host) **should** use Helmet (or equivalent): CSP, `X-Content-Type-Options`, HSTS where TLS is terminated, etc. |
+| **Token storage** | Admin `localStorage` / mobile `SharedPreferences` hold bearer tokens — any XSS steals the session. Prefer httpOnly cookie migration carefully (then CORS must stay strict); until then, treat XSS prevention and CSP as session security. |
+| **User-controlled URLs** | Fields like `logoUrl` **must** allowlist schemes (`https:` / same-origin `/…`); reject arbitrary schemes. |
+
+### Local / demo hygiene
+
+- Seed passwords and login prefills are **demo-only**; never ship them as production defaults.
+- `docker-compose.yml` Postgres password and published `5432` are for local use; **must not** expose that stack unchanged on a reachable host.
+- `.env.example` may show placeholder secrets; real deploys use unique strong values. Prefer documenting unused env vars (e.g. refresh uses opaque DB tokens, not `JWT_REFRESH_SECRET`) so operators are not misled.
+
+### Checklist for new endpoints
+
+1. Guard with `JwtAuthGuard` (+ `@Roles` when the set of roles is closed).
+2. Derive tenant from `actor.schoolId` (org APIs: org membership).
+3. Build viewer scope first; treat query IDs as optional **narrowing** only.
+4. For teachers, require `teacherOwnsClassOrCourse` on class-bound writes.
+5. For multi-id payloads, validate each id against enrollment/ownership.
+6. Add focused service tests for foreign school / foreign class rejection (same style as H1–H6 specs).
 
 ---
 
@@ -418,3 +503,4 @@ Ensure the API is running and CORS remains enabled (`origin: true` in `main.ts`)
 - [DESIGN.md](DESIGN.md) — shared UI design system
 - Prisma schema: `apps/api/prisma/schema.prisma`
 - Seed: `apps/api/prisma/seed.ts`
+- Security remediation (IDOR / cross-tenant): [PR #2](https://github.com/jaafar-k/eschool/pull/2)
