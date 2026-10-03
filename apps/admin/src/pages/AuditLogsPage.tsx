@@ -4,6 +4,7 @@ import { ScrollText } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import { RoleBadge } from '../components/RoleBadge';
 import { useListQuery } from '../hooks/useListQuery';
 
 type AuditRow = {
@@ -171,9 +172,11 @@ export function AuditLogsPage() {
                         ? `${r.actor.firstName} ${r.actor.lastName}`
                         : '—'}
                     </div>
-                    <div className="text-xs es-muted">
-                      {r.actor?.role}
-                      {r.actor?.email ? ` · ${r.actor.email}` : ''}
+                    <div className="text-xs es-muted flex flex-wrap items-center gap-1.5">
+                      {r.actor?.role ? <RoleBadge role={r.actor.role} /> : null}
+                      {r.actor?.email ? (
+                        <span>· {r.actor.email}</span>
+                      ) : null}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-xs font-medium">{r.action}</td>
