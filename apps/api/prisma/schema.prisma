@@ -129,6 +129,7 @@ model User {
   conversationsAsA     Conversation[]         @relation("ConversationA")
   conversationsAsB     Conversation[]         @relation("ConversationB")
   messagesSent         Message[]
+  messagesHidden       Message[]           @relation("MessageHiddenBy")
   attachmentsUploaded  Attachment[]
   commentsAuthored     Comment[]
   commentsHidden       Comment[]           @relation("CommentHiddenBy")
@@ -471,8 +472,15 @@ model Message {
   senderId       String
   sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
   body           String
+  /** Set when an admin hides the message from participants. */
+  hiddenAt       DateTime?
+  hiddenById     String?
+  hiddenBy       User?        @relation("MessageHiddenBy", fields: [hiddenById], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
   readAt         DateTime?
+
+  @@index([hiddenAt])
+  @@index([createdAt])
 }
 
 /** Local file metadata; bytes live under apps/api/uploads/. Soft-delete via deletedAt. */

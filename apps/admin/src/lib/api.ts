@@ -542,6 +542,50 @@ export const api = {
     remove: (id: string) =>
       request(`/comments/${id}`, { method: 'DELETE' }),
   },
+  messages: {
+    moderation: (params?: string) =>
+      request<
+        {
+          id: string;
+          body: string;
+          createdAt: string;
+          hiddenAt?: string | null;
+          conversationId: string;
+          blockedHits?: string[];
+          hasBlockedLanguage?: boolean;
+          sender?: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            email?: string;
+            role?: string;
+          };
+          peer?: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            email?: string;
+            role?: string;
+          };
+          hiddenBy?: {
+            id: string;
+            firstName: string;
+            lastName: string;
+          } | null;
+        }[]
+      >(`/messages/moderation${params ? `?${params}` : ''}`),
+    blockedWords: () =>
+      request<{ en: string[]; fr: string[]; ar: string[] }>(
+        '/messages/moderation/blocked-words',
+      ),
+    setVisibility: (id: string, hidden: boolean) =>
+      request(`/messages/${id}/visibility`, {
+        method: 'PATCH',
+        body: JSON.stringify({ hidden }),
+      }),
+    remove: (id: string) =>
+      request(`/messages/${id}`, { method: 'DELETE' }),
+  },
   grades: {
     list: () => request<unknown[]>('/grades'),
     listStudents: () =>
