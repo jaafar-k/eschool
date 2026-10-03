@@ -49,7 +49,10 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, actor: AuthUser) {
-    // Always bind to actor school — ignore client-supplied schoolId (tenant isolation)
+    // Always bind to actor school — reject foreign schoolId (tenant isolation)
+    if (dto.schoolId && dto.schoolId !== actor.schoolId) {
+      throw new ForbiddenException('Cannot create users in another school');
+    }
     const schoolId = actor.schoolId;
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },

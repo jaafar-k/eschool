@@ -4,11 +4,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
+import { isAdminRole } from '../common/roles';
 import { teacherOwnsClassOrCourse } from '../common/teacher-access';
-import { SendMessageDto } from './dto';
+import {
+  blockedWordsByLang,
+  findBlockedWords,
+} from '../common/blocked-words';
+import {
+  MessageModerationQueryDto,
+  SendMessageDto,
+} from './dto';
 
 const userPublicSelect = {
   id: true,
@@ -35,6 +43,16 @@ function orderedPair(a: string, b: string): [string, string] {
 @Injectable()
 export class MessagesService {
   constructor(private prisma: PrismaService) {}
+
+  private assertCleanBody(body: string) {
+    const hits = findBlockedWords(body);
+    if (hits.length === 0) return;
+    throw new BadRequestException({
+      message: 'Message blocked: inappropriate language detected',
+      blockedWords: hits.slice(0, 5),
+      code: 'BLOCKED_LANGUAGE',
+    });
+  }
 
   /** Eligible 1:1 recipients for the current user (school-scoped). */
   async contacts(actor: AuthUser): Promise<ContactUser[]> {
@@ -169,6 +187,7 @@ export class MessagesService {
         participantA: { select: userPublicSelect },
         participantB: { select: userPublicSelect },
         messages: {
+          where: { hiddenAt: null },
           orderBy: { createdAt: 'desc' },
           take: 1,
           select: {
@@ -200,18 +219,19 @@ export class MessagesService {
   async listMessages(conversationId: string, actor: AuthUser) {
     const conversation = await this.findOwnedConversation(conversationId, actor);
 
-    // Mark unread messages from peer as read
+    // Mark unread visible messages from peer as read
     await this.prisma.message.updateMany({
       where: {
         conversationId,
         senderId: { not: actor.id },
         readAt: null,
+        hiddenAt: null,
       },
       data: { readAt: new Date() },
     });
 
     const messages = await this.prisma.message.findMany({
-      where: { conversationId },
+      where: { conversationId, hiddenAt: null },
       orderBy: { createdAt: 'asc' },
       include: {
         sender: { select: userPublicSelect },
@@ -237,6 +257,7 @@ export class MessagesService {
 
     const body = dto.body.trim();
     if (!body) throw new BadRequestException('Message body required');
+    this.assertCleanBody(body);
 
     const peer = await this.assertCanMessage(actor, dto.recipientId);
     const [aId, bId] = orderedPair(actor.id, peer.id);
@@ -249,6 +270,11 @@ export class MessagesService {
         },
       },
     });
+
+    // Reject cross-school thread reuse if participants somehow share ids across schools
+    if (conversation && conversation.schoolId !== actor.schoolId) {
+      throw new ForbiddenException('Not allowed to message this user');
+    }
 
     if (!conversation) {
       conversation = await this.prisma.conversation.create({
@@ -281,6 +307,159 @@ export class MessagesService {
       message,
       peer,
     };
+  }
+
+  async moderationList(query: MessageModerationQueryDto, actor: AuthUser) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+
+    const take = query.take ?? 100;
+    const visibility = (query.visibility || 'all').toLowerCase();
+    const q = query.q?.trim();
+
+    const where: Prisma.MessageWhereInput = {
+      conversation: { schoolId: actor.schoolId },
+      ...(visibility === 'hidden'
+        ? { hiddenAt: { not: null } }
+        : visibility === 'visible'
+          ? { hiddenAt: null }
+          : {}),
+      ...(query.from || query.to
+        ? {
+            createdAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lte: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
+      ...(q
+        ? {
+            OR: [
+              { body: { contains: q } },
+              { sender: { firstName: { contains: q } } },
+              { sender: { lastName: { contains: q } } },
+              { sender: { email: { contains: q } } },
+              {
+                conversation: {
+                  participantA: { firstName: { contains: q } },
+                },
+              },
+              {
+                conversation: {
+                  participantA: { lastName: { contains: q } },
+                },
+              },
+              {
+                conversation: {
+                  participantB: { firstName: { contains: q } },
+                },
+              },
+              {
+                conversation: {
+                  participantB: { lastName: { contains: q } },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const rows = await this.prisma.message.findMany({
+      where,
+      include: {
+        sender: { select: userPublicSelect },
+        hiddenBy: {
+          select: { id: true, firstName: true, lastName: true },
+        },
+        conversation: {
+          select: {
+            id: true,
+            participantA: { select: userPublicSelect },
+            participantB: { select: userPublicSelect },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+
+    return rows.map((row) => {
+      const peer =
+        row.senderId === row.conversation.participantA.id
+          ? row.conversation.participantB
+          : row.conversation.participantA;
+      const blockedHits = findBlockedWords(row.body);
+      return {
+        id: row.id,
+        body: row.body,
+        createdAt: row.createdAt,
+        readAt: row.readAt,
+        hiddenAt: row.hiddenAt,
+        sender: row.sender,
+        peer,
+        conversationId: row.conversation.id,
+        hiddenBy: row.hiddenBy,
+        blockedHits,
+        hasBlockedLanguage: blockedHits.length > 0,
+      };
+    });
+  }
+
+  blockedWordsCatalog() {
+    return blockedWordsByLang();
+  }
+
+  async setVisibility(id: string, hidden: boolean, actor: AuthUser) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    await this.assertMessageInSchool(id, actor.schoolId);
+    const updated = await this.prisma.message.update({
+      where: { id },
+      data: hidden
+        ? { hiddenAt: new Date(), hiddenById: actor.id }
+        : { hiddenAt: null, hiddenById: null },
+      include: {
+        sender: { select: userPublicSelect },
+        hiddenBy: {
+          select: { id: true, firstName: true, lastName: true },
+        },
+        conversation: {
+          select: {
+            id: true,
+            participantA: { select: userPublicSelect },
+            participantB: { select: userPublicSelect },
+          },
+        },
+      },
+    });
+    const peer =
+      updated.senderId === updated.conversation.participantA.id
+        ? updated.conversation.participantB
+        : updated.conversation.participantA;
+    return {
+      id: updated.id,
+      body: updated.body,
+      createdAt: updated.createdAt,
+      hiddenAt: updated.hiddenAt,
+      sender: updated.sender,
+      peer,
+      conversationId: updated.conversation.id,
+      hiddenBy: updated.hiddenBy,
+    };
+  }
+
+  async remove(id: string, actor: AuthUser) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    await this.assertMessageInSchool(id, actor.schoolId);
+    await this.prisma.message.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  /** Ensure message belongs to actor's active school (prevents cross-branch IDOR). */
+  private async assertMessageInSchool(id: string, schoolId: string) {
+    const row = await this.prisma.message.findFirst({
+      where: { id, conversation: { schoolId } },
+      select: { id: true },
+    });
+    if (!row) throw new NotFoundException('Message not found');
   }
 
   private async findOwnedConversation(id: string, actor: AuthUser) {
