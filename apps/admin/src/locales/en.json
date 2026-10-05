@@ -18,11 +18,15 @@
     "signOut": "Sign out",
     "activeBranch": "Active branch",
     "branch": "Branch",
-    "orgAdmin": "Organization admin"
+    "orgAdmin": "Organization admin",
+    "groupOverview": "Overview",
+    "groupPeople": "People",
+    "groupTeaching": "Teaching",
+    "groupSchool": "School"
   },
   "login": {
     "title": "eSchool Admin",
-    "subtitle": "Sign in to continue",
+    "subtitle": "Sign in to manage your school",
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",

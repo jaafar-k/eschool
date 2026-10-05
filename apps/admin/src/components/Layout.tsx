@@ -42,6 +42,8 @@ const navIcons: Record<string, LucideIcon> = {
   '/branding': Palette,
 };
 
+type NavItem = { to: string; label: string; end?: boolean };
+
 export function Layout() {
   const { user, logout, setUserFromSwitch } = useAuth();
   const { school, refresh } = useBranding();
@@ -79,21 +81,39 @@ export function Layout() {
     }
   }
 
-  const links = [
-    { to: '/', label: t('nav.dashboard'), end: true },
-    { to: '/users', label: t('nav.users') },
-    { to: '/classes', label: t('nav.classes') },
-    { to: '/courses', label: t('nav.courses') },
-    { to: '/attendance', label: t('nav.attendance') },
-    { to: '/announcements', label: t('nav.announcements') },
-    { to: '/grades', label: t('nav.grades') },
-    { to: '/semesters', label: t('nav.semesters') },
-    { to: '/homework', label: t('nav.homework') },
-    { to: '/schedule', label: t('nav.schedule') },
-    { to: '/comments', label: t('nav.comments') },
-    { to: '/audit', label: t('nav.audit') },
-    { to: '/branches', label: t('nav.branches') },
-    { to: '/branding', label: t('nav.branding') },
+  const groups: { label: string; items: NavItem[] }[] = [
+    {
+      label: t('nav.groupOverview'),
+      items: [{ to: '/', label: t('nav.dashboard'), end: true }],
+    },
+    {
+      label: t('nav.groupPeople'),
+      items: [
+        { to: '/users', label: t('nav.users') },
+        { to: '/classes', label: t('nav.classes') },
+      ],
+    },
+    {
+      label: t('nav.groupTeaching'),
+      items: [
+        { to: '/courses', label: t('nav.courses') },
+        { to: '/homework', label: t('nav.homework') },
+        { to: '/grades', label: t('nav.grades') },
+        { to: '/attendance', label: t('nav.attendance') },
+        { to: '/schedule', label: t('nav.schedule') },
+      ],
+    },
+    {
+      label: t('nav.groupSchool'),
+      items: [
+        { to: '/announcements', label: t('nav.announcements') },
+        { to: '/semesters', label: t('nav.semesters') },
+        { to: '/comments', label: t('nav.comments') },
+        { to: '/audit', label: t('nav.audit') },
+        { to: '/branches', label: t('nav.branches') },
+        { to: '/branding', label: t('nav.branding') },
+      ],
+    },
   ];
 
   const branchLabel =
@@ -114,10 +134,10 @@ export function Layout() {
             />
           ) : null}
           <div className="min-w-0">
-            <div className="text-[0.9375rem] font-bold tracking-tight truncate text-[var(--page-fg)]">
+            <div className="text-[0.9375rem] font-semibold tracking-tight truncate text-[var(--page-fg)]">
               {school?.name || 'eSchool'}
             </div>
-            <div className="text-[0.6875rem] es-muted mt-0.5 truncate">
+            <div className="text-[0.75rem] es-muted mt-0.5 truncate">
               {branchLabel
                 ? `${t('nav.adminPanel')} · ${branchLabel}`
                 : t('nav.adminPanel')}
@@ -126,11 +146,9 @@ export function Layout() {
         </div>
 
         {isOrgAdmin && branches.length > 0 ? (
-          <div className="px-3 pt-2 pb-1">
+          <div className="px-3 pt-3 pb-1">
             <label className="block">
-              <span className="text-[0.625rem] uppercase tracking-wide es-muted font-semibold">
-                {t('nav.activeBranch')}
-              </span>
+              <span className="es-nav-group-label px-0">{t('nav.activeBranch')}</span>
               <select
                 className="mt-1 w-full es-input text-xs py-1.5"
                 value={user?.schoolId ?? ''}
@@ -148,25 +166,33 @@ export function Layout() {
           </div>
         ) : null}
 
-        <nav className="flex-1 p-3 space-y-0.5 overflow-auto">
-          {links.map((l) => {
-            const Icon = navIcons[l.to] ?? LayoutDashboard;
-            return (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                end={l.end}
-                className={({ isActive }) =>
-                  `es-nav-link${isActive ? ' is-active' : ''}`
-                }
-              >
-                <Icon size={16} strokeWidth={2} className="shrink-0" />
-                <span className="truncate">{l.label}</span>
-              </NavLink>
-            );
-          })}
+        <nav className="flex-1 px-2.5 py-3 overflow-auto">
+          {groups.map((group) => (
+            <div key={group.label} className="es-nav-group">
+              <span className="es-nav-group-label">{group.label}</span>
+              <div className="space-y-0.5">
+                {group.items.map((l) => {
+                  const Icon = navIcons[l.to] ?? LayoutDashboard;
+                  return (
+                    <NavLink
+                      key={l.to}
+                      to={l.to}
+                      end={l.end}
+                      className={({ isActive }) =>
+                        `es-nav-link${isActive ? ' is-active' : ''}`
+                      }
+                    >
+                      <Icon size={16} strokeWidth={2} className="shrink-0" />
+                      <span className="truncate">{l.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
-        <div className="p-3 border-t border-[var(--line)] text-sm space-y-3">
+
+        <div className="p-3 border-t border-[var(--line)] space-y-3">
           <div className="flex flex-wrap gap-2">
             <LanguageSwitcher />
             <ThemeSwitcher />
@@ -174,7 +200,7 @@ export function Layout() {
           <div className="text-[0.8125rem] font-medium truncate text-[var(--page-fg)]">
             {user?.firstName} {user?.lastName}
             {user?.role === 'ORG_ADMIN' ? (
-              <span className="block text-[0.6875rem] es-muted font-normal mt-0.5">
+              <span className="block text-[0.75rem] es-muted font-normal mt-0.5">
                 {t('nav.orgAdmin')}
               </span>
             ) : null}

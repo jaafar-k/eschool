@@ -18,11 +18,15 @@
     "signOut": "تسجيل الخروج",
     "activeBranch": "الفرع النشط",
     "branch": "فرع",
-    "orgAdmin": "مسؤول المؤسسة"
+    "orgAdmin": "مسؤول المؤسسة",
+    "groupOverview": "نظرة عامة",
+    "groupPeople": "الأشخاص",
+    "groupTeaching": "التدريس",
+    "groupSchool": "المدرسة"
   },
   "login": {
     "title": "إدارة eSchool",
-    "subtitle": "سجّل الدخول للمتابعة",
+    "subtitle": "سجّل الدخول لإدارة مدرستك",
     "email": "البريد الإلكتروني",
     "password": "كلمة المرور",
     "submit": "تسجيل الدخول",

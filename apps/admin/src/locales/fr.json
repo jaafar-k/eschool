@@ -18,11 +18,15 @@
     "signOut": "Déconnexion",
     "activeBranch": "Succursale active",
     "branch": "Succursale",
-    "orgAdmin": "Admin organisation"
+    "orgAdmin": "Admin organisation",
+    "groupOverview": "Aperçu",
+    "groupPeople": "Personnes",
+    "groupTeaching": "Enseignement",
+    "groupSchool": "École"
   },
   "login": {
     "title": "Admin eSchool",
-    "subtitle": "Connectez-vous pour continuer",
+    "subtitle": "Connectez-vous pour gérer votre école",
     "email": "E-mail",
     "password": "Mot de passe",
     "submit": "Se connecter",

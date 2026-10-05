@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  LayoutDashboard,
-  Users,
-  School,
-  CalendarCheck,
-  ClipboardList,
-  FileQuestion,
-  type LucideIcon,
-} from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ChartCard } from '../components/ChartCard';
@@ -18,14 +9,6 @@ import {
   AttendanceTrendChart,
   GradesDistributionChart,
 } from '../components/DashboardCharts';
-
-const ACCENTS = [
-  'var(--brand-primary)',
-  'var(--leaf)',
-  'var(--brand-secondary)',
-  'var(--dusk)',
-  'var(--sun)',
-];
 
 type Charts = Awaited<ReturnType<typeof api.charts>>;
 
@@ -62,24 +45,21 @@ export function DashboardPage() {
       .finally(() => setChartsLoading(false));
   }, []);
 
-  const cards: { label: string; value: number; icon: LucideIcon }[] = stats
+  const cards: { label: string; value: number }[] = stats
     ? [
-        { label: t('dashboard.students'), value: stats.students, icon: Users },
-        { label: t('dashboard.classes'), value: stats.classes, icon: School },
+        { label: t('dashboard.students'), value: stats.students },
+        { label: t('dashboard.classes'), value: stats.classes },
         {
           label: t('dashboard.attendanceToday'),
           value: stats.attendanceToday,
-          icon: CalendarCheck,
         },
         {
           label: t('dashboard.homeworkTomorrow'),
           value: stats.homeworkTomorrow,
-          icon: ClipboardList,
         },
         {
           label: t('dashboard.testsThisWeek'),
           value: stats.testsThisWeek,
-          icon: FileQuestion,
         },
       ]
     : [];
@@ -125,7 +105,7 @@ export function DashboardPage() {
 
   return (
     <div>
-      <PageHeader title={t('dashboard.title')} icon={LayoutDashboard} />
+      <PageHeader title={t('dashboard.title')} />
       {(statsError || chartsError) && (
         <p className="es-error mb-4">{statsError || chartsError}</p>
       )}
@@ -133,36 +113,18 @@ export function DashboardPage() {
       {!stats && !statsError ? (
         <p className="es-muted mb-4">{t('common.loading')}</p>
       ) : (
-        <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 lg:grid-cols-6">
-          {cards.map((c, i) => {
-            const Icon = c.icon;
-            return (
-              <div key={c.label} className="es-card es-card--accent">
-                <div
-                  className="es-accent"
-                  style={{ background: ACCENTS[i % ACCENTS.length] }}
-                />
-                <div className="es-card-body">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="es-section mb-0">{c.label}</div>
-                    <Icon
-                      size={16}
-                      className="es-muted shrink-0"
-                      style={{ color: ACCENTS[i % ACCENTS.length] }}
-                    />
-                  </div>
-                  <div className="text-[1.75rem] font-bold mt-1 tracking-tight">
-                    {c.value}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          {cards.map((c) => (
+            <div key={c.label} className="es-stat">
+              <div className="es-stat-label">{c.label}</div>
+              <div className="es-stat-value">{c.value}</div>
+            </div>
+          ))}
         </div>
       )}
 
-      <div className="es-section mt-6 mb-3">{t('dashboard.charts')}</div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="es-section mt-8 mb-3">{t('dashboard.charts')}</div>
+      <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard
           title={t('dashboard.usersByRole')}
           loading={chartsLoading}
