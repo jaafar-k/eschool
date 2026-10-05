@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../theme.dart';
+import 'glass.dart';
 
 /// Compact search field for list pages (student + teacher).
 class ListSearchBar extends StatefulWidget {
@@ -46,30 +47,40 @@ class _ListSearchBarState extends State<ListSearchBar> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final muted = context.mutedInk;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpace.page,
+        AppGlass.inset,
         AppSpace.md,
-        AppSpace.page,
+        AppGlass.inset,
         AppSpace.sm,
       ),
-      child: TextField(
-        controller: _ctrl,
-        onChanged: widget.onChanged,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: widget.hint ?? l10n.searchHint,
-          isDense: true,
-          prefixIcon: const Icon(Icons.search_rounded, size: 20),
-          suffixIcon: widget.value.isEmpty
-              ? null
-              : IconButton(
-                  icon: const Icon(Icons.clear_rounded, size: 18),
-                  onPressed: () {
-                    _ctrl.clear();
-                    widget.onChanged('');
-                  },
-                ),
+      child: GlassSurface(
+        borderRadius: BorderRadius.circular(AppGlass.pillRadius),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: TextField(
+          controller: _ctrl,
+          onChanged: widget.onChanged,
+          textInputAction: TextInputAction.search,
+          style: const TextStyle(fontSize: 15),
+          decoration: InputDecoration(
+            hintText: widget.hint ?? l10n.searchHint,
+            isDense: true,
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            prefixIcon: Icon(Icons.search_rounded, size: 20, color: muted),
+            suffixIcon: widget.value.isEmpty
+                ? null
+                : IconButton(
+                    icon: Icon(Icons.clear_rounded, size: 18, color: muted),
+                    onPressed: () {
+                      _ctrl.clear();
+                      widget.onChanged('');
+                    },
+                  ),
+          ),
         ),
       ),
     );

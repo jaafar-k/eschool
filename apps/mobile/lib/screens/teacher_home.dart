@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/keep_alive_page.dart';
 import '../widgets/offline_banner.dart';
 import 'announcements_screen.dart';
@@ -371,6 +372,34 @@ class _TeacherHomeState extends State<TeacherHome> {
     );
   }
 
+  List<GlassNavItem> _navItems(AppLocalizations l10n) => [
+        GlassNavItem(
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
+          label: l10n.tabDashboard,
+        ),
+        GlassNavItem(
+          icon: Icons.assignment_outlined,
+          selectedIcon: Icons.assignment_rounded,
+          label: l10n.tabHomework,
+        ),
+        GlassNavItem(
+          icon: Icons.menu_book_outlined,
+          selectedIcon: Icons.menu_book_rounded,
+          label: l10n.tabCourses,
+        ),
+        GlassNavItem(
+          icon: Icons.calendar_month_outlined,
+          selectedIcon: Icons.calendar_month_rounded,
+          label: l10n.tabTimetable,
+        ),
+        GlassNavItem(
+          icon: Icons.chat_bubble_outline_rounded,
+          selectedIcon: Icons.chat_bubble_rounded,
+          label: l10n.tabMessages,
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -382,14 +411,46 @@ class _TeacherHomeState extends State<TeacherHome> {
         return Scaffold(
           key: _scaffoldKey,
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          extendBody: true,
           endDrawer: _buildDrawer(l10n),
-          body: SafeArea(
-            top: false,
-            child: loading
-                ? Center(child: CircularProgressIndicator(color: primary))
-                : Column(
-                    children: [
-                      SchoolHomeHeader(
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: tab == 1
+              ? Padding(
+                  padding: floatingFabInset(context),
+                  child: FloatingActionButton.extended(
+                    onPressed: () => _addAssignment('HOMEWORK'),
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(l10n.addHomework),
+                  ),
+                )
+              : null,
+          body: loading
+              ? Center(child: CircularProgressIndicator(color: primary))
+              : Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Column(
+                        children: [
+                          SizedBox(height: floatingHeaderClearance(context)),
+                          const OfflineBanner(),
+                          if (error != null)
+                            Padding(
+                              padding: const EdgeInsets.all(AppSpace.page),
+                              child: Text(
+                                error!,
+                                style: const TextStyle(color: AppColors.coral),
+                              ),
+                            ),
+                          Expanded(child: _buildTabPageView()),
+                          SizedBox(height: floatingNavClearance(context) * 0.35),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: FloatingSchoolHeader(
                         greeting: l10n.hiUser(name),
                         subtitle: l10n.comingUp,
                         fallbackTitle: l10n.appTitle,
@@ -401,57 +462,19 @@ class _TeacherHomeState extends State<TeacherHome> {
                           ),
                         ],
                       ),
-                      const OfflineBanner(),
-                      if (error != null)
-                        Padding(
-                          padding: const EdgeInsets.all(AppSpace.page),
-                          child: Text(
-                            error!,
-                            style: const TextStyle(color: AppColors.coral),
-                          ),
-                        ),
-                      Expanded(child: _buildTabPageView()),
-                    ],
-                  ),
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: tab,
-            onDestinationSelected: _onTabSelected,
-            destinations: [
-              navDest(
-                icon: Icons.home_outlined,
-                selectedIcon: Icons.home_rounded,
-                label: l10n.tabDashboard,
-              ),
-              navDest(
-                icon: Icons.assignment_outlined,
-                selectedIcon: Icons.assignment_rounded,
-                label: l10n.tabHomework,
-              ),
-              navDest(
-                icon: Icons.menu_book_outlined,
-                selectedIcon: Icons.menu_book_rounded,
-                label: l10n.tabCourses,
-              ),
-              navDest(
-                icon: Icons.calendar_month_outlined,
-                selectedIcon: Icons.calendar_month_rounded,
-                label: l10n.tabTimetable,
-              ),
-              navDest(
-                icon: Icons.chat_bubble_outline_rounded,
-                selectedIcon: Icons.chat_bubble_rounded,
-                label: l10n.tabMessages,
-              ),
-            ],
-          ),
-          floatingActionButton: tab == 1
-              ? FloatingActionButton.extended(
-                  onPressed: () => _addAssignment('HOMEWORK'),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(l10n.addHomework),
-                )
-              : null,
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: FloatingGlassNav(
+                        items: _navItems(l10n),
+                        selectedIndex: tab,
+                        onSelect: _onTabSelected,
+                      ),
+                    ),
+                  ],
+                ),
         );
       },
     );

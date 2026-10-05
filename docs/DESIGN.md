@@ -16,7 +16,9 @@ Applies to **Flutter mobile** and **React admin web**. Product branding (school 
 
 **Look:** calm classroom paper — cool gray surfaces, slate ink, a single teal brand accent. Modern through clarity and spacing, not decoration.
 
-Avoid: purple SaaS defaults, warm cream + terracotta “AI brochure” looks, brand-color gradient washes, rainbow KPI kits, multi-layer shadows, glow effects, rounded-full pill stacks, ALL-CAPS chrome labels, tinted icon badges on every page title.
+**Mobile experiment (branch `cursor/telegram-glass-mobile-5a89`):** Telegram-inspired floating frosted chrome — translucent inset header + bottom nav with blur; content scrolls underneath. School teal stays the selection accent. Content rows remain solid for readability. This is an opt-in experiment until reviewed.
+
+Avoid (outside the glass experiment): purple SaaS defaults, warm cream + terracotta “AI brochure” looks, brand-color gradient washes, rainbow KPI kits, multi-layer shadows, glow effects, rounded-full pill stacks, ALL-CAPS chrome labels, tinted icon badges on every page title.
 
 ---
 

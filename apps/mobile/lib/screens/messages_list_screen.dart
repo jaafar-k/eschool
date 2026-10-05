@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/list_search_bar.dart';
 import 'chat_screen.dart';
 import 'new_message_screen.dart';
@@ -218,10 +219,14 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
     if (widget.embedded) {
       return Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton(
-          onPressed: _newMessage,
-          tooltip: l10n.newMessage,
-          child: const Icon(Icons.edit_rounded),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        floatingActionButton: Padding(
+          padding: floatingFabInset(context),
+          child: FloatingActionButton(
+            onPressed: _newMessage,
+            tooltip: l10n.newMessage,
+            child: const Icon(Icons.edit_rounded),
+          ),
         ),
         body: body,
       );

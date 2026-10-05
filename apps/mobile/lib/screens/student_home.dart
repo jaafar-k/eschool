@@ -3,6 +3,7 @@ import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/keep_alive_page.dart';
 import '../widgets/offline_banner.dart';
 import 'announcements_screen.dart';
@@ -212,25 +213,110 @@ class _StudentParentHomeState extends State<StudentParentHome> {
     );
   }
 
+  List<GlassNavItem> _navItems(AppLocalizations l10n) => [
+        GlassNavItem(
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
+          label: l10n.tabDashboard,
+        ),
+        GlassNavItem(
+          icon: Icons.assignment_outlined,
+          selectedIcon: Icons.assignment_rounded,
+          label: l10n.tabHomework,
+        ),
+        GlassNavItem(
+          icon: Icons.menu_book_outlined,
+          selectedIcon: Icons.menu_book_rounded,
+          label: l10n.tabCourses,
+        ),
+        GlassNavItem(
+          icon: Icons.calendar_month_outlined,
+          selectedIcon: Icons.calendar_month_rounded,
+          label: l10n.tabTimetable,
+        ),
+        GlassNavItem(
+          icon: Icons.chat_bubble_outline_rounded,
+          selectedIcon: Icons.chat_bubble_rounded,
+          label: l10n.tabMessages,
+        ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final name = '${widget.user['firstName'] + ' ' + widget.user['lastName']}';
+    final name = '${widget.user['firstName']} ${widget.user['lastName']}';
     final primary = brandingController.primary;
     return ListenableBuilder(
       listenable: brandingController,
       builder: (context, _) {
         return Scaffold(
           key: _scaffoldKey,
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          backgroundColor: Colors.transparent,
+          extendBody: true,
           endDrawer: _buildDrawer(l10n),
-          body: SafeArea(
-            top: false,
-            child: loading
-                ? Center(child: CircularProgressIndicator(color: primary))
-                : Column(
-                    children: [
-                      SchoolHomeHeader(
+          body: loading
+              ? Center(child: CircularProgressIndicator(color: primary))
+              : Stack(
+                  children: [
+                    const Positioned.fill(child: _GlassBackdrop()),
+                    Positioned.fill(
+                      child: Column(
+                        children: [
+                          SizedBox(height: floatingHeaderClearance(context)),
+                          const OfflineBanner(),
+                          if (isParent && children.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpace.page,
+                                AppSpace.md,
+                                AppSpace.page,
+                                0,
+                              ),
+                              child: DropdownButtonFormField<String>(
+                                key: ValueKey(childId),
+                                initialValue: childId,
+                                decoration: InputDecoration(
+                                  labelText: l10n.child,
+                                  prefixIcon: const Icon(
+                                    Icons.child_care_outlined,
+                                    size: 20,
+                                  ),
+                                ),
+                                items: children
+                                    .map(
+                                      (c) => DropdownMenuItem(
+                                        value: c['id'] as String,
+                                        child: Text(
+                                          '${c['firstName']} ${c['lastName']}',
+                                          style: const TextStyle(fontSize: 14),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) async {
+                                  setState(() => childId = v);
+                                  await _loadFocus();
+                                },
+                              ),
+                            ),
+                          if (error != null)
+                            Padding(
+                              padding: const EdgeInsets.all(AppSpace.page),
+                              child: Text(
+                                error!,
+                                style: const TextStyle(color: AppColors.coral),
+                              ),
+                            ),
+                          Expanded(child: _buildTabPageView()),
+                          SizedBox(height: floatingNavClearance(context) * 0.35),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: FloatingSchoolHeader(
                         greeting: l10n.hiUser(name),
                         fallbackTitle: l10n.appTitle,
                         actions: [
@@ -241,83 +327,19 @@ class _StudentParentHomeState extends State<StudentParentHome> {
                           ),
                         ],
                       ),
-                      const OfflineBanner(),
-                      if (isParent && children.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpace.page,
-                            AppSpace.md,
-                            AppSpace.page,
-                            0,
-                          ),
-                          child: DropdownButtonFormField<String>(
-                            key: ValueKey(childId),
-                            initialValue: childId,
-                            decoration: InputDecoration(
-                              labelText: l10n.child,
-                              prefixIcon:
-                                  const Icon(Icons.child_care_outlined, size: 20),
-                            ),
-                            items: children
-                                .map(
-                                  (c) => DropdownMenuItem(
-                                    value: c['id'] as String,
-                                    child: Text(
-                                      '${c['firstName']} ${c['lastName']}',
-                                      style: const TextStyle(fontSize: 14),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (v) async {
-                              setState(() => childId = v);
-                              await _loadFocus();
-                            },
-                          ),
-                        ),
-                      if (error != null)
-                        Padding(
-                          padding: const EdgeInsets.all(AppSpace.page),
-                          child: Text(
-                            error!,
-                            style: const TextStyle(color: AppColors.coral),
-                          ),
-                        ),
-                      Expanded(child: _buildTabPageView()),
-                    ],
-                  ),
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: tab,
-            onDestinationSelected: _onTabSelected,
-            destinations: [
-              navDest(
-                icon: Icons.home_outlined,
-                selectedIcon: Icons.home_rounded,
-                label: l10n.tabDashboard,
-              ),
-              navDest(
-                icon: Icons.assignment_outlined,
-                selectedIcon: Icons.assignment_rounded,
-                label: l10n.tabHomework,
-              ),
-              navDest(
-                icon: Icons.menu_book_outlined,
-                selectedIcon: Icons.menu_book_rounded,
-                label: l10n.tabCourses,
-              ),
-              navDest(
-                icon: Icons.calendar_month_outlined,
-                selectedIcon: Icons.calendar_month_rounded,
-                label: l10n.tabTimetable,
-              ),
-              navDest(
-                icon: Icons.chat_bubble_outline_rounded,
-                selectedIcon: Icons.chat_bubble_rounded,
-                label: l10n.tabMessages,
-              ),
-            ],
-          ),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: FloatingGlassNav(
+                        items: _navItems(l10n),
+                        selectedIndex: tab,
+                        onSelect: _onTabSelected,
+                      ),
+                    ),
+                  ],
+                ),
         );
       },
     );
@@ -360,6 +382,31 @@ class _StudentParentHomeState extends State<StudentParentHome> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Soft tonal wash so frosted chrome has something to blur (Telegram uses wallpaper).
+class _GlassBackdrop extends StatelessWidget {
+  const _GlassBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final base = context.pageBg;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(base, primary, context.isDark ? 0.18 : 0.08)!,
+            base,
+            Color.lerp(base, AppColors.dusk, context.isDark ? 0.14 : 0.06)!,
+          ],
+          stops: const [0.0, 0.55, 1.0],
+        ),
+      ),
     );
   }
 }
