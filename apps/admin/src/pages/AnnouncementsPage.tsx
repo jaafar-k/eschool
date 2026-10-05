@@ -7,6 +7,7 @@ import { ListToolbar, SortableTh } from '../components/ListToolbar';
 import {
   BulkDeleteBar,
   DeleteRowButton,
+  EditRowLink,
   RowCheckbox,
   SelectAllTh,
 } from '../components/BulkActions';
@@ -175,7 +176,10 @@ export function AnnouncementsPage() {
                   {new Date(a.createdAt).toLocaleString()}
                 </td>
                 <td className="px-4 py-3">
-                  <DeleteRowButton onClick={() => onDelete(a.id)} />
+                  <div className="flex items-center gap-3">
+                    <EditRowLink to={`/announcements/${a.id}/edit`} />
+                    <DeleteRowButton onClick={() => onDelete(a.id)} />
+                  </div>
                 </td>
               </tr>
             ))}

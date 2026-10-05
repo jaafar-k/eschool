@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, Role, ScheduleSessionKind } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import {
@@ -121,7 +122,7 @@ export class ScheduleService {
     if (!existing) throw new NotFoundException('Session not found');
     if (actor.role === Role.TEACHER) {
       await this.assertCanEditClass(existing.classId, actor);
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
     return existing;
@@ -173,21 +174,60 @@ export class ScheduleService {
       };
     }
 
+    // Teachers default to their own course sessions across all sections they
+    // teach. Passing classId / classGroupId (or myCourses=false) returns the
+    // full section/group timetable instead.
+    const explicitMine =
+      query.myCourses === 'true' || query.myCourses === '1';
+    const explicitFull =
+      query.myCourses === 'false' || query.myCourses === '0';
     const myCoursesOnly =
       actor.role === Role.TEACHER &&
-      (query.myCourses === 'true' || query.myCourses === '1');
+      !query.teacherId &&
+      (explicitMine ||
+        (!explicitFull && !query.classId && !query.classGroupId));
 
-    if (myCoursesOnly) {
+    let filterTeacherId: string | null = null;
+    if (query.teacherId) {
+      if (actor.role === Role.TEACHER && query.teacherId !== actor.id) {
+        throw new ForbiddenException('Cannot view another teacher schedule');
+      }
+      if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
+        throw new ForbiddenException('teacherId not allowed');
+      }
+      if (actor.role === Role.ADMIN || actor.role === Role.TEACHER) {
+        const teacher = await this.prisma.user.findFirst({
+          where: {
+            id: query.teacherId,
+            schoolId: actor.schoolId,
+            role: Role.TEACHER,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!teacher) throw new NotFoundException('Teacher not found');
+        filterTeacherId = teacher.id;
+      }
+    } else if (myCoursesOnly) {
+      filterTeacherId = actor.id;
+    }
+
+    if (filterTeacherId) {
       where.OR = [
-        { course: { teacherId: actor.id } },
+        { course: { teacherId: filterTeacherId, deletedAt: null } },
+        // Homeroom / unassigned slots on classes they own or teach in.
         {
           AND: [
             { courseId: null },
             {
               class: {
                 OR: [
-                  { teacherId: actor.id },
-                  { courses: { some: { teacherId: actor.id } } },
+                  { teacherId: filterTeacherId },
+                  {
+                    courses: {
+                      some: { teacherId: filterTeacherId, deletedAt: null },
+                    },
+                  },
                 ],
               },
             },
@@ -249,7 +289,7 @@ export class ScheduleService {
         },
       });
       if (!enrollment) throw new ForbiddenException();
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
 
@@ -335,11 +375,11 @@ export class ScheduleService {
   }
 
   async bulkRemove(ids: string[], actor: AuthUser) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
     const where =
-      actor.role === Role.ADMIN
+      isAdminRole(actor.role)
         ? {
             id: { in: ids },
             deletedAt: null,
@@ -384,7 +424,7 @@ export class ScheduleService {
   ) {
     if (classId) {
       await this.assertCanEditClass(classId, actor);
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException('Only admins can manage school holidays');
     }
   }

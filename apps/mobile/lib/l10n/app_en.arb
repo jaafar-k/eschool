@@ -133,6 +133,15 @@
   "noAnnouncements": "No announcements",
   "attendance": "Attendance",
   "noAttendance": "No attendance yet",
+  "takeAttendance": "Take attendance",
+  "saveAttendance": "Save attendance",
+  "attendanceSaved": "Attendance saved",
+  "attendanceEmptyRoster": "No students in this class",
+  "attendanceSetAll": "Set all",
+  "attendancePresent": "Present",
+  "attendanceAbsent": "Absent",
+  "attendanceLate": "Late",
+  "attendanceExcused": "Excused",
   "classLabel": "Class",
   "dueDate": "Due",
   "messages": "Messages",
@@ -168,7 +177,37 @@
   "noDescription": "No description",
   "cancel": "Cancel",
   "markDone": "Mark done",
+  "submitForGrading": "Submit for grading",
   "mySubmission": "My submission",
+  "submissionNote": "Your note",
+  "submissionNoteHint": "Optional short answer or notes…",
+  "saveSubmissionNote": "Save note",
+  "yourScore": "Your score: {score}",
+  "@yourScore": {
+    "placeholders": {
+      "score": { "type": "String" }
+    }
+  },
+  "teacherFeedback": "Teacher feedback",
+  "gradingManualBadge": "Graded assignment",
+  "gradeStudent": "Grade",
+  "scoreLabel": "Score",
+  "maxScoreLabel": "Max {max}",
+  "@maxScoreLabel": {
+    "placeholders": {
+      "max": { "type": "String" }
+    }
+  },
+  "feedbackLabel": "Feedback",
+  "saveGrade": "Save grade",
+  "notGradedYet": "Not graded yet",
+  "scoreOutOf": "{score} / {max}",
+  "@scoreOutOf": {
+    "placeholders": {
+      "score": { "type": "String" },
+      "max": { "type": "String" }
+    }
+  },
   "searchHint": "Search…",
   "searchStudents": "Search students",
   "studentStatus": "Student status",
@@ -214,5 +253,71 @@
   "stepHint": "e.g. Watch the video about Hooke's Law",
   "noSteps": "No steps yet",
   "cannotPreviewFile": "Preview not available for this file type",
-  "mediaLoadFailed": "Couldn’t load media"
+  "mediaLoadFailed": "Couldn’t load media",
+  "autoQuiz": "Auto-graded quiz",
+  "autoQuizHint": "Multiple choice & true/false — scored on submit",
+  "quizQuestions": "Quiz questions",
+  "addMcq": "Add multiple choice",
+  "addTrueFalse": "Add true/false",
+  "questionPrompt": "Question",
+  "optionLabel": "Option {n}",
+  "@optionLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "correctOption": "Correct answer",
+  "points": "Points",
+  "submitQuiz": "Submit quiz",
+  "submitRetry": "Submit retry",
+  "quizSubmitted": "Quiz submitted",
+  "autoGradedBadge": "Auto-graded quiz",
+  "quizMaxRetries": "Allowed retries",
+  "quizMaxRetriesHint": "Extra attempts after the first (0 = one try only)",
+  "quizRetriesLabel": "{n} retries",
+  "@quizRetriesLabel": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "quizAttemptStatus": "Attempt {used} of {total}",
+  "@quizAttemptStatus": {
+    "placeholders": {
+      "used": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "retryQuiz": "Try again ({n} left)",
+  "@retryQuiz": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "yourAnswer": "Your answer",
+  "correctAnswer": "Correct",
+  "incorrectAnswer": "Incorrect",
+  "noQuestionsYet": "No quiz questions yet",
+  "trueLabel": "True",
+  "falseLabel": "False",
+  "offlineBanner": "You’re offline — showing saved data. Pull to refresh when back online.",
+  "timetableScope": "Show",
+  "myTeachingSessions": "My teaching sessions",
+  "sectionTimetable": "{section} — full timetable",
+  "@sectionTimetable": {
+    "placeholders": {
+      "section": { "type": "String" }
+    }
+  },
+  "prevWeek": "Previous week",
+  "nextWeek": "Next week",
+  "room": "Room",
+  "noSessionsThisWeek": "No sessions this week",
+  "viewDay": "Day",
+  "viewWeek": "Week",
+  "filters": "Filters",
+  "filterView": "View",
+  "filterUnfinishedOnly": "Unfinished only",
+  "filterUnfinishedOnlyHint": "Hide assignments you’ve already marked done",
+  "resetFilters": "Reset",
+  "applyFilters": "Apply"
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ClipboardList,
@@ -27,6 +28,7 @@ type Assignment = {
   subject: string;
   dueAt: string;
   description?: string;
+  expectedMinutes?: number | null;
   class?: { name: string };
 };
 
@@ -47,6 +49,7 @@ export function HomeworkPage() {
     subject: '',
     type: 'HOMEWORK',
     dueAt: '',
+    expectedMinutes: '',
   });
   const [attachFor, setAttachFor] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -109,6 +112,8 @@ export function HomeworkPage() {
       subject: a.subject,
       type: a.type,
       dueAt: a.dueAt.slice(0, 10),
+      expectedMinutes:
+        a.expectedMinutes != null ? String(a.expectedMinutes) : '',
     });
   }
 
@@ -116,12 +121,14 @@ export function HomeworkPage() {
     try {
       const dueAt = new Date(editForm.dueAt);
       dueAt.setUTCHours(12, 0, 0, 0);
+      const minutes = editForm.expectedMinutes.trim();
       await api.assignments.update(id, {
         title: editForm.title,
         description: editForm.description,
         subject: editForm.subject,
         type: editForm.type,
         dueAt: dueAt.toISOString(),
+        expectedMinutes: minutes ? Number(minutes) : null,
       });
       setEditingId(null);
       await load(list.filter);
@@ -313,14 +320,29 @@ export function HomeworkPage() {
                     </td>
                     <td className="px-4 py-3">{a.class?.name}</td>
                     <td className="px-4 py-3">
-                      <input
-                        className="es-input"
-                        type="date"
-                        value={editForm.dueAt}
-                        onChange={(e) =>
-                          setEditForm({ ...editForm, dueAt: e.target.value })
-                        }
-                      />
+                      <div className="space-y-1">
+                        <input
+                          className="es-input"
+                          type="date"
+                          value={editForm.dueAt}
+                          onChange={(e) =>
+                            setEditForm({ ...editForm, dueAt: e.target.value })
+                          }
+                        />
+                        <input
+                          className="es-input"
+                          type="number"
+                          min={1}
+                          placeholder={t('homework.expectedMinutesHint')}
+                          value={editForm.expectedMinutes}
+                          onChange={(e) =>
+                            setEditForm({
+                              ...editForm,
+                              expectedMinutes: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
@@ -346,7 +368,21 @@ export function HomeworkPage() {
                 ) : (
                   <>
                     <td className="px-4 py-3">{a.type}</td>
-                    <td className="px-4 py-3 font-medium">{a.title}</td>
+                    <td className="px-4 py-3 font-medium">
+                      <Link
+                        to={`/homework/${a.id}`}
+                        className="hover:text-[color:var(--brand-primary)]"
+                      >
+                        {a.title}
+                      </Link>
+                      {a.expectedMinutes != null ? (
+                        <div className="es-muted text-xs mt-0.5">
+                          {t('homework.minutesShort', {
+                            count: a.expectedMinutes,
+                          })}
+                        </div>
+                      ) : null}
+                    </td>
                     <td className="px-4 py-3">{a.subject}</td>
                     <td className="px-4 py-3">{a.class?.name}</td>
                     <td className="px-4 py-3">
@@ -354,6 +390,12 @@ export function HomeworkPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
+                        <Link
+                          to={`/homework/${a.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-primary)]"
+                        >
+                          {t('homework.detail')}
+                        </Link>
                         <button
                           type="button"
                           className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-primary)]"

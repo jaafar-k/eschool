@@ -14,23 +14,29 @@ import {
   type ScheduleHoliday,
   type ScheduleSession,
   type ScheduleSessionKind,
+  type User,
 } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { WeekCalendar } from '../components/schedule/WeekCalendar';
 import {
   SessionDialog,
+  type ClassOpt as SessionClassOpt,
   type CourseOpt,
 } from '../components/schedule/SessionDialog';
 import { HolidayDialog } from '../components/schedule/HolidayDialog';
 import { addDays, mondayOf, parseYmd, ymd } from '../lib/calendar';
 
 const CLASS_STORAGE_KEY = 'es.schedule.classId';
+const TEACHER_STORAGE_KEY = 'es.schedule.teacherId';
+const VIEW_STORAGE_KEY = 'es.schedule.view';
 
 type ClassOpt = {
   id: string;
   name: string;
   group?: { id: string; name: string } | null;
 };
+
+type ViewMode = 'section' | 'teacher';
 
 type DialogState =
   | {
@@ -46,11 +52,16 @@ function classLabel(c: ClassOpt | undefined) {
   return c.group ? `${c.group.name} · ${c.name}` : c.name;
 }
 
+function teacherLabel(u: User) {
+  return `${u.firstName} ${u.lastName}`.trim() || u.email;
+}
+
 export function SchedulePage() {
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [classes, setClasses] = useState<ClassOpt[] | null>(null);
   const [courses, setCourses] = useState<CourseOpt[]>([]);
+  const [teachers, setTeachers] = useState<User[]>([]);
   const [sessions, setSessions] = useState<ScheduleSession[]>([]);
   const [holidays, setHolidays] = useState<ScheduleHoliday[]>([]);
   const [loading, setLoading] = useState(false);
@@ -66,8 +77,12 @@ export function SchedulePage() {
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
     [weekStart],
   );
+  const view: ViewMode =
+    searchParams.get('view') === 'teacher' ? 'teacher' : 'section';
   const classId = searchParams.get('classId') || '';
+  const teacherId = searchParams.get('teacherId') || '';
   const selectedClass = classes?.find((c) => c.id === classId);
+  const selectedTeacher = teachers.find((u) => u.id === teacherId);
 
   const updateParams = useCallback(
     (patch: Record<string, string | null>) => {
@@ -87,25 +102,73 @@ export function SchedulePage() {
   );
 
   useEffect(() => {
-    Promise.all([api.classes.list(), api.courses.list()])
-      .then(([c, co]) => {
+    Promise.all([api.classes.list(), api.courses.list(), api.users.list()])
+      .then(([c, co, users]) => {
         setClasses(c);
         setCourses(co);
+        setTeachers(users.filter((u) => u.role === 'TEACHER'));
       })
       .catch((e) => setError(e instanceof Error ? e.message : t('common.error')));
   }, [t]);
 
-  // Pick a class: URL → last used → first available
+  // Restore view + selection from URL / localStorage
   useEffect(() => {
     if (!classes?.length || searchParams.get('session')) return;
+
+    const urlView = searchParams.get('view');
+    const storedView =
+      localStorage.getItem(VIEW_STORAGE_KEY) === 'teacher'
+        ? 'teacher'
+        : 'section';
+    const nextView: ViewMode =
+      urlView === 'teacher' || urlView === 'section'
+        ? urlView
+        : storedView;
+
+    if (nextView === 'teacher') {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'teacher');
+      if (teacherId && teachers.some((u) => u.id === teacherId)) {
+        localStorage.setItem(TEACHER_STORAGE_KEY, teacherId);
+        if (urlView !== 'teacher' || classId) {
+          updateParams({ view: 'teacher', classId: null });
+        }
+        return;
+      }
+      if (!teachers.length) return;
+      const stored = localStorage.getItem(TEACHER_STORAGE_KEY);
+      const fallback =
+        teachers.find((u) => u.id === stored) ?? teachers[0];
+      updateParams({
+        view: 'teacher',
+        teacherId: fallback.id,
+        classId: null,
+      });
+      return;
+    }
+
+    localStorage.setItem(VIEW_STORAGE_KEY, 'section');
     if (classId && classes.some((c) => c.id === classId)) {
       localStorage.setItem(CLASS_STORAGE_KEY, classId);
+      if (teacherId || urlView === 'teacher') {
+        updateParams({ view: null, teacherId: null });
+      }
       return;
     }
     const stored = localStorage.getItem(CLASS_STORAGE_KEY);
     const fallback = classes.find((c) => c.id === stored) ?? classes[0];
-    updateParams({ classId: fallback.id });
-  }, [classes, classId, searchParams, updateParams]);
+    updateParams({
+      view: null,
+      classId: fallback.id,
+      teacherId: null,
+    });
+  }, [
+    classes,
+    teachers,
+    classId,
+    teacherId,
+    searchParams,
+    updateParams,
+  ]);
 
   // Legacy deep links (/schedule/:id/edit, /schedule/new) arrive as query params
   useEffect(() => {
@@ -117,7 +180,9 @@ export function SchedulePage() {
         .then((s) => {
           updateParams({
             session: null,
+            view: null,
             classId: s.classId,
+            teacherId: null,
             week: ymd(mondayOf(new Date(s.startsAt))),
           });
           setDialog({ type: 'session', session: s });
@@ -134,21 +199,31 @@ export function SchedulePage() {
   }, [searchParams]);
 
   const load = useCallback(async () => {
-    if (!classId) return;
+    if (view === 'section' && !classId) return;
+    if (view === 'teacher' && !teacherId) return;
     const seq = ++loadSeq.current;
     setLoading(true);
     try {
       const q = new URLSearchParams({
-        classId,
         from: weekStart.toISOString(),
         to: addDays(weekStart, 7).toISOString(),
         kind: 'all',
       });
+      if (view === 'teacher') {
+        q.set('teacherId', teacherId);
+      } else {
+        q.set('classId', classId);
+        q.set('myCourses', 'false');
+      }
+      const holidayClassId = view === 'section' ? classId : undefined;
       const [s, h] = await Promise.all([
         api.schedule.list(q.toString()),
-        api.schedule.holidays.list(ymd(days[0]), ymd(days[6]), classId),
+        api.schedule.holidays.list(
+          ymd(days[0]),
+          ymd(days[6]),
+          holidayClassId,
+        ),
       ]);
-      // Ignore responses from superseded requests
       if (seq !== loadSeq.current) return;
       setSessions(s.sessions);
       setHolidays(h);
@@ -160,7 +235,7 @@ export function SchedulePage() {
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
-  }, [classId, weekStart, days, t]);
+  }, [view, classId, teacherId, weekStart, days, t]);
 
   useEffect(() => {
     void load();
@@ -170,6 +245,23 @@ export function SchedulePage() {
     () => courses.filter((c) => c.classId === classId),
     [courses, classId],
   );
+
+  const teacherCourses = useMemo(
+    () => courses.filter((c) => c.teacherId === teacherId),
+    [courses, teacherId],
+  );
+
+  const teacherClassOptions = useMemo(() => {
+    const ids = new Set(teacherCourses.map((c) => c.classId));
+    for (const s of sessions) ids.add(s.classId);
+    for (const c of classes ?? []) {
+      // Homeroom sections for this teacher (breaks / unassigned slots).
+      if ((c as { teacherId?: string }).teacherId === teacherId) {
+        ids.add(c.id);
+      }
+    }
+    return (classes ?? []).filter((c) => ids.has(c.id)) as SessionClassOpt[];
+  }, [classes, teacherCourses, sessions, teacherId]);
 
   const groupedClasses = useMemo(() => {
     const groups = new Map<string, { label: string; items: ClassOpt[] }>();
@@ -232,7 +324,44 @@ export function SchedulePage() {
     year: 'numeric',
   })}`;
 
-  const canEdit = !!selectedClass;
+  const canEdit =
+    view === 'section' ? !!selectedClass : !!selectedTeacher;
+  const canAddHoliday = view === 'section' && !!selectedClass;
+
+  function setViewMode(next: ViewMode) {
+    if (next === 'teacher') {
+      const stored = localStorage.getItem(TEACHER_STORAGE_KEY);
+      const fallback =
+        teachers.find((u) => u.id === stored) ?? teachers[0];
+      updateParams({
+        view: 'teacher',
+        teacherId: fallback?.id ?? null,
+        classId: null,
+      });
+    } else {
+      const stored = localStorage.getItem(CLASS_STORAGE_KEY);
+      const fallback =
+        classes?.find((c) => c.id === stored) ?? classes?.[0];
+      updateParams({
+        view: null,
+        classId: fallback?.id ?? null,
+        teacherId: null,
+      });
+    }
+  }
+
+  const dialogClassId =
+    dialog?.type === 'session'
+      ? (dialog.session?.classId ??
+        (view === 'section' ? classId : teacherClassOptions[0]?.id ?? ''))
+      : classId;
+  const dialogClass = classes?.find((c) => c.id === dialogClassId);
+  const dialogCourses =
+    view === 'teacher'
+      ? teacherCourses
+      : dialog?.type === 'session' && dialog.session
+        ? courses.filter((c) => c.classId === dialog.session!.classId)
+        : classCourses;
 
   return (
     <div>
@@ -248,7 +377,12 @@ export function SchedulePage() {
               onClick={() =>
                 openHoliday(ymd(todayInWeek ? new Date() : weekStart))
               }
-              disabled={!canEdit}
+              disabled={!canAddHoliday}
+              title={
+                view === 'teacher'
+                  ? t('schedule.holidayNeedsSection')
+                  : undefined
+              }
             >
               <TreePalm size={16} />
               {t('schedule.addHoliday')}
@@ -277,34 +411,89 @@ export function SchedulePage() {
       {error && <p className="es-error mb-4">{error}</p>}
 
       <div className="es-card p-3 mb-3 flex flex-wrap items-center gap-3">
-        <label className="text-sm flex items-center gap-2">
-          <span className="es-label">{t('classes.section')}</span>
-          <select
-            className="es-input w-auto min-w-[12rem] py-2"
-            value={selectedClass ? classId : ''}
-            onChange={(e) => updateParams({ classId: e.target.value })}
-            disabled={!classes?.length}
+        <div className="es-segmented" role="radiogroup" aria-label={t('schedule.viewBy')}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={view === 'section'}
+            className={view === 'section' ? 'is-active' : ''}
+            onClick={() => setViewMode('section')}
           >
-            {!selectedClass && <option value="">—</option>}
-            {groupedClasses.map((g) =>
-              g.label ? (
-                <optgroup key={g.label} label={g.label}>
-                  {g.items.map((c) => (
+            {t('schedule.viewSection')}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={view === 'teacher'}
+            className={view === 'teacher' ? 'is-active' : ''}
+            onClick={() => setViewMode('teacher')}
+            disabled={!teachers.length}
+          >
+            {t('schedule.viewTeacher')}
+          </button>
+        </div>
+
+        {view === 'section' ? (
+          <label className="text-sm flex items-center gap-2">
+            <span className="es-label">{t('classes.section')}</span>
+            <select
+              className="es-input w-auto min-w-[12rem] py-2"
+              value={selectedClass ? classId : ''}
+              onChange={(e) =>
+                updateParams({
+                  classId: e.target.value,
+                  view: null,
+                  teacherId: null,
+                })
+              }
+              disabled={!classes?.length}
+            >
+              {!selectedClass && <option value="">—</option>}
+              {groupedClasses.map((g) =>
+                g.label ? (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.items.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {classLabel(c)}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : (
+                  g.items.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {classLabel(c)}
+                      {c.name}
                     </option>
-                  ))}
-                </optgroup>
-              ) : (
-                g.items.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))
-              ),
-            )}
-          </select>
-        </label>
+                  ))
+                ),
+              )}
+            </select>
+          </label>
+        ) : (
+          <label className="text-sm flex items-center gap-2">
+            <span className="es-label">{t('courses.teacher')}</span>
+            <select
+              className="es-input w-auto min-w-[12rem] py-2"
+              value={selectedTeacher ? teacherId : ''}
+              onChange={(e) => {
+                localStorage.setItem(TEACHER_STORAGE_KEY, e.target.value);
+                updateParams({
+                  view: 'teacher',
+                  teacherId: e.target.value,
+                  classId: null,
+                });
+              }}
+              disabled={!teachers.length}
+            >
+              {!selectedTeacher && <option value="">—</option>}
+              {teachers.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {teacherLabel(u)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         <div className="flex items-center gap-1.5 ms-auto">
           <button
             type="button"
@@ -338,11 +527,17 @@ export function SchedulePage() {
 
       {classes && classes.length === 0 ? (
         <p className="es-muted py-8 text-center">{t('schedule.noClasses')}</p>
+      ) : view === 'teacher' && teachers.length === 0 ? (
+        <p className="es-muted py-8 text-center">{t('schedule.noTeachers')}</p>
       ) : (
         <>
           <p className="text-xs es-muted mb-2 flex items-center gap-2">
-            {t('schedule.calendarHint')}
-            {loading ? <span aria-live="polite">· {t('common.loading')}</span> : null}
+            {view === 'teacher'
+              ? t('schedule.teacherCalendarHint')
+              : t('schedule.calendarHint')}
+            {loading ? (
+              <span aria-live="polite">· {t('common.loading')}</span>
+            ) : null}
           </p>
           <WeekCalendar
             days={days}
@@ -356,20 +551,29 @@ export function SchedulePage() {
             }}
             onSessionClick={(s) => setDialog({ type: 'session', session: s })}
             onDayClick={(day, holiday) => {
-              if (canEdit) openHoliday(ymd(day), holiday);
+              if (canAddHoliday) openHoliday(ymd(day), holiday);
             }}
           />
         </>
       )}
 
-      {dialog?.type === 'session' && selectedClass ? (
+      {dialog?.type === 'session' && canEdit ? (
         <SessionDialog
-          classId={dialog.session?.classId ?? selectedClass.id}
-          classLabel={classLabel(selectedClass)}
-          courses={
-            dialog.session
-              ? courses.filter((c) => c.classId === dialog.session!.classId)
-              : classCourses
+          classId={dialogClassId}
+          classLabel={
+            view === 'teacher'
+              ? selectedTeacher
+                ? teacherLabel(selectedTeacher)
+                : ''
+              : classLabel(dialogClass ?? selectedClass)
+          }
+          courses={dialogCourses}
+          classOptions={
+            view === 'teacher'
+              ? teacherClassOptions.length
+                ? teacherClassOptions
+                : ((classes ?? []) as SessionClassOpt[])
+              : undefined
           }
           session={dialog.session}
           initial={dialog.initial}

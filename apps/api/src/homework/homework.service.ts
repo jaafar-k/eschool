@@ -1,18 +1,29 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AssignmentType, Role } from '@prisma/client';
+import {
+  AssignmentType,
+  GradingMode,
+  QuizQuestionType,
+  Role,
+} from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import {
   AssignmentQueryDto,
   CompletionDto,
   CreateAssignmentDto,
+  CreateQuizQuestionDto,
   CreateStepDto,
   FocusQueryDto,
+  GradeCompletionDto,
+  SubmitQuizDto,
   UpdateAssignmentDto,
+  UpdateQuizQuestionDto,
   UpdateStepDto,
 } from './dto';
 import { teacherOwnsClassOrCourse } from '../common/teacher-access';
@@ -78,6 +89,17 @@ export class HomeworkService {
       },
     });
     if (!cls) throw new ForbiddenException('Class not found');
+    const gradingMode = dto.gradingMode ?? GradingMode.NONE;
+    const maxScore =
+      gradingMode === GradingMode.NONE
+        ? null
+        : dto.maxScore !== undefined
+          ? dto.maxScore
+          : null;
+    const maxRetries =
+      gradingMode === GradingMode.AUTO || gradingMode === GradingMode.MIXED
+        ? dto.maxRetries ?? 0
+        : 0;
     return this.prisma.assignment.create({
       data: {
         type: dto.type,
@@ -88,6 +110,9 @@ export class HomeworkService {
         createdById: actor.id,
         dueAt: new Date(dto.dueAt),
         expectedMinutes: dto.expectedMinutes ?? null,
+        gradingMode,
+        maxScore,
+        maxRetries,
       },
       include: { class: true },
     });
@@ -109,11 +134,26 @@ export class HomeworkService {
       });
       if (!cls) throw new ForbiddenException('Not your class');
     }
-    const { dueAt, expectedMinutes, ...rest } = dto;
+    const { dueAt, expectedMinutes, gradingMode, maxScore, maxRetries, ...rest } =
+      dto;
+    const nextMode = gradingMode ?? existing.gradingMode;
+    const quizMode =
+      nextMode === GradingMode.AUTO || nextMode === GradingMode.MIXED;
     return this.prisma.assignment.update({
       where: { id },
       data: {
         ...rest,
+        ...(gradingMode !== undefined ? { gradingMode } : {}),
+        ...(maxScore !== undefined
+          ? { maxScore: nextMode === GradingMode.NONE ? null : maxScore }
+          : gradingMode === GradingMode.NONE
+            ? { maxScore: null }
+            : {}),
+        ...(maxRetries !== undefined
+          ? { maxRetries: quizMode ? maxRetries : 0 }
+          : gradingMode !== undefined && !quizMode
+            ? { maxRetries: 0 }
+            : {}),
         ...(dueAt !== undefined ? { dueAt: new Date(dueAt) } : {}),
         ...(expectedMinutes !== undefined
           ? { expectedMinutes }
@@ -133,11 +173,11 @@ export class HomeworkService {
   }
 
   async bulkRemove(ids: string[], actor: AuthUser) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
     const where =
-      actor.role === Role.ADMIN
+      isAdminRole(actor.role)
         ? {
             id: { in: ids },
             deletedAt: null,
@@ -177,6 +217,12 @@ export class HomeworkService {
           select: { id: true, firstName: true, lastName: true },
         },
         steps: { orderBy: { sortOrder: 'asc' } },
+        questions: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            options: { orderBy: { sortOrder: 'asc' } },
+          },
+        },
       },
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
@@ -202,6 +248,18 @@ export class HomeworkService {
 
     let done = false;
     let submissionId: string | null = null;
+    let submissionText: string | null = null;
+    let submittedAt: Date | null = null;
+    let score: number | null = null;
+    let feedback: string | null = null;
+    let gradedAt: Date | null = null;
+    let attemptCount = 0;
+    let quizAnswers: {
+      questionId: string;
+      optionId: string | null;
+      isCorrect: boolean | null;
+      pointsAwarded: number | null;
+    }[] = [];
     if (studentId) {
       const completion = await this.prisma.assignmentCompletion.findUnique({
         where: {
@@ -210,10 +268,35 @@ export class HomeworkService {
             studentId,
           },
         },
+        include: {
+          answers: {
+            select: {
+              questionId: true,
+              optionId: true,
+              isCorrect: true,
+              pointsAwarded: true,
+            },
+          },
+        },
       });
       done = completion?.done ?? false;
       submissionId = completion?.id ?? null;
+      submissionText = completion?.submissionText ?? null;
+      submittedAt = completion?.submittedAt ?? null;
+      score = completion?.score ?? null;
+      feedback = completion?.feedback ?? null;
+      gradedAt = completion?.gradedAt ?? null;
+      attemptCount = completion?.attemptCount ?? 0;
+      quizAnswers = completion?.answers ?? [];
     }
+
+    const maxAttempts = (assignment.maxRetries ?? 0) + 1;
+    const retriesRemaining = Math.max(0, maxAttempts - attemptCount);
+
+    const revealCorrect =
+      isAdminRole(actor.role) ||
+      actor.role === Role.TEACHER ||
+      (!!studentId && done && gradedAt != null);
 
     const stepIds = assignment.steps.map((s) => s.id);
     const stepAttachments = stepIds.length
@@ -238,8 +321,292 @@ export class HomeworkService {
       attachments: byStep.get(s.id) ?? [],
     }));
 
-    const { steps: _s, ...rest } = assignment;
-    return { ...rest, steps, done, submissionId };
+    const { steps: _s, questions: rawQuestions, ...rest } = assignment;
+    const questions = rawQuestions.map((q) => ({
+      id: q.id,
+      type: q.type,
+      prompt: q.prompt,
+      points: q.points,
+      sortOrder: q.sortOrder,
+      options: q.options.map((o) => ({
+        id: o.id,
+        label: o.label,
+        sortOrder: o.sortOrder,
+        ...(revealCorrect ? { isCorrect: o.isCorrect } : {}),
+      })),
+    }));
+    return {
+      ...rest,
+      steps,
+      questions,
+      questionCount: questions.length,
+      done,
+      submissionId,
+      submissionText,
+      submittedAt,
+      score,
+      feedback,
+      gradedAt,
+      attemptCount,
+      retriesRemaining,
+      quizAnswers,
+    };
+  }
+
+  private validateQuestionOptions(
+    type: QuizQuestionType,
+    options: { label: string; isCorrect: boolean }[],
+  ) {
+    if (options.length < 2) {
+      throw new BadRequestException('At least two options required');
+    }
+    const correct = options.filter((o) => o.isCorrect);
+    if (correct.length !== 1) {
+      throw new BadRequestException('Exactly one correct option required');
+    }
+    if (type === QuizQuestionType.TRUE_FALSE && options.length !== 2) {
+      throw new BadRequestException('True/False must have exactly two options');
+    }
+  }
+
+  private async syncMaxScoreFromQuestions(assignmentId: string) {
+    const agg = await this.prisma.quizQuestion.aggregate({
+      where: { assignmentId },
+      _sum: { points: true },
+    });
+    await this.prisma.assignment.update({
+      where: { id: assignmentId },
+      data: { maxScore: agg._sum.points ?? 0 },
+    });
+  }
+
+  async createQuestion(
+    assignmentId: string,
+    dto: CreateQuizQuestionDto,
+    actor: AuthUser,
+  ) {
+    const assignment = await this.assertCanEditAssignment(assignmentId, actor);
+    if (
+      assignment.gradingMode !== GradingMode.AUTO &&
+      assignment.gradingMode !== GradingMode.MIXED
+    ) {
+      throw new BadRequestException(
+        'Set gradingMode to AUTO (or MIXED) before adding quiz questions',
+      );
+    }
+    this.validateQuestionOptions(dto.type, dto.options);
+    const max = await this.prisma.quizQuestion.aggregate({
+      where: { assignmentId },
+      _max: { sortOrder: true },
+    });
+    const question = await this.prisma.quizQuestion.create({
+      data: {
+        assignmentId,
+        type: dto.type,
+        prompt: dto.prompt.trim(),
+        points: dto.points ?? 1,
+        sortOrder: dto.sortOrder ?? (max._max.sortOrder ?? -1) + 1,
+        options: {
+          create: dto.options.map((o, i) => ({
+            label: o.label.trim(),
+            isCorrect: o.isCorrect,
+            sortOrder: o.sortOrder ?? i,
+          })),
+        },
+      },
+      include: { options: { orderBy: { sortOrder: 'asc' } } },
+    });
+    await this.syncMaxScoreFromQuestions(assignmentId);
+    return question;
+  }
+
+  async updateQuestion(
+    questionId: string,
+    dto: UpdateQuizQuestionDto,
+    actor: AuthUser,
+  ) {
+    const existing = await this.prisma.quizQuestion.findUnique({
+      where: { id: questionId },
+    });
+    if (!existing) throw new NotFoundException('Question not found');
+    await this.assertCanEditAssignment(existing.assignmentId, actor);
+    const type = dto.type ?? existing.type;
+    if (dto.options) this.validateQuestionOptions(type, dto.options);
+
+    const question = await this.prisma.$transaction(async (tx) => {
+      if (dto.options) {
+        await tx.quizOption.deleteMany({ where: { questionId } });
+      }
+      return tx.quizQuestion.update({
+        where: { id: questionId },
+        data: {
+          ...(dto.type !== undefined ? { type: dto.type } : {}),
+          ...(dto.prompt !== undefined ? { prompt: dto.prompt.trim() } : {}),
+          ...(dto.points !== undefined ? { points: dto.points } : {}),
+          ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+          ...(dto.options
+            ? {
+                options: {
+                  create: dto.options.map((o, i) => ({
+                    label: o.label.trim(),
+                    isCorrect: o.isCorrect,
+                    sortOrder: o.sortOrder ?? i,
+                  })),
+                },
+              }
+            : {}),
+        },
+        include: { options: { orderBy: { sortOrder: 'asc' } } },
+      });
+    });
+    await this.syncMaxScoreFromQuestions(existing.assignmentId);
+    return question;
+  }
+
+  async deleteQuestion(questionId: string, actor: AuthUser) {
+    const existing = await this.prisma.quizQuestion.findUnique({
+      where: { id: questionId },
+    });
+    if (!existing) throw new NotFoundException('Question not found');
+    await this.assertCanEditAssignment(existing.assignmentId, actor);
+    await this.prisma.quizQuestion.delete({ where: { id: questionId } });
+    await this.syncMaxScoreFromQuestions(existing.assignmentId);
+    return { ok: true };
+  }
+
+  async submitQuiz(
+    assignmentId: string,
+    dto: SubmitQuizDto,
+    actor: AuthUser,
+  ) {
+    const assignment = await this.prisma.assignment.findFirst({
+      where: {
+        id: assignmentId,
+        deletedAt: null,
+        class: { schoolId: actor.schoolId },
+      },
+      include: {
+        questions: {
+          include: { options: true },
+        },
+      },
+    });
+    if (!assignment) throw new NotFoundException('Assignment not found');
+    if (
+      assignment.gradingMode !== GradingMode.AUTO &&
+      assignment.gradingMode !== GradingMode.MIXED
+    ) {
+      throw new BadRequestException('This assignment is not an auto-graded quiz');
+    }
+    if (!assignment.questions.length) {
+      throw new BadRequestException('Quiz has no questions');
+    }
+
+    const studentId = await this.resolveStudentId(actor, dto.childId);
+    if (!studentId) throw new ForbiddenException('Students only');
+    const classIds = await this.classIdsForStudent(studentId);
+    if (!classIds.includes(assignment.classId)) {
+      throw new ForbiddenException('Not enrolled');
+    }
+
+    const existing = await this.prisma.assignmentCompletion.findUnique({
+      where: {
+        assignmentId_studentId: { assignmentId, studentId },
+      },
+    });
+    const maxRetries = assignment.maxRetries ?? 0;
+    const maxAttempts = maxRetries + 1;
+    const usedAttempts = existing?.attemptCount ?? 0;
+    if (existing?.done && existing.gradedAt && usedAttempts >= maxAttempts) {
+      throw new BadRequestException(
+        maxRetries === 0
+          ? 'Quiz already submitted'
+          : 'No quiz retries remaining',
+      );
+    }
+
+    const byQuestion = new Map(
+      dto.answers.map((a) => [a.questionId, a.optionId]),
+    );
+    let total = 0;
+    const answerRows: {
+      questionId: string;
+      optionId: string;
+      isCorrect: boolean;
+      pointsAwarded: number;
+    }[] = [];
+
+    for (const q of assignment.questions) {
+      const optionId = byQuestion.get(q.id);
+      if (!optionId) {
+        throw new BadRequestException(`Missing answer for question ${q.id}`);
+      }
+      const opt = q.options.find((o) => o.id === optionId);
+      if (!opt) {
+        throw new BadRequestException(`Invalid option for question ${q.id}`);
+      }
+      const isCorrect = opt.isCorrect;
+      const pointsAwarded = isCorrect ? q.points : 0;
+      total += pointsAwarded;
+      answerRows.push({ questionId: q.id, optionId, isCorrect, pointsAwarded });
+    }
+
+    const now = new Date();
+    const maxScore =
+      assignment.maxScore ??
+      assignment.questions.reduce((s, q) => s + q.points, 0);
+    const nextAttempt = usedAttempts + 1;
+
+    const completion = await this.prisma.$transaction(async (tx) => {
+      const c = await tx.assignmentCompletion.upsert({
+        where: {
+          assignmentId_studentId: { assignmentId, studentId },
+        },
+        create: {
+          assignmentId,
+          studentId,
+          done: true,
+          submittedAt: now,
+          score: total,
+          gradedAt: now,
+          feedback: null,
+          attemptCount: 1,
+        },
+        update: {
+          done: true,
+          submittedAt: now,
+          score: total,
+          gradedAt: now,
+          attemptCount: nextAttempt,
+        },
+      });
+      await tx.quizAnswer.deleteMany({ where: { completionId: c.id } });
+      await tx.quizAnswer.createMany({
+        data: answerRows.map((r) => ({
+          completionId: c.id,
+          questionId: r.questionId,
+          optionId: r.optionId,
+          isCorrect: r.isCorrect,
+          pointsAwarded: r.pointsAwarded,
+        })),
+      });
+      if (assignment.maxScore == null) {
+        await tx.assignment.update({
+          where: { id: assignmentId },
+          data: { maxScore },
+        });
+      }
+      return c;
+    });
+
+    return {
+      completion,
+      score: total,
+      maxScore,
+      attemptCount: nextAttempt,
+      retriesRemaining: Math.max(0, maxAttempts - nextAttempt),
+      answers: answerRows,
+    };
   }
 
   private async assertCanEditAssignment(id: string, actor: AuthUser) {
@@ -247,7 +614,7 @@ export class HomeworkService {
       where: { id, deletedAt: null, class: { schoolId: actor.schoolId } },
     });
     if (!existing) throw new NotFoundException('Assignment not found');
-    if (actor.role === Role.ADMIN) return existing;
+    if (isAdminRole(actor.role)) return existing;
     if (actor.role === Role.TEACHER) {
       const cls = await this.prisma.classRoom.findFirst({
         where: {
@@ -324,7 +691,7 @@ export class HomeworkService {
         },
       });
       if (!cls) throw new ForbiddenException('Not your class');
-    } else if (actor.role !== Role.ADMIN) {
+    } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException('Teachers only');
     }
 
@@ -345,7 +712,17 @@ export class HomeworkService {
 
     const completions = await this.prisma.assignmentCompletion.findMany({
       where: { assignmentId: id },
-      select: { id: true, studentId: true, done: true, updatedAt: true },
+      select: {
+        id: true,
+        studentId: true,
+        done: true,
+        submissionText: true,
+        submittedAt: true,
+        score: true,
+        feedback: true,
+        gradedAt: true,
+        updatedAt: true,
+      },
     });
     const byStudent = new Map(completions.map((c) => [c.studentId, c]));
 
@@ -355,6 +732,11 @@ export class HomeworkService {
         student: e.student,
         done: c?.done ?? false,
         submissionId: c?.id ?? null,
+        submissionText: c?.submissionText ?? null,
+        submittedAt: c?.submittedAt ?? null,
+        score: c?.score ?? null,
+        feedback: c?.feedback ?? null,
+        gradedAt: c?.gradedAt ?? null,
         updatedAt: c?.updatedAt ?? null,
       };
     });
@@ -390,7 +772,7 @@ export class HomeworkService {
     if (query.type) where.type = query.type;
     if (query.subject) where.subject = query.subject;
     if (
-      (actor.role === Role.TEACHER || actor.role === Role.ADMIN) &&
+      (actor.role === Role.TEACHER || isAdminRole(actor.role)) &&
       (query.mine === 'true' || query.mine === '1')
     ) {
       where.createdById = actor.id;
@@ -550,6 +932,46 @@ export class HomeworkService {
     };
   }
 
+  private async resolveCompletionStudentId(
+    assignment: { classId: string },
+    actor: AuthUser,
+    requestedStudentId?: string,
+  ) {
+    let studentId = requestedStudentId;
+    if (actor.role === Role.STUDENT) studentId = actor.id;
+    else if (actor.role === Role.PARENT) {
+      if (!requestedStudentId) throw new ForbiddenException('studentId required');
+      const link = await this.prisma.parentLink.findUnique({
+        where: {
+          parentId_childId: {
+            parentId: actor.id,
+            childId: requestedStudentId,
+          },
+        },
+      });
+      if (!link) throw new ForbiddenException('Not your child');
+      studentId = requestedStudentId;
+    } else if (actor.role === Role.TEACHER) {
+      if (!requestedStudentId) throw new ForbiddenException('studentId required');
+      const cls = await this.prisma.classRoom.findFirst({
+        where: {
+          id: assignment.classId,
+          schoolId: actor.schoolId,
+          deletedAt: null,
+          ...teacherOwnsClassOrCourse(actor.id),
+        },
+      });
+      if (!cls) throw new ForbiddenException('Not your class');
+      studentId = requestedStudentId;
+    } else if (isAdminRole(actor.role)) {
+      if (!requestedStudentId) throw new ForbiddenException('studentId required');
+      studentId = requestedStudentId;
+    } else if (!studentId) {
+      throw new ForbiddenException('studentId required');
+    }
+    return studentId!;
+  }
+
   async setCompletion(
     assignmentId: string,
     dto: CompletionDto,
@@ -564,49 +986,127 @@ export class HomeworkService {
     });
     if (!assignment) throw new NotFoundException('Assignment not found');
 
-    let studentId = dto.studentId;
-    if (actor.role === Role.STUDENT) studentId = actor.id;
-    else if (actor.role === Role.PARENT) {
-      if (!dto.studentId) throw new ForbiddenException('studentId required');
-      const link = await this.prisma.parentLink.findUnique({
-        where: {
-          parentId_childId: {
-            parentId: actor.id,
-            childId: dto.studentId,
-          },
-        },
-      });
-      if (!link) throw new ForbiddenException('Not your child');
-      studentId = dto.studentId;
-    } else if (actor.role === Role.TEACHER) {
-      if (!dto.studentId) throw new ForbiddenException('studentId required');
-      const cls = await this.prisma.classRoom.findFirst({
-        where: {
-          id: assignment.classId,
-          schoolId: actor.schoolId,
-          deletedAt: null,
-          ...teacherOwnsClassOrCourse(actor.id),
-        },
-      });
-      if (!cls) throw new ForbiddenException('Not your class');
-      studentId = dto.studentId;
-    } else if (!studentId) {
-      throw new ForbiddenException('studentId required');
+    if (
+      dto.done === undefined &&
+      dto.submissionText === undefined
+    ) {
+      throw new BadRequestException('done or submissionText required');
     }
+
+    const studentId = await this.resolveCompletionStudentId(
+      assignment,
+      actor,
+      dto.studentId,
+    );
+
+    const existing = await this.prisma.assignmentCompletion.findUnique({
+      where: {
+        assignmentId_studentId: { assignmentId, studentId },
+      },
+    });
+
+    const done = dto.done ?? existing?.done ?? false;
+    const submissionText =
+      dto.submissionText !== undefined
+        ? dto.submissionText?.trim() || null
+        : existing?.submissionText ?? null;
+
+    const submittedAt =
+      done && !existing?.submittedAt
+        ? new Date()
+        : !done
+          ? null
+          : existing?.submittedAt ?? null;
 
     return this.prisma.assignmentCompletion.upsert({
       where: {
         assignmentId_studentId: {
           assignmentId,
-          studentId: studentId!,
+          studentId,
         },
       },
       create: {
         assignmentId,
-        studentId: studentId!,
-        done: dto.done,
+        studentId,
+        done,
+        submissionText,
+        submittedAt: done ? new Date() : null,
       },
-      update: { done: dto.done },
+      update: {
+        done,
+        ...(dto.submissionText !== undefined ? { submissionText } : {}),
+        submittedAt,
+      },
+    });
+  }
+
+  async gradeCompletion(
+    assignmentId: string,
+    dto: GradeCompletionDto,
+    actor: AuthUser,
+  ) {
+    const assignment = await this.assertCanEditAssignment(assignmentId, actor);
+    if (assignment.gradingMode === GradingMode.NONE) {
+      throw new BadRequestException(
+        'This assignment is not graded (gradingMode is NONE)',
+      );
+    }
+    if (
+      assignment.gradingMode !== GradingMode.MANUAL &&
+      assignment.gradingMode !== GradingMode.MIXED
+    ) {
+      throw new BadRequestException(
+        'Manual grading is not enabled for this assignment',
+      );
+    }
+
+    const enrollment = await this.prisma.enrollment.findFirst({
+      where: {
+        classId: assignment.classId,
+        studentId: dto.studentId,
+        student: { deletedAt: null },
+      },
+    });
+    if (!enrollment) throw new NotFoundException('Student not in class');
+
+    if (
+      dto.score != null &&
+      assignment.maxScore != null &&
+      dto.score > assignment.maxScore
+    ) {
+      throw new BadRequestException(
+        `Score cannot exceed maxScore (${assignment.maxScore})`,
+      );
+    }
+
+    const feedback =
+      dto.feedback !== undefined ? dto.feedback?.trim() || null : undefined;
+    const now = new Date();
+
+    return this.prisma.assignmentCompletion.upsert({
+      where: {
+        assignmentId_studentId: {
+          assignmentId,
+          studentId: dto.studentId,
+        },
+      },
+      create: {
+        assignmentId,
+        studentId: dto.studentId,
+        done: true,
+        submittedAt: now,
+        score: dto.score,
+        feedback: feedback ?? null,
+        gradedAt: dto.score == null && !feedback ? null : now,
+        gradedById: dto.score == null && !feedback ? null : actor.id,
+      },
+      update: {
+        score: dto.score,
+        ...(feedback !== undefined ? { feedback } : {}),
+        gradedAt: dto.score == null && feedback === null ? null : now,
+        gradedById:
+          dto.score == null && feedback === null ? null : actor.id,
+      },
     });
   }
 }

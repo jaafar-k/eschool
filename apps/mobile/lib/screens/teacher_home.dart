@@ -5,6 +5,7 @@ import '../locale_branding.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/keep_alive_page.dart';
+import '../widgets/offline_banner.dart';
 import 'announcements_screen.dart';
 import 'assignment_detail_screen.dart';
 import 'attendance_screen.dart';
@@ -14,6 +15,7 @@ import 'grades_screen.dart';
 import 'homework_calendar_screen.dart';
 import 'login_screen.dart';
 import 'messages_list_screen.dart';
+import 'schedule_screen.dart';
 import 'settings_screen.dart';
 import 'teacher_classes_screen.dart';
 
@@ -136,6 +138,22 @@ class _TeacherHomeState extends State<TeacherHome> {
             ),
             const Divider(height: 1),
             _menuTile(
+              icon: Icons.class_outlined,
+              title: l10n.myClasses,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      backgroundColor:
+                          Theme.of(context).scaffoldBackgroundColor,
+                      appBar: AppBar(title: Text(l10n.myClasses)),
+                      body: TeacherClassesScreen(userId: userId ?? ''),
+                    ),
+                  ),
+                );
+              },
+            ),
+            _menuTile(
               icon: Icons.settings_outlined,
               title: l10n.settings,
               onTap: () {
@@ -158,7 +176,9 @@ class _TeacherHomeState extends State<TeacherHome> {
               title: l10n.attendance,
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AttendanceScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const AttendanceScreen(isStaff: true),
+                  ),
                 );
               },
             ),
@@ -195,6 +215,8 @@ class _TeacherHomeState extends State<TeacherHome> {
     final subjectCtrl = TextEditingController();
     String classId = classes.first['id'] as String;
     DateTime due = DateTime.now().toUtc().add(const Duration(days: 1));
+    bool autoQuiz = type == 'TEST';
+    final retriesCtrl = TextEditingController(text: '0');
     final primary = brandingController.primary;
 
     final ok = await showModalBottomSheet<bool>(
@@ -282,6 +304,29 @@ class _TeacherHomeState extends State<TeacherHome> {
                       }
                     },
                   ),
+                  if (type == 'TEST') ...[
+                    const SizedBox(height: AppSpace.sm),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.autoQuiz),
+                      subtitle: Text(l10n.autoQuizHint),
+                      value: autoQuiz,
+                      onChanged: (v) => setModal(() => autoQuiz = v),
+                    ),
+                    if (autoQuiz) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      TextField(
+                        controller: retriesCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: l10n.quizMaxRetries,
+                          helperText: l10n.quizMaxRetriesHint,
+                          prefixIcon:
+                              const Icon(Icons.replay, size: 20),
+                        ),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: AppSpace.md),
                   FilledButton(
                     onPressed: () => Navigator.pop(ctx, true),
@@ -296,13 +341,18 @@ class _TeacherHomeState extends State<TeacherHome> {
     );
 
     if (ok != true) return;
+    final retries = int.tryParse(retriesCtrl.text.trim()) ?? 0;
     final created = await api.post('/assignments', {
       'type': type,
       'title': titleCtrl.text.trim(),
       'subject': subjectCtrl.text.trim(),
       'classId': classId,
       'dueAt': due.toIso8601String(),
-      'description': '',
+      'description': autoQuiz
+          ? 'Auto-graded quiz (multiple choice & true/false).'
+          : '',
+      if (autoQuiz) 'gradingMode': 'AUTO',
+      if (autoQuiz) 'maxRetries': retries < 0 ? 0 : retries,
     }) as Map<String, dynamic>;
     await _load();
     if (!mounted) return;
@@ -351,6 +401,7 @@ class _TeacherHomeState extends State<TeacherHome> {
                           ),
                         ],
                       ),
+                      const OfflineBanner(),
                       if (error != null)
                         Padding(
                           padding: const EdgeInsets.all(AppSpace.page),
@@ -383,9 +434,9 @@ class _TeacherHomeState extends State<TeacherHome> {
                 label: l10n.tabCourses,
               ),
               navDest(
-                icon: Icons.class_outlined,
-                selectedIcon: Icons.class_rounded,
-                label: l10n.myClasses,
+                icon: Icons.calendar_month_outlined,
+                selectedIcon: Icons.calendar_month_rounded,
+                label: l10n.tabTimetable,
               ),
               navDest(
                 icon: Icons.chat_bubble_outline_rounded,
@@ -412,6 +463,7 @@ class _TeacherHomeState extends State<TeacherHome> {
       onPageChanged: _onPageChanged,
       children: [
         KeepAlivePage(
+          key: const ValueKey('teacher-tab-home'),
           child: TeacherDashboard(
             focus: focus,
             onRefresh: _load,
@@ -419,6 +471,7 @@ class _TeacherHomeState extends State<TeacherHome> {
           ),
         ),
         KeepAlivePage(
+          key: const ValueKey('teacher-tab-homework'),
           child: HomeworkCalendarScreen(
             role: 'TEACHER',
             userId: userId,
@@ -426,15 +479,19 @@ class _TeacherHomeState extends State<TeacherHome> {
           ),
         ),
         KeepAlivePage(
+          key: const ValueKey('teacher-tab-courses'),
           child: CoursesScreen(
             role: 'TEACHER',
             userId: userId,
           ),
         ),
+        // Timetable replaces the old My classes tab (classes live in the menu).
         KeepAlivePage(
-          child: TeacherClassesScreen(userId: userId ?? ''),
+          key: const ValueKey('teacher-tab-timetable'),
+          child: ScheduleScreen(role: 'TEACHER'),
         ),
         KeepAlivePage(
+          key: const ValueKey('teacher-tab-messages'),
           child: MessagesListScreen(
             user: widget.user,
             embedded: true,

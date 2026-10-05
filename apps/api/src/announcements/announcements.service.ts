@@ -1,16 +1,21 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../common/decorators';
 import { teacherOwnsClassOrCourse } from '../common/teacher-access';
-import { AnnouncementQueryDto, CreateAnnouncementDto } from './dto';
+import {
+  AnnouncementQueryDto,
+  CreateAnnouncementDto,
+  UpdateAnnouncementDto,
+} from './dto';
 
 @Injectable()
 export class AnnouncementsService {
   constructor(private prisma: PrismaService) {}
 
   private async classIdsForViewer(actor: AuthUser, childId?: string) {
-    if (actor.role === Role.ADMIN) {
+    if (isAdminRole(actor.role)) {
       const classes = await this.prisma.classRoom.findMany({
         where: { schoolId: actor.schoolId, deletedAt: null },
         select: { id: true },
@@ -90,7 +95,27 @@ export class AnnouncementsService {
     });
   }
 
-  private async assertCanDelete(id: string, actor: AuthUser) {
+  async getOne(id: string, actor: AuthUser) {
+    const row = await this.prisma.announcement.findFirst({
+      where: {
+        id,
+        deletedAt: null,
+        class: { schoolId: actor.schoolId, deletedAt: null },
+      },
+      include: {
+        author: { select: { id: true, firstName: true, lastName: true } },
+        class: true,
+      },
+    });
+    if (!row) throw new NotFoundException('Announcement not found');
+    const classIds = await this.classIdsForViewer(actor);
+    if (!classIds.includes(row.classId) && !isAdminRole(actor.role)) {
+      throw new ForbiddenException();
+    }
+    return row;
+  }
+
+  private async assertCanManage(id: string, actor: AuthUser) {
     const row = await this.prisma.announcement.findFirst({
       where: {
         id,
@@ -99,7 +124,7 @@ export class AnnouncementsService {
       },
     });
     if (!row) throw new NotFoundException('Announcement not found');
-    if (actor.role === Role.ADMIN) return row;
+    if (isAdminRole(actor.role)) return row;
     if (actor.role === Role.TEACHER) {
       const cls = await this.prisma.classRoom.findFirst({
         where: {
@@ -115,8 +140,37 @@ export class AnnouncementsService {
     throw new ForbiddenException();
   }
 
+  async update(id: string, dto: UpdateAnnouncementDto, actor: AuthUser) {
+    const row = await this.assertCanManage(id, actor);
+    if (dto.classId && dto.classId !== row.classId) {
+      const cls = await this.prisma.classRoom.findFirst({
+        where: {
+          id: dto.classId,
+          schoolId: actor.schoolId,
+          deletedAt: null,
+          ...(actor.role === Role.TEACHER
+            ? teacherOwnsClassOrCourse(actor.id)
+            : {}),
+        },
+      });
+      if (!cls) throw new ForbiddenException('Class not found');
+    }
+    return this.prisma.announcement.update({
+      where: { id },
+      data: {
+        ...(dto.classId !== undefined ? { classId: dto.classId } : {}),
+        ...(dto.title !== undefined ? { title: dto.title } : {}),
+        ...(dto.body !== undefined ? { body: dto.body } : {}),
+      },
+      include: {
+        author: { select: { id: true, firstName: true, lastName: true } },
+        class: true,
+      },
+    });
+  }
+
   async remove(id: string, actor: AuthUser) {
-    await this.assertCanDelete(id, actor);
+    await this.assertCanManage(id, actor);
     await this.prisma.announcement.update({
       where: { id },
       data: { deletedAt: new Date() },
@@ -125,11 +179,11 @@ export class AnnouncementsService {
   }
 
   async bulkRemove(ids: string[], actor: AuthUser) {
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
     const where =
-      actor.role === Role.ADMIN
+      isAdminRole(actor.role)
         ? {
             id: { in: ids },
             deletedAt: null,

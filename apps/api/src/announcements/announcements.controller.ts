@@ -4,13 +4,18 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { AnnouncementsService } from './announcements.service';
-import { AnnouncementQueryDto, CreateAnnouncementDto } from './dto';
+import {
+  AnnouncementQueryDto,
+  CreateAnnouncementDto,
+  UpdateAnnouncementDto,
+} from './dto';
 import { BulkIdsDto } from '../common/bulk-ids.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
@@ -36,6 +41,21 @@ export class AnnouncementsController {
   @Get()
   list(@Query() query: AnnouncementQueryDto, @CurrentUser() user: AuthUser) {
     return this.announcements.list(query, user);
+  }
+
+  @Get(':id')
+  getOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.announcements.getOne(id, user);
+  }
+
+  @Patch(':id')
+  @Roles(Role.ADMIN, Role.TEACHER)
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateAnnouncementDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.announcements.update(id, dto, user);
   }
 
   @Delete(':id')

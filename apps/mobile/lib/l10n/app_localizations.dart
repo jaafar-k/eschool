@@ -688,6 +688,60 @@ abstract class AppLocalizations {
   /// **'No attendance yet'**
   String get noAttendance;
 
+  /// No description provided for @takeAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Take attendance'**
+  String get takeAttendance;
+
+  /// No description provided for @saveAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Save attendance'**
+  String get saveAttendance;
+
+  /// No description provided for @attendanceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance saved'**
+  String get attendanceSaved;
+
+  /// No description provided for @attendanceEmptyRoster.
+  ///
+  /// In en, this message translates to:
+  /// **'No students in this class'**
+  String get attendanceEmptyRoster;
+
+  /// No description provided for @attendanceSetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Set all'**
+  String get attendanceSetAll;
+
+  /// No description provided for @attendancePresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get attendancePresent;
+
+  /// No description provided for @attendanceAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Absent'**
+  String get attendanceAbsent;
+
+  /// No description provided for @attendanceLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get attendanceLate;
+
+  /// No description provided for @attendanceExcused.
+  ///
+  /// In en, this message translates to:
+  /// **'Excused'**
+  String get attendanceExcused;
+
   /// No description provided for @classLabel.
   ///
   /// In en, this message translates to:
@@ -868,11 +922,95 @@ abstract class AppLocalizations {
   /// **'Mark done'**
   String get markDone;
 
+  /// No description provided for @submitForGrading.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for grading'**
+  String get submitForGrading;
+
   /// No description provided for @mySubmission.
   ///
   /// In en, this message translates to:
   /// **'My submission'**
   String get mySubmission;
+
+  /// No description provided for @submissionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your note'**
+  String get submissionNote;
+
+  /// No description provided for @submissionNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional short answer or notes…'**
+  String get submissionNoteHint;
+
+  /// No description provided for @saveSubmissionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get saveSubmissionNote;
+
+  /// No description provided for @yourScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Your score: {score}'**
+  String yourScore(String score);
+
+  /// No description provided for @teacherFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher feedback'**
+  String get teacherFeedback;
+
+  /// No description provided for @gradingManualBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Graded assignment'**
+  String get gradingManualBadge;
+
+  /// No description provided for @gradeStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade'**
+  String get gradeStudent;
+
+  /// No description provided for @scoreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Score'**
+  String get scoreLabel;
+
+  /// No description provided for @maxScoreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {max}'**
+  String maxScoreLabel(String max);
+
+  /// No description provided for @feedbackLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback'**
+  String get feedbackLabel;
+
+  /// No description provided for @saveGrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Save grade'**
+  String get saveGrade;
+
+  /// No description provided for @notGradedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not graded yet'**
+  String get notGradedYet;
+
+  /// No description provided for @scoreOutOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{score} / {max}'**
+  String scoreOutOf(String score, String max);
 
   /// No description provided for @searchHint.
   ///
@@ -1023,6 +1161,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t load media'**
   String get mediaLoadFailed;
+
+  /// No description provided for @autoQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-graded quiz'**
+  String get autoQuiz;
+
+  /// No description provided for @autoQuizHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple choice & true/false — scored on submit'**
+  String get autoQuizHint;
+
+  /// No description provided for @quizQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz questions'**
+  String get quizQuestions;
+
+  /// No description provided for @addMcq.
+  ///
+  /// In en, this message translates to:
+  /// **'Add multiple choice'**
+  String get addMcq;
+
+  /// No description provided for @addTrueFalse.
+  ///
+  /// In en, this message translates to:
+  /// **'Add true/false'**
+  String get addTrueFalse;
+
+  /// No description provided for @questionPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Question'**
+  String get questionPrompt;
+
+  /// No description provided for @optionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Option {n}'**
+  String optionLabel(int n);
+
+  /// No description provided for @correctOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct answer'**
+  String get correctOption;
+
+  /// No description provided for @points.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get points;
+
+  /// No description provided for @submitQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit quiz'**
+  String get submitQuiz;
+
+  /// No description provided for @submitRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit retry'**
+  String get submitRetry;
+
+  /// No description provided for @quizSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz submitted'**
+  String get quizSubmitted;
+
+  /// No description provided for @autoGradedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-graded quiz'**
+  String get autoGradedBadge;
+
+  /// No description provided for @quizMaxRetries.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed retries'**
+  String get quizMaxRetries;
+
+  /// No description provided for @quizMaxRetriesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra attempts after the first (0 = one try only)'**
+  String get quizMaxRetriesHint;
+
+  /// No description provided for @quizRetriesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} retries'**
+  String quizRetriesLabel(int n);
+
+  /// No description provided for @quizAttemptStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt {used} of {total}'**
+  String quizAttemptStatus(int used, int total);
+
+  /// No description provided for @retryQuiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again ({n} left)'**
+  String retryQuiz(int n);
+
+  /// No description provided for @yourAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answer'**
+  String get yourAnswer;
+
+  /// No description provided for @correctAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get correctAnswer;
+
+  /// No description provided for @incorrectAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect'**
+  String get incorrectAnswer;
+
+  /// No description provided for @noQuestionsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No quiz questions yet'**
+  String get noQuestionsYet;
+
+  /// No description provided for @trueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'True'**
+  String get trueLabel;
+
+  /// No description provided for @falseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'False'**
+  String get falseLabel;
+
+  /// No description provided for @offlineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re offline — showing saved data. Pull to refresh when back online.'**
+  String get offlineBanner;
+
+  /// No description provided for @timetableScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get timetableScope;
+
+  /// No description provided for @myTeachingSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'My teaching sessions'**
+  String get myTeachingSessions;
+
+  /// No description provided for @sectionTimetable.
+  ///
+  /// In en, this message translates to:
+  /// **'{section} — full timetable'**
+  String sectionTimetable(String section);
+
+  /// No description provided for @prevWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous week'**
+  String get prevWeek;
+
+  /// No description provided for @nextWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Next week'**
+  String get nextWeek;
+
+  /// No description provided for @room.
+  ///
+  /// In en, this message translates to:
+  /// **'Room'**
+  String get room;
+
+  /// No description provided for @noSessionsThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'No sessions this week'**
+  String get noSessionsThisWeek;
+
+  /// No description provided for @viewDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get viewDay;
+
+  /// No description provided for @viewWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get viewWeek;
+
+  /// No description provided for @filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get filters;
+
+  /// No description provided for @filterView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get filterView;
+
+  /// No description provided for @filterUnfinishedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished only'**
+  String get filterUnfinishedOnly;
+
+  /// No description provided for @filterUnfinishedOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide assignments you’ve already marked done'**
+  String get filterUnfinishedOnlyHint;
+
+  /// No description provided for @resetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get resetFilters;
+
+  /// No description provided for @applyFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get applyFilters;
 }
 
 class _AppLocalizationsDelegate

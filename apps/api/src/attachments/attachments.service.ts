@@ -7,6 +7,7 @@ import {
   AttachmentTargetType,
   Role,
 } from '@prisma/client';
+import { isAdminRole } from '../common/roles';
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
@@ -187,7 +188,7 @@ export class AttachmentsService {
       if (!link) throw new ForbiddenException('Not your child');
       studentId = dto.studentId;
       await this.assertEnrolled(studentId, assignment.classId);
-    } else if (actor.role === Role.TEACHER || actor.role === Role.ADMIN) {
+    } else if (actor.role === Role.TEACHER || isAdminRole(actor.role)) {
       if (!dto.studentId) throw new ForbiddenException('studentId required');
       if (actor.role === Role.TEACHER) {
         const cls = await this.prisma.classRoom.findFirst({
@@ -233,7 +234,7 @@ export class AttachmentsService {
     ) {
       throw new ForbiddenException('Invalid upload target');
     }
-    if (actor.role !== Role.ADMIN && actor.role !== Role.TEACHER) {
+    if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException('Only teachers can attach materials');
     }
     if (targetType === AttachmentTargetType.LESSON) {
@@ -308,7 +309,7 @@ export class AttachmentsService {
     att: { uploaderId: string; targetType: AttachmentTargetType; targetId: string },
     actor: AuthUser,
   ) {
-    if (actor.role === Role.ADMIN) return;
+    if (isAdminRole(actor.role)) return;
     if (att.uploaderId === actor.id) return;
 
     if (
@@ -381,7 +382,7 @@ export class AttachmentsService {
     });
     if (!cls) throw new NotFoundException('Class not found');
 
-    if (actor.role === Role.ADMIN) return;
+    if (isAdminRole(actor.role)) return;
     if (actor.role === Role.TEACHER) {
       const owned = await this.prisma.classRoom.findFirst({
         where: {

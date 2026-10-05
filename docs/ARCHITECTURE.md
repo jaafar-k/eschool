@@ -1,6 +1,8 @@
 # eSchool architecture
 
 > **Living document.** Maintainers must update this file whenever architecture, major libraries, domain models, endpoint groups, or cross-cutting patterns change so it always reflects the current codebase.
+>
+> **Feature backlog:** open product gaps live in [`GAPS.md`](GAPS.md). When shipping a gap, remove it there, add a [`CHANGELOG.md`](../CHANGELOG.md) entry, and update this file (and [`DESIGN.md`](DESIGN.md) if UI patterns change).
 
 ---
 
@@ -19,7 +21,8 @@ eschool/
 ├── docker-compose.yml   Optional Postgres 16
 └── docs/
     ├── ARCHITECTURE.md  ← this file
-    └── DESIGN.md          Shared UI design system (mobile + admin)
+    ├── DESIGN.md          Shared UI design system (mobile + admin)
+    └── GAPS.md            Open feature gaps (living plan)
 ```
 
 | Piece | Role |
@@ -63,8 +66,9 @@ Registered in `app.module.ts`:
 | Module | Path prefix | Responsibility |
 |--------|-------------|----------------|
 | `AuthModule` | `auth` | Login, refresh, `me` |
-| `UsersModule` | `users` | Admin user CRUD |
-| `SchoolsModule` | `schools` | School list + mine branding |
+| `UsersModule` | `users` | Admin user CRUD + CSV export/import |
+| `AuditModule` | `audit-logs` | Append-only school activity log (admin) |
+| `SchoolsModule` | `schools` | Organization branches, active-branch switch, mine branding |
 | `ClassesModule` | `classes` | Classes, enrollments, parent links, student progress |
 | `AttendanceModule` | `attendance` | Sessions + records |
 | `AnnouncementsModule` | `announcements` | Class announcements |
@@ -73,7 +77,7 @@ Registered in `app.module.ts`:
 | `HomeworkModule` | `assignments` | Homework/tests + focus feed + completion |
 | `CoursesModule` | `courses` | Courses → chapters → lessons (create + patch) |
 | `AttachmentsModule` | `attachments` | Optional file uploads (lesson / assignment / submission) |
-| `CommentsModule` | `comments` | Comments on lessons, chapters, assignments |
+| `CommentsModule` | `comments` | Comments on lessons, chapters, assignments; admin moderation + EN/FR/AR blocklist |
 | `ScheduleModule` | `schedule` | Timetable sessions |
 | `MessagesModule` | `messages` | 1:1 DMs (student ↔ teacher) |
 | `DashboardModule` | `dashboard` | Admin stats |
@@ -83,23 +87,26 @@ Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@Current
 
 ### Auth & roles
 
-- **Roles enum:** `ADMIN` | `TEACHER` | `PARENT` | `STUDENT`
-- **Login** `POST /auth/login` → access JWT (payload: `sub`, `email`, `role`) + opaque refresh token (DB, ~7 days)
-- **Refresh** `POST /auth/refresh` rotates refresh token
+- **Roles enum:** `ADMIN` | `ORG_ADMIN` | `TEACHER` | `PARENT` | `STUDENT`
+- **`ORG_ADMIN`:** organization-level admin; `RolesGuard` treats them as satisfying any `@Roles(ADMIN)` endpoint. They may create branches and switch active `User.schoolId` within their org (JWT strategy reloads user from DB each request, so switch takes effect immediately).
+- **Login** `POST /auth/login` → access JWT (payload: `sub`, `email`, `role`) + opaque refresh token (DB, ~7 days). **Must** be rate-limited (see §8).
+- **Refresh** `POST /auth/refresh` rotates refresh token. **Must** be rate-limited; prefer hashed storage + logout/revoke (see §8).
 - **Me** `GET /auth/me` (JWT required)
-- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call (service still scopes by school/role)
+- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call — **service-layer scoping is mandatory** (see §8). Prefer `isAdminRole()` in services for ADMIN/ORG_ADMIN checks.
+- **`JWT_SECRET` must be set** in every environment; the API must fail closed if it is missing (no hardcoded fallback in `jwt.strategy.ts`).
 
 ### Domain models (Prisma)
 
 | Area | Models | Notes |
 |------|--------|-------|
-| School / branding | `School` | `name`, `timezone`, `logoUrl`, `primaryColor`, `secondaryColor` |
-| Users | `User`, `RefreshToken` | Scoped by `schoolId`; bcrypt password hash |
+| Organization / branches | `Organization`, `School` | Org owns many campus `School` rows (`organizationId`, optional `code`/`area`). All tenant data is scoped by `School.id` (`schoolId`) |
+| School / branding | `School` | `name`, `timezone`, `logoUrl`, `primaryColor`, `secondaryColor`, `code`, `area` |
+| Users | `User`, `RefreshToken`, `AuditLog` | Scoped by `schoolId`; bcrypt password hash; append-only audit |
 | Classes | `ClassGroup` (main class / grade), `ClassRoom` (section), `Enrollment`, `ParentLink` | Optional class (homeroom) teacher; sections belong to a group; parent↔child links |
 | Courses | `Course`, `Chapter`, `Lesson` | Course has dedicated teacher; nested chapters/lessons |
-| Assignments | `Assignment`, `AssignmentCompletion`, `AssignmentStep` | Types `HOMEWORK` \| `TEST`; optional `expectedMinutes`; steps with attachments via `AttachmentTargetType.STEP` |
+| Assignments | `Assignment`, `AssignmentCompletion`, `AssignmentStep`, `QuizQuestion`, `QuizOption`, `QuizAnswer` | Types `HOMEWORK` \| `TEST`; optional `gradingMode` (`NONE` default \| `MANUAL` \| `AUTO` \| `MIXED`) + `maxScore`; AUTO quizzes use MC/TRUE_FALSE questions; completion may hold `submissionText`, `score`, `feedback` + quiz answers; steps with attachments via `AttachmentTargetType.STEP` |
 | Attachments | `Attachment` | Polymorphic `targetType` (`LESSON` \| `ASSIGNMENT` \| `SUBMISSION`) + `targetId`; files under `apps/api/uploads/`; soft-delete via `deletedAt` |
-| Comments | `Comment` | Polymorphic `targetType` (`LESSON` \| `CHAPTER` \| `ASSIGNMENT`) + `targetId` |
+| Comments | `Comment` | Polymorphic `targetType` (`LESSON` \| `CHAPTER` \| `ASSIGNMENT`) + `targetId`; optional `hiddenAt` / `hiddenById` for admin moderation |
 | Schedule | `ScheduleSession` | Class + optional course, room, start/end |
 | Attendance | `AttendanceSession`, `AttendanceRecord` | Statuses PRESENT/ABSENT/LATE/EXCUSED |
 | Messaging | `Conversation`, `Message` | 1:1; `participantAId` &lt; `participantBId` for uniqueness |
@@ -113,17 +120,17 @@ All under `/api/v1`:
 | Group | Main routes |
 |-------|-------------|
 | Auth | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` |
-| Schools | `GET /schools` (admin), `GET|PATCH /schools/mine` |
-| Users | `GET|POST /users`, `GET|PATCH /users/:id` (admin) |
-| Classes | `GET|POST /classes`, `GET|POST /classes/groups`, enrollments, `GET /classes/my-children` (parent), parent-links |
-| Assignments | `GET /assignments/focus`, list/create/patch, `GET …/:id`, `GET …/:id/students`, `PATCH …/completion` (`mine=true`, `classGroupId`, `classId`) |
+| Schools | `GET /schools` (org-scoped branches), `POST /schools` (ORG_ADMIN create branch), `POST /schools/active` (ORG_ADMIN switch), `GET|PATCH /schools/mine`, `POST|DELETE /schools/mine/logo`; public `GET /public/logos/:filename` |
+| Users | `GET|POST /users`, `GET|PATCH|DELETE /users/:id`, `POST /users/bulk-delete`, `GET /users/export`, `POST /users/import` |
+| Classes | `GET|POST /classes`, `GET|POST /classes/groups`, enrollments, `GET /classes/enrollments/export`, `POST /classes/enrollments/import`, `GET /classes/my-children` (parent), parent-links |
+| Assignments | `GET /assignments/focus`, list/create/patch, `GET …/:id`, `GET …/:id/students`, `PATCH …/completion`, `PATCH …/grade` (MANUAL), question CRUD `POST …/:id/questions` + `PATCH/DELETE …/questions/:id`, `POST …/:id/quiz/submit` (AUTO) |
 | Courses | `GET /courses`, `GET /courses/:id`, create + `PATCH` course/chapter/lesson, nested create chapters/lessons |
 | Attachments | `GET /attachments?targetType&targetId`, `POST /attachments` (multipart), `GET …/:id/download`, `DELETE …/:id` |
-| Comments | `GET /comments?targetType&targetId`, `POST /comments`, `PATCH|DELETE …/:id` |
+| Audit | `GET /audit-logs` (ADMIN; school-scoped) |
 | Schedule | `GET|POST /schedule` |
-| Attendance | `POST /attendance/sessions`, `GET /attendance` |
-| Announcements | `GET|POST /announcements` |
-| Grades | `GET|POST /grades` |
+| Attendance | `POST /attendance/sessions` (upsert by class+day), `GET /attendance`, `DELETE` / bulk-delete |
+| Announcements | `GET|POST /announcements`, `GET|PATCH|DELETE /announcements/:id`, bulk-delete |
+| Grades | `GET|POST /grades`, `GET /grades/export`, `POST /grades/import` |
 | Semesters | `GET|POST /semesters`, `PATCH|DELETE /semesters/:id` |
 | Messages | `GET /messages/contacts`, conversations, thread messages, `POST /messages` |
 | Dashboard | `GET /dashboard/stats` (admin) |
@@ -134,12 +141,13 @@ All under `/api/v1`:
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | `admin@eschool.test` | `Password1` |
+| Org admin (all branches) | `admin@eschool.test` | `Password1` |
+| Branch admin (North only) | `branch-admin@eschool.test` | `Password1` |
 | Parent | `parent@eschool.test` | `Password1` |
 | Student | `student@eschool.test` | `Password1` |
 | Teachers | `math-teacher@eschool.test`, `science-teacher@eschool.test`, `physics-teacher@eschool.test`, `english-teacher@eschool.test`, `arabic-teacher@eschool.test`, `history-geography-teacher@eschool.test` | `Password1` |
 
-Also creates extra students per class, courses/chapters/lessons, schedule, grades, assignments, sample DMs, branding colors (`#1A6B7A` / `#E07A5F`), plus sample lesson/assignment/submission attachments and comments (tiny `.txt` files under `uploads/`).
+Seeds **Sunrise Academy** org with two campuses: **Downtown (DTN)** (full demo data) and **North (NTH)** (branch-admin only). Downtown also gets extra students per class, courses/chapters/lessons, schedule, grades, assignments, sample DMs, branding colors (`#1A6B7A` / `#E07A5F`), plus sample lesson/assignment/submission attachments and comments (tiny `.txt` files under `uploads/`).
 
 ---
 
@@ -159,19 +167,19 @@ Also creates extra students per class, courses/chapters/lessons, schedule, grade
 src/
 ├── main.tsx          Theme + BrowserRouter bootstrap
 ├── App.tsx           Routes + auth gate + BrandingProvider
-├── auth.tsx          JWT in localStorage; ADMIN-only login
+├── auth.tsx          JWT in localStorage; ADMIN / ORG_ADMIN login
 ├── branding.tsx      Loads /schools/mine → CSS vars
 ├── theme.tsx         light / dark / system
 ├── i18n.ts           en / ar / fr + RTL for ar
 ├── lib/api.ts        fetch client to /api/v1
-├── components/       Layout, LanguageSwitcher, ThemeSwitcher
+├── components/       Layout (branch switcher for ORG_ADMIN), LanguageSwitcher, ThemeSwitcher
 ├── pages/            Feature pages
 └── locales/          en.json, ar.json, fr.json
 ```
 
 ### Routing (admin-only)
 
-Protected layout (sidebar + outlet). Login rejects non-`ADMIN` users.
+Protected layout (sidebar + outlet). Login accepts `ADMIN` and `ORG_ADMIN`. Org admins get a sidebar **active branch** select and `/branches` management.
 
 | Path | Page |
 |------|------|
@@ -179,12 +187,23 @@ Protected layout (sidebar + outlet). Login rejects non-`ADMIN` users.
 | `/` | Dashboard (stats) |
 | `/users` | Users |
 | `/classes` | Classes / enroll / parent links |
-| `/attendance` | Attendance |
-| `/announcements` | Announcements |
+| `/courses` | Courses list |
+| `/courses/new` · `/courses/:id/edit` | Create / edit course |
+| `/courses/:id/curriculum` | Chapters + lessons create/edit tree |
+| `/attendance` | Attendance list |
+| `/attendance/take` | Take / retake roll (section + date + statuses) |
+| `/announcements` | Announcements list |
+| `/announcements/new` · `/announcements/:id/edit` | Create / edit announcement |
 | `/grades` | Grades |
 | `/semesters` | Semesters |
-| `/homework` | Assignments |
-| `/branding` | School name, colors, logo URL |
+| `/homework` | Assignments list |
+| `/homework/new` | Create assignment |
+| `/homework/:id` | Detail: minutes, steps, student completion |
+| `/schedule` | Timetable / holidays |
+| `/branches` | Organization campuses; ORG_ADMIN create + switch |
+| `/comments` | Comment moderation (hide / unhide / delete, blocklist view) |
+| `/audit` | School audit log (users, enrollments, grades, CSV) |
+| `/branding` | School name, colors, logo upload (+ optional URL) |
 
 ### UX cross-cuts
 
@@ -235,11 +254,13 @@ lib/
 
 **Student / parent drawer:** Settings · Grades · Attendance · Announcements · Sign out  
 
-**Teacher tabs:** Home · Homework · Courses · Classes · Messages  
+**Teacher tabs:** Home · Homework · Courses · Timetable · Messages  
 
-**Teacher drawer / actions:** Settings · Grades · Attendance · Announcements · Sign out; FAB on Homework to add assignments  
+**Teacher drawer / actions:** My classes · Settings · Grades · Attendance (session list + take-roll FAB) · Announcements · Sign out; FAB on Homework to add assignments. Timetable defaults to the teacher’s own sessions across sections; a scope picker can switch to a section’s full timetable.
 
 Teacher homework detail: edit, attachments, comments, per-student completion status. Class detail: enrolled students + upcoming sessions for courses they teach. Search on list pages (homework, courses, classes, timetable, messages, grades, attendance, announcements).
+
+**Take attendance:** teachers/admins call `POST /attendance/sessions` with full roster statuses (PRESENT/ABSENT/LATE/EXCUSED). One session per section per calendar day; re-save replaces all records. Admin UI: `AttendanceTakePage`. Mobile: `TakeAttendanceScreen` from staff `AttendanceScreen`.
 
 Lesson/assignment detail screens support attachments + comments; teachers edit chapter/lesson/assignment fields and upload materials.
 
@@ -255,7 +276,7 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 ### API client
 
-`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`.
+`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`. Successful GET JSON responses are cached in SharedPreferences (LRU, size-capped — no `path_provider` dependency for offline mode). Pages still refresh from the network when opened; if the server is unreachable, the last cached body for that path is returned and a light offline banner is shown. Mutations are not queued offline.
 
 ---
 
@@ -265,18 +286,19 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 | Capability | Admin web | Mobile | API notes |
 |------------|-----------|--------|-----------|
-| School branding | ✓ | Read (theme) | Patch mine = ADMIN |
-| Users / classes admin | ✓ | — | ADMIN |
-| Dashboard stats | ✓ | — | ADMIN |
+| School branding | ✓ | Read (theme) | Patch mine = ADMIN / ORG_ADMIN |
+| Org branches | ✓ list/create/switch | — | List = ADMIN+; create/switch = ORG_ADMIN |
+| Users / classes admin | ✓ | — | ADMIN / ORG_ADMIN (active school) |
+| Dashboard stats | ✓ | — | ADMIN / ORG_ADMIN |
 | Semesters CRUD | ✓ | — | Write = ADMIN |
-| Attendance write | ✓ (view) | Teachers | Sessions = ADMIN/TEACHER |
+| Attendance write | Take-roll UI | Take-roll UI | Sessions = ADMIN/TEACHER |
 | Announcements write | ✓ | Teachers | ADMIN/TEACHER |
 | Grades write | ✓ | Teachers | ADMIN/TEACHER |
 | Assignments create | ✓ | Teachers | ADMIN/TEACHER |
 | Focus / homework complete | — | Students/parents (+ teachers) | Completion multi-role |
 | Assignment edit + attach | ✓ | Teachers | Attachments optional |
 | Student submission attach | — | Students/parents | `SUBMISSION` → `AssignmentCompletion` |
-| Comments on lesson/chapter/assignment | — | Students/parents/teachers | Flat list |
+| Comments on lesson/chapter/assignment | Moderation UI | Students/parents/teachers | Flat list; hidden filtered; EN/FR/AR blocklist on write |
 | Courses / schedule read | — | Students/parents (+ teachers via drawer) | Parents use `childId` |
 | Messages (1:1) | — | Students & teachers | Controller: STUDENT, TEACHER only |
 | Parent child switcher | — | Parents | `/classes/my-children` |
@@ -292,6 +314,10 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 Both clients apply school **primary/secondary** colors from the API and support **system / light / dark**. Mobile also exposes **font scale**. Defaults match seed branding (`#1A6B7A`, `#E07A5F`).
 
+### Security
+
+Authorization, tenant scoping, auth hardening, uploads, and HTTP defaults are defined in **§8. Security & authorization**. Clients never replace API checks.
+
 ---
 
 ## 6. Libraries & techniques
@@ -303,11 +329,14 @@ Both clients apply school **primary/secondary** colors from the API and support 
 | NestJS modules/controllers | Clear domain boundaries, DI |
 | Prisma | Type-safe schema + migrations; SQLite for zero-ops local |
 | Passport JWT + bcryptjs | Stateless access tokens + hashed passwords |
-| RefreshToken table | Revocable long-lived sessions |
-| Multer (memory) + local `uploads/` | Optional attachments without cloud storage |
+| RefreshToken table | Revocable long-lived sessions (hash at rest; expose logout — §8) |
+| Multer (memory) + local `uploads/` | Optional attachments; keep `@nestjs/platform-express` / multer patched; MIME allowlists required (§8) |
 | class-validator / ValidationPipe | DTO validation at the edge |
-| `@Roles` + RolesGuard | Declarative RBAC |
-| ConfigModule | Env-based secrets and JWT TTL |
+| `@Roles` + RolesGuard | Declarative RBAC; not a substitute for school/enrollment checks |
+| `teacherOwnsClassOrCourse` | Shared teacher class-ownership Prisma filter (`common/teacher-access.ts`) |
+| `isAdminRole` | Shared ADMIN / ORG_ADMIN check (`common/roles.ts`) |
+| Helmet + tight CORS | Security headers and allowlisted origins in non-local deploys (§8) |
+| ConfigModule | Env-based secrets and JWT TTL; fail closed without `JWT_SECRET` |
 
 ### Admin
 
@@ -318,7 +347,7 @@ Both clients apply school **primary/secondary** colors from the API and support 
 | Tailwind 4 | Utility styling + CSS variables for brand/theme |
 | i18next | JSON locales + RTL |
 | Vite `/api` proxy | Same-origin API in dev without CORS friction |
-| localStorage tokens | Simple JWT session for admin |
+| localStorage tokens | Current admin session storage — XSS-sensitive; API remains source of truth (§8) |
 
 ### Mobile
 
@@ -387,12 +416,93 @@ flutter run
 flutter run --dart-define=API_BASE=http://10.0.2.2:3000/api/v1
 ```
 
-Ensure the API is running and CORS remains enabled (`origin: true` in `main.ts`).
+Ensure the API is running. Local CORS may reflect any origin for convenience; **production must use an allowlist** (see §8).
+
+---
+
+## 8. Security & authorization
+
+Standing rules for API and clients. Prefer short, enforceable checks in services over relying on controllers alone. Patterns below reflect lessons from the 2026-10 security scan; H1–H6 remediations landed in [PR #2](https://github.com/jaafar-k/eschool/pull/2). Auth throttling / multer upgrades (H8/H9) may still be in flight — treat the rules as required either way.
+
+### Tenant boundary (school / org)
+
+| Rule | Detail |
+|------|--------|
+| **Actor school is authoritative** | Persist and filter with `actor.schoolId` from `@CurrentUser()` / JWT-validated user. **Must not** trust client-supplied `schoolId` to choose another tenant. |
+| **Reject foreign `schoolId` on writes** | On admin create/update (e.g. users), if a DTO carries `schoolId` and it differs from `actor.schoolId`, reject (`ForbiddenException`). Always write `actor.schoolId`. |
+| **List endpoints stay scoped** | Admin school/branch listing must be limited to the actor’s school or (for `ORG_ADMIN`) schools in `actor`’s organization — never unscoped `findMany` across the DB. See `SchoolsService.listBranches`. |
+| **ORG_ADMIN stays org-scoped** | Branch create/switch must verify the target school’s `organizationId` matches the actor’s. Active campus is still `User.schoolId`; data queries remain school-scoped after switch. |
+
+### Query filters must not override viewer scope (IDOR)
+
+List/detail filters such as `classId`, `classGroupId`, `courseId`, or `childId` **must only narrow** an already-authorized set.
+
+| Role | Allowed scope helpers |
+|------|------------------------|
+| Student / parent | Enrollment / `ParentLink` (e.g. `classIdsForStudent`, `classIdsForViewer`, `resolveStudentId`) |
+| Teacher | `teacherOwnsClassOrCourse(actor.id)` plus `schoolId: actor.schoolId` (`common/teacher-access.ts`) |
+| Admin / org admin | `schoolId: actor.schoolId` (or org-scoped branch APIs only) |
+
+**Must not** build `where` from viewer scope and then replace it with `where.classId = query.classId` (or similar). Validate membership first; intersect or reject. Same pattern applies to announcements, assignments, grades, schedule, and any new list API.
+
+### Mutations: ownership, enrollment, admin school checks
+
+- **Teachers creating/editing class-bound resources** (courses, assignments, announcements, attendance sessions, etc.) **must** pass `teacherOwnsClassOrCourse` (or equivalent) for the target class — same-school alone is not enough.
+- **Force teacher identity where it confers access:** on course create, teachers **must** get `teacherId = actor.id` (cannot assign another teacher to gain ownership).
+- **Admin is not global:** attachment/comment (and similar) update/delete for admins **must** still go through school-scoped access helpers (`assertCanView` / `assertCanAccess` style), not “admin ⇒ skip checks”.
+- **Bulk or multi-id writes** (e.g. attendance `studentId`s) **must** verify each id is enrolled in the target class (and thus the actor’s school) after the class-level access check.
+- **Parent actions** **must** verify `ParentLink` before acting as a child (`childId` / `studentId`).
+
+### Auth hardening
+
+| Rule | Where |
+|------|--------|
+| **No hardcoded JWT secret fallback** | `apps/api/src/auth/jwt.strategy.ts` (and any `JwtService` sign path) **must** require `JWT_SECRET`; fail boot or refuse to sign if unset. |
+| **Rate-limit login and refresh** | `POST /auth/login` and `POST /auth/refresh` **must** be throttled (e.g. Nest Throttler on `AuthController` / global guard). |
+| **Refresh tokens** | Prefer store **hashed** tokens; keep rotation on refresh; expose **logout/revoke** that deletes the caller’s refresh row(s). |
+| **Password policy** | Prefer stronger minimums than demo seed length for real deployments; keep bcrypt cost appropriate for school PII. |
+| **RolesGuard caveat** | Omitting `@Roles` allows any authenticated user. That is intentional for multi-role reads — **services must still authorize**. Do not add unused always-true guard stubs. |
+| **Clients are not the security boundary** | Admin UI role gates (`auth.tsx`) and mobile role routing are UX only; the API enforces access. |
+
+### Uploads & dependencies
+
+- Attachment upload **must** enforce a **MIME / extension allowlist** in addition to size limits (do not trust client `mimetype` alone). Logo uploads already use an allowlist pattern in `SchoolsService` — mirror that for general attachments.
+- Keep **`multer` / `@nestjs/platform-express`** on patched versions; authenticated upload endpoints are DoS-sensitive.
+- Run `npm audit` on workspace changes; upgrade Prisma when advisories land in the tooling chain.
+- Prefer `Content-Disposition: attachment` on downloads (already used) so stored files are not executed inline.
+
+### HTTP surface (CORS, headers, tokens)
+
+| Rule | Detail |
+|------|--------|
+| **CORS** | Local may use reflective origins for Flutter/web demos. **Deployed API must allowlist** known admin/mobile origins — avoid `origin: true` + `credentials: true` as a production default (`main.ts`). |
+| **Security headers** | API (and any static admin host) **should** use Helmet (or equivalent): CSP, `X-Content-Type-Options`, HSTS where TLS is terminated, etc. |
+| **Token storage** | Admin `localStorage` / mobile `SharedPreferences` hold bearer tokens — any XSS steals the session. Prefer httpOnly cookie migration carefully (then CORS must stay strict); until then, treat XSS prevention and CSP as session security. |
+| **User-controlled URLs** | Fields like `logoUrl` **must** allowlist schemes (`https:` / same-origin `/…`); reject arbitrary schemes. |
+
+### Local / demo hygiene
+
+- Seed passwords and login prefills are **demo-only**; never ship them as production defaults.
+- `docker-compose.yml` Postgres password and published `5432` are for local use; **must not** expose that stack unchanged on a reachable host.
+- `.env.example` may show placeholder secrets; real deploys use unique strong values. Prefer documenting unused env vars (e.g. refresh uses opaque DB tokens, not `JWT_REFRESH_SECRET`) so operators are not misled.
+
+### Checklist for new endpoints
+
+1. Guard with `JwtAuthGuard` (+ `@Roles` when the set of roles is closed).
+2. Derive tenant from `actor.schoolId` (org APIs: org membership).
+3. Build viewer scope first; treat query IDs as optional **narrowing** only.
+4. For teachers, require `teacherOwnsClassOrCourse` on class-bound writes.
+5. For multi-id payloads, validate each id against enrollment/ownership.
+6. Add focused service tests for foreign school / foreign class rejection (same style as H1–H6 specs).
 
 ---
 
 ## Related
 
 - Root [README.md](../README.md) — quick start and demo accounts
+- [CHANGELOG.md](../CHANGELOG.md) — shipped changes
+- [GAPS.md](GAPS.md) — open feature gaps / build plan
+- [DESIGN.md](DESIGN.md) — shared UI design system
 - Prisma schema: `apps/api/prisma/schema.prisma`
 - Seed: `apps/api/prisma/seed.ts`
+- Security remediation (IDOR / cross-tenant): [PR #2](https://github.com/jaafar-k/eschool/pull/2)

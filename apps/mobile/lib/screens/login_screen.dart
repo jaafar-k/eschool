@@ -50,7 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           body: Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppSpace.lg),
               child: SoftCard(
                 child: Row(
                   children: [
@@ -88,161 +88,157 @@ class _LoginScreenState extends State<LoginScreen> {
     return ListenableBuilder(
       listenable: brandingController,
       builder: (context, _) {
-        final primary = brandingController.primary;
         final schoolName = brandingController.schoolName;
-        final bottom = context.pageBg;
+        final ink = context.ink;
+        final muted = context.mutedInk;
+
         return Scaffold(
-          body: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [primary, bottom],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0.0, 0.45],
-              ),
-            ),
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (brandingController.logoUrl != null)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 12),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.network(
-                                brandingController.logoUrl!,
-                                height: 48,
-                                width: 48,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
+          backgroundColor: context.pageBg,
+          body: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.lg,
+                  vertical: AppSpace.section,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Spacer(),
+                          const LocalePicker(),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.section),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          if (brandingController.logoUrl != null)
+                            Padding(
+                              padding: const EdgeInsets.only(right: AppSpace.md),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  brandingController.logoUrl!,
                                   height: 48,
                                   width: 48,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.25),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: const Icon(
-                                    Icons.school_rounded,
-                                    color: Colors.white,
-                                  ),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      const _LoginLogoFallback(),
                                 ),
                               ),
+                            )
+                          else
+                            const Padding(
+                              padding: EdgeInsets.only(right: AppSpace.md),
+                              child: _LoginLogoFallback(),
                             ),
-                          )
-                        else
-                          Padding(
-                            padding: const EdgeInsets.only(right: 12),
-                            child: Container(
-                              height: 48,
-                              width: 48,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.school_rounded,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-                          ),
-                        Expanded(
-                          child: Text(
-                            schoolName?.trim().isNotEmpty == true
-                                ? schoolName!
-                                : l10n.appTitle,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              height: 1.15,
-                            ),
-                          ),
-                        ),
-                        const LocalePicker(light: true),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      l10n.loginSubtitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    SoftCard(
-                      accent: primary,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TextField(
-                            controller: emailCtrl,
-                            keyboardType: TextInputType.emailAddress,
-                            style: const TextStyle(fontSize: 15),
-                            decoration: InputDecoration(
-                              labelText: l10n.email,
-                              prefixIcon: const Icon(Icons.mail_outline_rounded),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          TextField(
-                            controller: passCtrl,
-                            obscureText: true,
-                            style: const TextStyle(fontSize: 15),
-                            decoration: InputDecoration(
-                              labelText: l10n.password,
-                              prefixIcon: const Icon(Icons.lock_outline_rounded),
-                            ),
-                          ),
-                          if (error != null) ...[
-                            const SizedBox(height: 14),
-                            Row(
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
-                                  Icons.error_outline,
-                                  color: AppColors.coral,
-                                  size: 22,
+                                Text(
+                                  schoolName?.trim().isNotEmpty == true
+                                      ? schoolName!
+                                      : l10n.appTitle,
+                                  style: TextStyle(
+                                    color: ink,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.3,
+                                    height: 1.2,
+                                  ),
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    error!,
-                                    style: const TextStyle(
-                                      color: AppColors.coral,
-                                      fontSize: 13,
-                                    ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n.loginSubtitle,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    height: 1.35,
+                                    color: muted,
                                   ),
                                 ),
                               ],
                             ),
-                          ],
-                          const SizedBox(height: 18),
-                          FilledButton.icon(
-                            onPressed: busy ? null : _submit,
-                            icon: Icon(
-                              busy
-                                  ? Icons.hourglass_top_rounded
-                                  : Icons.login_rounded,
-                            ),
-                            label: Text(busy ? l10n.pleaseWait : l10n.signIn),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpace.lg),
+                      SoftCard(
+                        padding: const EdgeInsets.all(AppSpace.section),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextField(
+                              controller: emailCtrl,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              style: const TextStyle(fontSize: 15),
+                              decoration: InputDecoration(
+                                labelText: l10n.email,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TextField(
+                              controller: passCtrl,
+                              obscureText: true,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) {
+                                if (!busy) _submit();
+                              },
+                              style: const TextStyle(fontSize: 15),
+                              decoration: InputDecoration(
+                                labelText: l10n.password,
+                              ),
+                            ),
+                            if (error != null) ...[
+                              const SizedBox(height: 14),
+                              Text(
+                                error!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                  fontSize: 13.5,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 18),
+                            FilledButton(
+                              onPressed: busy ? null : _submit,
+                              child: Text(busy ? l10n.pleaseWait : l10n.signIn),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _LoginLogoFallback extends StatelessWidget {
+  const _LoginLogoFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      height: 48,
+      width: 48,
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: context.isDark ? 0.22 : 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(Icons.school_rounded, color: primary, size: 26),
     );
   }
 }

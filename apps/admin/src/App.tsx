@@ -26,7 +26,9 @@ import {
   CourseCreatePage,
   CourseEditPage,
 } from './pages/CourseFormsPages';
+import { CourseCurriculumPage } from './pages/CourseCurriculumPage';
 import { AttendancePage } from './pages/AttendancePage';
+import { AttendanceTakePage } from './pages/AttendanceTakePage';
 import { AnnouncementsPage } from './pages/AnnouncementsPage';
 import { AnnouncementCreatePage } from './pages/AnnouncementCreatePage';
 import { GradesPage } from './pages/GradesPage';
@@ -34,7 +36,11 @@ import { GradeCreatePage } from './pages/GradeCreatePage';
 import { StudentGradesPage } from './pages/StudentGradesPage';
 import { HomeworkPage } from './pages/HomeworkPage';
 import { HomeworkCreatePage } from './pages/HomeworkCreatePage';
+import { HomeworkDetailPage } from './pages/HomeworkDetailPage';
 import { BrandingPage } from './pages/BrandingPage';
+import { CommentsModerationPage } from './pages/CommentsModerationPage';
+import { AuditLogsPage } from './pages/AuditLogsPage';
+import { BranchesPage } from './pages/BranchesPage';
 import { SemestersPage } from './pages/SemestersPage';
 import { SemesterCreatePage } from './pages/SemesterCreatePage';
 import { SchedulePage } from './pages/SchedulePage';
@@ -89,9 +95,18 @@ export default function App() {
           <Route path="courses" element={<CoursesPage />} />
           <Route path="courses/new" element={<CourseCreatePage />} />
           <Route path="courses/:id/edit" element={<CourseEditPage />} />
+          <Route
+            path="courses/:id/curriculum"
+            element={<CourseCurriculumPage />}
+          />
           <Route path="attendance" element={<AttendancePage />} />
+          <Route path="attendance/take" element={<AttendanceTakePage />} />
           <Route path="announcements" element={<AnnouncementsPage />} />
           <Route path="announcements/new" element={<AnnouncementCreatePage />} />
+          <Route
+            path="announcements/:id/edit"
+            element={<AnnouncementCreatePage />}
+          />
           <Route path="grades" element={<GradesPage />} />
           <Route path="grades/new" element={<GradeCreatePage />} />
           <Route
@@ -103,9 +118,13 @@ export default function App() {
           <Route path="semesters/new" element={<SemesterCreatePage />} />
           <Route path="homework" element={<HomeworkPage />} />
           <Route path="homework/new" element={<HomeworkCreatePage />} />
+          <Route path="homework/:id" element={<HomeworkDetailPage />} />
           <Route path="schedule" element={<SchedulePage />} />
           <Route path="schedule/new" element={<ScheduleCreatePage />} />
           <Route path="schedule/:id/edit" element={<ScheduleEditPage />} />
+          <Route path="comments" element={<CommentsModerationPage />} />
+          <Route path="audit" element={<AuditLogsPage />} />
+          <Route path="branches" element={<BranchesPage />} />
           <Route path="branding" element={<BrandingPage />} />
         </Route>
       </Routes>

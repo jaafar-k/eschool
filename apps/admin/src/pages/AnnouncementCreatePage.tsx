@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Megaphone } from 'lucide-react';
 import { api } from '../lib/api';
@@ -8,12 +8,16 @@ import { PageHeader } from '../components/PageHeader';
 export function AnnouncementCreatePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { id: editId } = useParams();
+  const isEdit = Boolean(editId);
+
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const [classId, setClassId] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(isEdit);
 
   useEffect(() => {
     api.classes
@@ -22,12 +26,30 @@ export function AnnouncementCreatePage() {
       .catch((e) => setError(e.message));
   }, []);
 
+  useEffect(() => {
+    if (!isEdit || !editId) return;
+    setLoading(true);
+    api.announcements
+      .get(editId)
+      .then((a) => {
+        setClassId(a.classId);
+        setTitle(a.title);
+        setBody(a.body);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : t('common.error')))
+      .finally(() => setLoading(false));
+  }, [isEdit, editId, t]);
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await api.announcements.create({ classId, title, body });
+      if (isEdit && editId) {
+        await api.announcements.update(editId, { classId, title, body });
+      } else {
+        await api.announcements.create({ classId, title, body });
+      }
       navigate('/announcements');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'));
@@ -36,10 +58,14 @@ export function AnnouncementCreatePage() {
     }
   }
 
+  if (loading) {
+    return <p className="es-muted">{t('common.loading')}</p>;
+  }
+
   return (
     <div className="max-w-xl">
       <PageHeader
-        title={t('announcements.create')}
+        title={isEdit ? t('announcements.edit') : t('announcements.create')}
         icon={Megaphone}
         backTo="/announcements"
         backLabel={t('announcements.title')}
@@ -83,7 +109,11 @@ export function AnnouncementCreatePage() {
         </label>
         <div className="flex gap-2 pt-2">
           <button type="submit" className="es-btn" disabled={busy}>
-            {busy ? t('common.loading') : t('common.create')}
+            {busy
+              ? t('common.loading')
+              : isEdit
+                ? t('common.save')
+                : t('common.create')}
           </button>
           <button
             type="button"

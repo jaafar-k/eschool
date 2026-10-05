@@ -9,6 +9,7 @@ datasource db {
 
 enum Role {
   ADMIN
+  ORG_ADMIN
   TEACHER
   PARENT
   STUDENT
@@ -26,6 +27,19 @@ enum AssignmentType {
   TEST
 }
 
+/** Optional scoring. NONE = ungraded (default). MANUAL = teacher score. AUTO = MC/T&F quiz. */
+enum GradingMode {
+  NONE
+  MANUAL
+  AUTO
+  MIXED
+}
+
+enum QuizQuestionType {
+  MC
+  TRUE_FALSE
+}
+
 /** Polymorphic attachment target (lesson materials, assignment files, step media, or student submission). */
 enum AttachmentTargetType {
   LESSON
@@ -41,19 +55,35 @@ enum CommentTargetType {
   ASSIGNMENT
 }
 
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  schools   School[]
+}
+
+/** A school branch / campus under an Organization. Data (users, classes, courses, …) is scoped by this id. */
 model School {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   name           String
-  timezone       String   @default("UTC")
+  /** Short branch code, e.g. DTN */
+  code           String?
+  /** City / area label for the branch */
+  area           String?
+  timezone       String       @default("UTC")
   logoUrl        String?
   primaryColor   String?  // hex, e.g. #1A6B7A
   secondaryColor String?  // hex
-  createdAt      DateTime @default(now())
+  createdAt      DateTime     @default(now())
   users          User[]
   classes        ClassRoom[]
   classGroups    ClassGroup[]
   semesters      Semester[]
   holidays       ScheduleHoliday[]
+
+  @@index([organizationId])
 }
 
 model Semester {
@@ -92,6 +122,7 @@ model User {
   announcements         Announcement[]
   assignmentsCreated    Assignment[]           @relation("AssignmentCreator")
   assignmentCompletions AssignmentCompletion[]
+  completionsGraded     AssignmentCompletion[] @relation("CompletionGradedBy")
   refreshTokens         RefreshToken[]
   taughtClasses         ClassRoom[]            @relation("ClassTeacher")
   coursesTaught         Course[]               @relation("CourseTeacher")
@@ -100,6 +131,8 @@ model User {
   messagesSent         Message[]
   attachmentsUploaded  Attachment[]
   commentsAuthored     Comment[]
+  commentsHidden       Comment[]           @relation("CommentHiddenBy")
+  auditLogs            AuditLog[]
 }
 
 model RefreshToken {
@@ -241,10 +274,17 @@ model Assignment {
   dueAt            DateTime
   /** Optional estimated minutes to finish (teacher-set). */
   expectedMinutes  Int?
+  /** NONE = no scoring UI (default). MANUAL = teacher points + feedback. AUTO = quiz. */
+  gradingMode      GradingMode    @default(NONE)
+  /** Max points when gradingMode != NONE. For AUTO, usually sum of question points. */
+  maxScore         Float?
+  /** Extra quiz attempts after the first (AUTO/MIXED). 0 = one attempt only. */
+  maxRetries       Int            @default(0)
   deletedAt        DateTime?
   createdAt        DateTime       @default(now())
   completions      AssignmentCompletion[]
   steps            AssignmentStep[]
+  questions        QuizQuestion[]
 }
 
 model AssignmentStep {
@@ -259,15 +299,72 @@ model AssignmentStep {
 }
 
 model AssignmentCompletion {
-  id           String     @id @default(cuid())
-  assignmentId String
-  studentId    String
-  done         Boolean    @default(false)
-  updatedAt    DateTime   @updatedAt
-  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  student      User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  id             String     @id @default(cuid())
+  assignmentId   String
+  studentId      String
+  done           Boolean    @default(false)
+  /** Optional free-text answer / notes with the submission. */
+  submissionText String?
+  submittedAt    DateTime?
+  /** Final score (auto and/or manual). */
+  score          Float?
+  feedback       String?
+  gradedAt       DateTime?
+  gradedById     String?
+  gradedBy       User?      @relation("CompletionGradedBy", fields: [gradedById], references: [id], onDelete: SetNull)
+  /** How many times the student has submitted an AUTO/MIXED quiz. */
+  attemptCount   Int        @default(0)
+  updatedAt      DateTime   @updatedAt
+  assignment     Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student        User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers        QuizAnswer[]
 
   @@unique([assignmentId, studentId])
+  @@index([gradedById])
+}
+
+model QuizQuestion {
+  id           String           @id @default(cuid())
+  assignmentId String
+  assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  type         QuizQuestionType
+  prompt       String
+  points       Float            @default(1)
+  sortOrder    Int              @default(0)
+  createdAt    DateTime         @default(now())
+  options      QuizOption[]
+  answers      QuizAnswer[]
+
+  @@index([assignmentId])
+}
+
+model QuizOption {
+  id         String       @id @default(cuid())
+  questionId String
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  label      String
+  isCorrect  Boolean      @default(false)
+  sortOrder  Int          @default(0)
+  answers    QuizAnswer[]
+
+  @@index([questionId])
+}
+
+model QuizAnswer {
+  id             String               @id @default(cuid())
+  completionId   String
+  completion     AssignmentCompletion @relation(fields: [completionId], references: [id], onDelete: Cascade)
+  questionId     String
+  question       QuizQuestion         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  optionId       String?
+  option         QuizOption?          @relation(fields: [optionId], references: [id], onDelete: SetNull)
+  isCorrect      Boolean?
+  pointsAwarded  Float?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@unique([completionId, questionId])
+  @@index([questionId])
 }
 
 model Course {
@@ -403,9 +500,34 @@ model Comment {
   body       String
   authorId   String
   author     User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  /** Set when an admin hides the comment from students/teachers/parents. */
+  hiddenAt   DateTime?
+  hiddenById String?
+  hiddenBy   User?             @relation("CommentHiddenBy", fields: [hiddenById], references: [id], onDelete: SetNull)
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt
 
   @@index([targetType, targetId])
   @@index([authorId])
+  @@index([hiddenAt])
+  @@index([createdAt])
+}
+
+/** Append-only school activity log for admin review (GAPS T5). */
+model AuditLog {
+  id         String   @id @default(cuid())
+  schoolId   String
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  /** Redacted JSON extras (counts, ids — never passwords / full CSV). */
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([schoolId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action])
 }

@@ -318,6 +318,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noAttendance => 'لا حضور بعد';
 
   @override
+  String get takeAttendance => 'تسجيل الحضور';
+
+  @override
+  String get saveAttendance => 'حفظ الحضور';
+
+  @override
+  String get attendanceSaved => 'تم حفظ الحضور';
+
+  @override
+  String get attendanceEmptyRoster => 'لا طلاب في هذا الصف';
+
+  @override
+  String get attendanceSetAll => 'تعيين الكل';
+
+  @override
+  String get attendancePresent => 'حاضر';
+
+  @override
+  String get attendanceAbsent => 'غائب';
+
+  @override
+  String get attendanceLate => 'متأخر';
+
+  @override
+  String get attendanceExcused => 'معذور';
+
+  @override
   String get classLabel => 'الفصل';
 
   @override
@@ -407,10 +434,58 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
-  String get markDone => 'Mark done';
+  String get markDone => 'تعليم كمنجز';
 
   @override
-  String get mySubmission => 'My submission';
+  String get submitForGrading => 'إرسال للتقييم';
+
+  @override
+  String get mySubmission => 'تسليمي';
+
+  @override
+  String get submissionNote => 'ملاحظتك';
+
+  @override
+  String get submissionNoteHint => 'إجابة قصيرة أو ملاحظات (اختياري)…';
+
+  @override
+  String get saveSubmissionNote => 'حفظ الملاحظة';
+
+  @override
+  String yourScore(String score) {
+    return 'درجتك: $score';
+  }
+
+  @override
+  String get teacherFeedback => 'ملاحظات المعلم';
+
+  @override
+  String get gradingManualBadge => 'واجب مُقيَّم';
+
+  @override
+  String get gradeStudent => 'تقييم';
+
+  @override
+  String get scoreLabel => 'الدرجة';
+
+  @override
+  String maxScoreLabel(String max) {
+    return 'الحد الأقصى $max';
+  }
+
+  @override
+  String get feedbackLabel => 'ملاحظات';
+
+  @override
+  String get saveGrade => 'حفظ الدرجة';
+
+  @override
+  String get notGradedYet => 'لم يُقيَّم بعد';
+
+  @override
+  String scoreOutOf(String score, String max) {
+    return '$score / $max';
+  }
 
   @override
   String get searchHint => 'بحث…';
@@ -494,4 +569,136 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mediaLoadFailed => 'تعذر تحميل الوسائط';
+
+  @override
+  String get autoQuiz => 'اختبار مصحح تلقائياً';
+
+  @override
+  String get autoQuizHint =>
+      'اختيار من متعدد وصح/خطأ — تُحسب الدرجة عند التسليم';
+
+  @override
+  String get quizQuestions => 'أسئلة الاختبار';
+
+  @override
+  String get addMcq => 'إضافة اختيار من متعدد';
+
+  @override
+  String get addTrueFalse => 'إضافة صح/خطأ';
+
+  @override
+  String get questionPrompt => 'السؤال';
+
+  @override
+  String optionLabel(int n) {
+    return 'الخيار $n';
+  }
+
+  @override
+  String get correctOption => 'الإجابة الصحيحة';
+
+  @override
+  String get points => 'النقاط';
+
+  @override
+  String get submitQuiz => 'تسليم الاختبار';
+
+  @override
+  String get submitRetry => 'تسليم المحاولة';
+
+  @override
+  String get quizSubmitted => 'تم التسليم';
+
+  @override
+  String get autoGradedBadge => 'اختبار مصحح تلقائياً';
+
+  @override
+  String get quizMaxRetries => 'عدد المحاولات الإضافية';
+
+  @override
+  String get quizMaxRetriesHint => 'محاولات بعد الأولى (0 = محاولة واحدة فقط)';
+
+  @override
+  String quizRetriesLabel(int n) {
+    return '$n محاولات إضافية';
+  }
+
+  @override
+  String quizAttemptStatus(int used, int total) {
+    return 'المحاولة $used من $total';
+  }
+
+  @override
+  String retryQuiz(int n) {
+    return 'أعد المحاولة ($n متبقية)';
+  }
+
+  @override
+  String get yourAnswer => 'إجابتك';
+
+  @override
+  String get correctAnswer => 'صحيح';
+
+  @override
+  String get incorrectAnswer => 'خطأ';
+
+  @override
+  String get noQuestionsYet => 'لا أسئلة بعد';
+
+  @override
+  String get trueLabel => 'صح';
+
+  @override
+  String get falseLabel => 'خطأ';
+
+  @override
+  String get offlineBanner =>
+      'أنت غير متصل — تُعرض البيانات المحفوظة. اسحب للتحديث عند عودة الاتصال.';
+
+  @override
+  String get timetableScope => 'عرض';
+
+  @override
+  String get myTeachingSessions => 'حصصي التدريسية';
+
+  @override
+  String sectionTimetable(String section) {
+    return '$section — الجدول الكامل';
+  }
+
+  @override
+  String get prevWeek => 'الأسبوع السابق';
+
+  @override
+  String get nextWeek => 'الأسبوع التالي';
+
+  @override
+  String get room => 'القاعة';
+
+  @override
+  String get noSessionsThisWeek => 'لا حصص هذا الأسبوع';
+
+  @override
+  String get viewDay => 'يوم';
+
+  @override
+  String get viewWeek => 'أسبوع';
+
+  @override
+  String get filters => 'عوامل التصفية';
+
+  @override
+  String get filterView => 'العرض';
+
+  @override
+  String get filterUnfinishedOnly => 'غير المنجزة فقط';
+
+  @override
+  String get filterUnfinishedOnlyHint => 'إخفاء الواجبات التي علّمتها كمكتملة';
+
+  @override
+  String get resetFilters => 'إعادة ضبط';
+
+  @override
+  String get applyFilters => 'تطبيق';
 }

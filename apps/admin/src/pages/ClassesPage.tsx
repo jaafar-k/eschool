@@ -13,6 +13,7 @@ import {
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import { CsvTools } from '../components/CsvTools';
 import {
   BulkDeleteBar,
   DeleteRowButton,
@@ -38,6 +39,7 @@ export function ClassesPage() {
   const { t } = useTranslation();
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   async function load() {
     setClasses(await api.classes.list());
@@ -124,6 +126,16 @@ export function ClassesPage() {
         icon={School}
         actions={
           <>
+            <CsvTools
+              onExport={() => api.classes.exportEnrollmentsCsv()}
+              onImport={(file) => api.classes.importEnrollmentsCsv(file)}
+              onImported={() => load()}
+              onError={(m) => setError(m)}
+              onNotice={(m) => {
+                setNotice(m);
+                setError('');
+              }}
+            />
             <Link
               to="/classes/new-group"
               className="es-btn es-btn--ghost inline-flex items-center gap-1.5"
@@ -156,6 +168,7 @@ export function ClassesPage() {
         }
       />
       {error && <p className="es-error mb-4">{error}</p>}
+      {notice && <p className="es-muted mb-4 text-sm">{notice}</p>}
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}

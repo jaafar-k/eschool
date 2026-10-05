@@ -1,4 +1,14 @@
-import { IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { CommentTargetType } from '@prisma/client';
 
 export class ListCommentsDto {
@@ -27,4 +37,40 @@ export class UpdateCommentDto {
   @IsString()
   @MinLength(1)
   body!: string;
+}
+
+export class ModerationQueryDto {
+  @IsOptional()
+  @IsEnum(CommentTargetType)
+  targetType?: CommentTargetType;
+
+  /** Search body / author name / email */
+  @IsOptional()
+  @IsString()
+  q?: string;
+
+  /** all | visible | hidden */
+  @IsOptional()
+  @IsString()
+  visibility?: string;
+
+  @IsOptional()
+  @IsString()
+  from?: string;
+
+  @IsOptional()
+  @IsString()
+  to?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  take?: number;
+}
+
+export class SetCommentVisibilityDto {
+  @IsBoolean()
+  hidden!: boolean;
 }

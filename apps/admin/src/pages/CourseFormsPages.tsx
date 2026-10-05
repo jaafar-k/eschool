@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, BookPlus } from 'lucide-react';
 import { api, type User } from '../lib/api';
@@ -247,6 +247,16 @@ export function CourseEditPage() {
         icon={BookOpen}
         backTo="/courses"
         backLabel={t('courses.title')}
+        actions={
+          id ? (
+            <Link
+              to={`/courses/${id}/curriculum`}
+              className="es-btn es-btn--ghost inline-flex items-center gap-1.5"
+            >
+              {t('courses.curriculum')}
+            </Link>
+          ) : null
+        }
       />
       {error && <p className="es-error mb-4">{error}</p>}
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">

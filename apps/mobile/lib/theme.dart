@@ -6,16 +6,16 @@ import 'locale_branding.dart';
 class AppColors {
   static const ocean = Color(0xFF1A6B7A);
   static const oceanDeep = Color(0xFF0F4C59);
-  /// Cool gray scaffold (replaces warm sand).
-  static const sand = Color(0xFFF5F6F7);
+  /// Cool gray scaffold (page).
+  static const sand = Color(0xFFF3F5F7);
   static const cream = Color(0xFFFFFFFF);
   static const coral = Color(0xFFE07A5F);
   static const leaf = Color(0xFF3D8B6E);
-  static const sky = Color(0xFFE8EEF1);
-  static const ink = Color(0xFF1C2A32);
-  static const muted = Color(0xFF5C6B73);
+  static const sky = Color(0xFFE6ECF0);
+  static const ink = Color(0xFF152028);
+  static const muted = Color(0xFF5A6A72);
   static const card = Color(0xFFFFFFFF);
-  static const line = Color(0xFFE2E5E8);
+  static const line = Color(0xFFDDE2E6);
   static const sun = Color(0xFFC47A2C);
   static const dusk = Color(0xFF5B6EA8);
 
@@ -43,16 +43,17 @@ class AppColors {
   }
 }
 
-/// Density-first spacing scale.
+/// Readable spacing scale — denser in lists, calmer in chrome.
 class AppSpace {
   static const double xs = 2;
   static const double sm = 4;
   static const double md = 8;
-  static const double page = 12;
-  static const double section = 16;
-  static const double lg = 24;
+  static const double page = 16;
+  static const double section = 20;
+  static const double lg = 28;
   static const double accentBar = 3;
-  static const double rowV = 10;
+  static const double rowV = 12;
+  static const double radius = 10;
 }
 
 /// Theme-aware ink / muted / surfaces (prefer over hardcoded AppColors.ink).
@@ -241,13 +242,13 @@ ThemeData _finishTheme({
     textTheme: TextTheme(
       headlineMedium: TextStyle(
         fontSize: 22,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: ink,
         letterSpacing: -0.3,
       ),
       titleLarge: TextStyle(
         fontSize: 16,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: ink,
       ),
       titleMedium: TextStyle(
@@ -255,15 +256,15 @@ ThemeData _finishTheme({
         fontWeight: FontWeight.w600,
         color: ink,
       ),
-      bodyLarge: TextStyle(fontSize: 13.5, height: 1.35, color: ink),
-      bodyMedium: TextStyle(fontSize: 12, height: 1.35, color: muted),
-      labelLarge: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ink),
-      labelMedium: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: muted),
+      bodyLarge: TextStyle(fontSize: 14, height: 1.4, color: ink),
+      bodyMedium: TextStyle(fontSize: 12.5, height: 1.35, color: muted),
+      labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink),
+      labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: muted),
       labelSmall: TextStyle(
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w600,
         color: muted,
-        letterSpacing: 0.2,
+        letterSpacing: 0,
       ),
     ),
     appBarTheme: AppBarTheme(
@@ -275,7 +276,7 @@ ThemeData _finishTheme({
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontSize: 16,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w600,
         color: ink,
       ),
       iconTheme: IconThemeData(color: ink),
@@ -284,7 +285,7 @@ ThemeData _finishTheme({
       color: card,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSpace.radius),
         side: BorderSide(color: line),
       ),
       margin: EdgeInsets.zero,
@@ -294,8 +295,10 @@ ThemeData _finishTheme({
         backgroundColor: primary,
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpace.radius),
+        ),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -308,7 +311,7 @@ ThemeData _finishTheme({
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
-          fontSize: 11,
+          fontSize: 11.5,
           fontWeight: FontWeight.w600,
           color: selected ? primary : muted,
         );
@@ -319,21 +322,23 @@ ThemeData _finishTheme({
         }
         return IconThemeData(color: muted, size: 22);
       }),
-      height: 58,
+      height: 64,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: inputFill,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppSpace.radius),
+      ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSpace.radius),
         borderSide: BorderSide(color: line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppSpace.radius),
         borderSide: BorderSide(color: primary, width: 2),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       labelStyle: TextStyle(color: muted),
       hintStyle: TextStyle(color: muted),
       isDense: true,
@@ -348,7 +353,9 @@ ThemeData _finishTheme({
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpace.radius),
+      ),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: card,
@@ -418,7 +425,7 @@ class SoftCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = color ?? context.cardBg;
     final border = context.lineColor;
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(AppSpace.radius);
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(
@@ -526,7 +533,7 @@ class SectionHeader extends StatelessWidget {
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 0.2,
+                        letterSpacing: 0,
                         color: muted,
                       ),
                 ),
@@ -642,8 +649,8 @@ class SchoolHomeHeader extends StatelessWidget {
                         school,
                         style: TextStyle(
                           color: ink,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: -0.2,
                         ),
                         maxLines: 1,

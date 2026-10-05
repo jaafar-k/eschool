@@ -116,7 +116,18 @@ export class ScheduleQueryDto {
   @IsString()
   classGroupId?: string;
 
-  /** Teachers: only sessions for courses they teach */
+  /**
+   * Sessions for a specific teacher (courses they teach + unassigned
+   * slots on classes they own/teach in). Admins may pass any school
+   * teacher; teachers may only pass their own id (or use myCourses).
+   */
+  @IsOptional()
+  @IsString()
+  teacherId?: string;
+
+  /** Teachers: only sessions for courses they teach.
+   *  Omit with no classId → treated as true (own sessions default).
+   *  Set false / pass classId → full section timetable. */
   @IsOptional()
   @IsIn(['true', 'false', '1', '0'])
   myCourses?: string;
