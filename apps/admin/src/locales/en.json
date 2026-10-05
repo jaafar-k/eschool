@@ -19,11 +19,15 @@
     "signOut": "Sign out",
     "activeBranch": "Active branch",
     "branch": "Branch",
-    "orgAdmin": "Organization admin"
+    "orgAdmin": "Organization admin",
+    "groupOverview": "Overview",
+    "groupPeople": "People",
+    "groupTeaching": "Teaching",
+    "groupSchool": "School"
   },
   "login": {
     "title": "eSchool Admin",
-    "subtitle": "Sign in to continue",
+    "subtitle": "Sign in to manage your school",
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",
@@ -67,7 +71,27 @@
     "classes": "Classes",
     "attendanceToday": "Today's attendance sessions",
     "homeworkTomorrow": "Homework due tomorrow",
-    "testsThisWeek": "Tests this week"
+    "testsThisWeek": "Tests this week",
+    "charts": "Insights",
+    "usersByRole": "Users by role",
+    "assignmentsDueThisWeek": "Assignments due this week",
+    "attendanceTrend": "Attendance (last 14 days)",
+    "gradesDistribution": "Grades distribution",
+    "noChartData": "No data yet",
+    "count": "Count",
+    "present": "Present",
+    "absent": "Absent",
+    "late": "Late",
+    "roles": {
+      "ADMIN": "Admins",
+      "TEACHER": "Teachers",
+      "PARENT": "Parents",
+      "STUDENT": "Students"
+    },
+    "assignmentTypes": {
+      "HOMEWORK": "Homework",
+      "TEST": "Tests"
+    }
   },
   "users": {
     "title": "Users",
