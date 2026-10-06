@@ -119,6 +119,9 @@ describe('CoursesService create teacher ownership (H5)', () => {
       orm: {
         ClassRoom: ormModel({ first }),
         Course: ormModel({ create }),
+        User: ormModel({
+          first: vi.fn().mockResolvedValue({ id: 'teacher-9' }),
+        }),
       },
     };
     const service = new CoursesService(prisma as never);

@@ -61,6 +61,7 @@ export class CommentsService {
     return q
       .include('author', (a) => a.select(...authorFields))
       .orderBy((c) => c.createdAt.asc())
+      .limit(200)
       .all();
   }
 
@@ -205,23 +206,23 @@ export class CommentsService {
       .limit(take)
       .all();
 
-    const enriched = await Promise.all(
-      rows.map(async (row) => {
-        const targetLabel = await this.resolveTargetLabel(
-          row.targetType as CommentTargetType,
-          row.targetId,
-        );
-        const blockedHits = findBlockedWords(row.body);
-        return {
-          ...row,
-          targetLabel,
-          blockedHits,
-          hasBlockedLanguage: blockedHits.length > 0,
-        };
-      }),
+    const labelByKey = await this.resolveTargetLabelsBatch(
+      rows.map((r) => ({
+        targetType: r.targetType as CommentTargetType,
+        targetId: r.targetId,
+      })),
     );
 
-    return enriched;
+    return rows.map((row) => {
+      const key = `${row.targetType}:${row.targetId}`;
+      const blockedHits = findBlockedWords(row.body);
+      return {
+        ...row,
+        targetLabel: labelByKey.get(key) ?? row.targetId,
+        blockedHits,
+        hasBlockedLanguage: blockedHits.length > 0,
+      };
+    });
   }
 
   blockedWordsCatalog() {
@@ -242,36 +243,80 @@ export class CommentsService {
     if (!author) throw new NotFoundException('Comment not found');
   }
 
-  private async resolveTargetLabel(
-    targetType: CommentTargetType,
-    targetId: string,
-  ): Promise<string> {
-    if (targetType === CommentTargetType.ASSIGNMENT) {
-      const a = await this.prisma.orm.Assignment.where({ id: targetId })
-        .select('title', 'subject')
-        .first();
-      if (!a) return targetId;
-      return a.subject ? `${a.title} (${a.subject})` : a.title;
+  /** Batch-resolve target labels to avoid N+1 on moderation lists. */
+  private async resolveTargetLabelsBatch(
+    targets: { targetType: CommentTargetType; targetId: string }[],
+  ): Promise<Map<string, string>> {
+    const labels = new Map<string, string>();
+    const assignmentIds = [
+      ...new Set(
+        targets
+          .filter((t) => t.targetType === CommentTargetType.ASSIGNMENT)
+          .map((t) => t.targetId),
+      ),
+    ];
+    const lessonIds = [
+      ...new Set(
+        targets
+          .filter((t) => t.targetType === CommentTargetType.LESSON)
+          .map((t) => t.targetId),
+      ),
+    ];
+    const chapterIds = [
+      ...new Set(
+        targets
+          .filter((t) => t.targetType === CommentTargetType.CHAPTER)
+          .map((t) => t.targetId),
+      ),
+    ];
+
+    if (assignmentIds.length) {
+      const rows = await this.prisma.orm.Assignment.where((a) =>
+        a.id.in(assignmentIds),
+      )
+        .select('id', 'title', 'subject')
+        .all();
+      for (const a of rows) {
+        labels.set(
+          `${CommentTargetType.ASSIGNMENT}:${a.id}`,
+          a.subject ? `${a.title} (${a.subject})` : a.title,
+        );
+      }
     }
-    if (targetType === CommentTargetType.LESSON) {
-      const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
+    if (lessonIds.length) {
+      const rows = await this.prisma.orm.Lesson.where((l) => l.id.in(lessonIds))
         .include('chapter', (ch) =>
           ch.select('title').include('course', (c) => c.select('name')),
         )
-        .select('title')
-        .first();
-      if (!lesson) return targetId;
-      return `${lesson.chapter?.course?.name ?? '?'} · ${lesson.chapter?.title ?? '?'} · ${lesson.title}`;
+        .select('id', 'title')
+        .all();
+      for (const lesson of rows) {
+        labels.set(
+          `${CommentTargetType.LESSON}:${lesson.id}`,
+          `${lesson.chapter?.course?.name ?? '?'} · ${lesson.chapter?.title ?? '?'} · ${lesson.title}`,
+        );
+      }
     }
-    if (targetType === CommentTargetType.CHAPTER) {
-      const ch = await this.prisma.orm.Chapter.where({ id: targetId })
+    if (chapterIds.length) {
+      const rows = await this.prisma.orm.Chapter.where((c) =>
+        c.id.in(chapterIds),
+      )
         .include('course', (c) => c.select('name'))
-        .select('title')
-        .first();
-      if (!ch) return targetId;
-      return `${ch.course?.name ?? '?'} · ${ch.title}`;
+        .select('id', 'title')
+        .all();
+      for (const ch of rows) {
+        labels.set(
+          `${CommentTargetType.CHAPTER}:${ch.id}`,
+          `${ch.course?.name ?? '?'} · ${ch.title}`,
+        );
+      }
     }
-    return targetId;
+
+    for (const t of targets) {
+      const key = `${t.targetType}:${t.targetId}`;
+      if (!labels.has(key)) labels.set(key, t.targetId);
+    }
+    return labels;
   }
 
   private async assertCanAccess(

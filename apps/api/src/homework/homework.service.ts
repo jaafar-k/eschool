@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { and } from '@prisma/orm-sqlite/orm-client';
 import {
   AssignmentType,
   AttachmentTargetType,
@@ -686,13 +687,16 @@ export class HomeworkService {
     const step = await this.prisma.orm.AssignmentStep.first({ id: stepId });
     if (!step) throw new NotFoundException('Step not found');
     await this.assertCanEditAssignment(step.assignmentId, actor);
-    await this.prisma.orm.Attachment.where({
-      targetType: AttachmentTargetType.STEP,
-      targetId: stepId,
-    })
-      .where((a) => a.deletedAt.isNull())
-      .update({ deletedAt: new Date() });
-    await this.prisma.orm.AssignmentStep.where({ id: stepId }).delete();
+    const now = new Date();
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.Attachment.where({
+        targetType: AttachmentTargetType.STEP,
+        targetId: stepId,
+      })
+        .where((a) => a.deletedAt.isNull())
+        .update({ deletedAt: now });
+      await tx.orm.AssignmentStep.where({ id: stepId }).delete();
+    });
     return { ok: true };
   }
 
@@ -852,6 +856,23 @@ export class HomeworkService {
       q = q.where((a) => a.dueAt.gte(today));
     }
 
+    // Apply completion status in the query (before limit) so pages are complete
+    if (studentId && query.status === 'done') {
+      const sid = studentId;
+      q = q.where((a) =>
+        a.completions.some((c) =>
+          and(c.studentId.eq(sid), c.done.eq(asIntBool(true))),
+        ),
+      );
+    } else if (studentId && query.status === 'undone') {
+      const sid = studentId;
+      q = q.where((a) =>
+        a.completions.none((c) =>
+          and(c.studentId.eq(sid), c.done.eq(asIntBool(true))),
+        ),
+      );
+    }
+
     let listQ = q
       .include('class', (cl) =>
         cl
@@ -874,7 +895,7 @@ export class HomeworkService {
       .limit(200)
       .all();
 
-    let mapped = assignments.map((a) => {
+    return assignments.map((a) => {
       const { completions, ...rest } = a as typeof a & {
         completions?: { done: number }[];
       };
@@ -883,14 +904,6 @@ export class HomeworkService {
         done: fromIntBool(completions?.[0]?.done) ?? false,
       };
     });
-
-    if (studentId && query.status === 'done') {
-      mapped = mapped.filter((a) => a.done);
-    } else if (studentId && query.status === 'undone') {
-      mapped = mapped.filter((a) => !a.done);
-    }
-
-    return mapped;
   }
 
   async focus(query: FocusQueryDto, actor: AuthUser) {

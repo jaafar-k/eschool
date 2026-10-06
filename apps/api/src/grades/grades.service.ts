@@ -691,6 +691,21 @@ export class GradesService {
           result.errors.push({ row: rowNum, message: 'score must be a number' });
           continue;
         }
+        if (score < 0 || score > 100) {
+          result.errors.push({
+            row: rowNum,
+            message: 'score must be between 0 and 100',
+          });
+          continue;
+        }
+      }
+
+      if (datedAt && Number.isNaN(new Date(datedAt).getTime())) {
+        result.errors.push({
+          row: rowNum,
+          message: 'datedAt must be a valid date',
+        });
+        continue;
       }
 
       pending.push({

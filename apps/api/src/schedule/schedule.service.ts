@@ -61,7 +61,19 @@ export class ScheduleService {
 
   private bounds(query: ScheduleQueryDto) {
     if (query.from && query.to) {
-      return { start: new Date(query.from), end: new Date(query.to) };
+      const start = new Date(query.from);
+      const end = new Date(query.to);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        throw new BadRequestException('Invalid from/to');
+      }
+      if (end <= start) {
+        throw new BadRequestException('to must be after from');
+      }
+      const maxMs = 62 * 24 * 60 * 60 * 1000;
+      if (end.getTime() - start.getTime() > maxMs) {
+        throw new BadRequestException('Date range cannot exceed 62 days');
+      }
+      return { start, end };
     }
     if (query.date) {
       const start = new Date(query.date);

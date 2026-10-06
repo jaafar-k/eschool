@@ -112,7 +112,13 @@ describe('AuthService login', () => {
     const RefreshToken = makeChain({
       create: vi.fn().mockResolvedValue({}),
     });
-    const service = makeService({ orm: { User, RefreshToken } });
+    const orm = { User, RefreshToken };
+    const service = makeService({
+      orm,
+      transaction: vi.fn(async (fn: (tx: { orm: typeof orm }) => unknown) =>
+        fn({ orm }),
+      ),
+    });
 
     const result = await service.login({
       email: 'User@example.com',
@@ -179,7 +185,13 @@ describe('AuthService refresh', () => {
       delete: vi.fn().mockResolvedValue({}),
       create: vi.fn().mockResolvedValue({}),
     });
-    const service = makeService({ orm: { User, RefreshToken } });
+    const orm = { User, RefreshToken };
+    const service = makeService({
+      orm,
+      transaction: vi.fn(async (fn: (tx: { orm: typeof orm }) => unknown) =>
+        fn({ orm }),
+      ),
+    });
 
     const result = await service.refresh('old-token');
 

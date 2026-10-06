@@ -72,11 +72,18 @@ export class AuthService {
     const refreshToken = randomBytes(48).toString('hex');
     const days = 7;
     const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-    await this.prisma.orm.RefreshToken.create({
-      id: newId(),
-      token: refreshToken,
-      userId: user.id,
-      expiresAt,
+    const now = new Date();
+    // Purge expired tokens so login does not grow RefreshToken unboundedly
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.RefreshToken.where({ userId: user.id })
+        .where((t) => t.expiresAt.lt(now))
+        .delete();
+      await tx.orm.RefreshToken.create({
+        id: newId(),
+        token: refreshToken,
+        userId: user.id,
+        expiresAt,
+      });
     });
     return {
       accessToken,
