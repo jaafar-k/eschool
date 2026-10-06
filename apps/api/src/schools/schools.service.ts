@@ -4,19 +4,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Role } from '../prisma/enums.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
-import { PrismaService } from '../prisma/prisma.service';
-import { AuthUser, sanitizeUser } from '../common/decorators';
-import { isAdminRole } from '../common/roles';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { newId } from '../prisma/ids.js';
+import { AuthUser, sanitizeUser } from '../common/decorators.js';
+import { isAdminRole } from '../common/roles.js';
 import {
   CreateBranchDto,
   SwitchBranchDto,
   UpdateSchoolBrandingDto,
-} from './dto';
-import { UPLOADS_DIR } from '../attachments/attachments.service';
+} from './dto.js';
+import { UPLOADS_DIR } from '../attachments/attachments.service.js';
 
 export const LOGOS_DIR = path.join(UPLOADS_DIR, 'logos');
 
@@ -39,11 +40,18 @@ export class SchoolsService {
     }
   }
 
+  private async schoolWithOrg(id: string) {
+    const school = await this.prisma.orm.School.where({ id })
+      .include('organization', (o) => o.select('id', 'name'))
+      .first();
+    if (!school) throw new NotFoundException('School not found');
+    return school;
+  }
+
   private async actorSchool(actor: AuthUser) {
-    const school = await this.prisma.school.findUnique({
-      where: { id: actor.schoolId },
-      include: { organization: true },
-    });
+    const school = await this.prisma.orm.School.where({ id: actor.schoolId })
+      .include('organization')
+      .first();
     if (!school) throw new NotFoundException('School not found');
     return school;
   }
@@ -52,19 +60,23 @@ export class SchoolsService {
   async listBranches(actor: AuthUser) {
     if (!isAdminRole(actor.role)) throw new ForbiddenException();
     const mine = await this.actorSchool(actor);
-    const branches = await this.prisma.school.findMany({
-      where: { organizationId: mine.organizationId },
-      orderBy: [{ area: 'asc' }, { name: 'asc' }],
-      include: {
-        _count: {
-          select: {
-            users: true,
-            classes: true,
-            classGroups: true,
-          },
-        },
-      },
-    });
+    const rows = await this.prisma.orm.School.where({
+      organizationId: mine.organizationId,
+    })
+      .orderBy([(s) => s.area.asc(), (s) => s.name.asc()])
+      .include('users', (u) => u.count())
+      .include('classes', (c) => c.count())
+      .include('classGroups', (g) => g.count())
+      .all();
+
+    // Preserve Prisma 7 `_count` response shape for clients
+    const branches = rows.map(
+      ({ users, classes, classGroups, ...rest }) => ({
+        ...rest,
+        _count: { users, classes, classGroups },
+      }),
+    );
+
     return {
       organization: {
         id: mine.organization.id,
@@ -76,12 +88,7 @@ export class SchoolsService {
   }
 
   mine(schoolId: string) {
-    return this.prisma.school.findUniqueOrThrow({
-      where: { id: schoolId },
-      include: {
-        organization: { select: { id: true, name: true } },
-      },
-    });
+    return this.schoolWithOrg(schoolId);
   }
 
   async createBranch(actor: AuthUser, dto: CreateBranchDto) {
@@ -92,20 +99,18 @@ export class SchoolsService {
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('name required');
 
-    return this.prisma.school.create({
-      data: {
-        organizationId: mine.organizationId,
-        name,
-        code: dto.code?.trim() || null,
-        area: dto.area?.trim() || null,
-        timezone: dto.timezone?.trim() || mine.timezone || 'UTC',
-        primaryColor: mine.primaryColor,
-        secondaryColor: mine.secondaryColor,
-      },
-      include: {
-        organization: { select: { id: true, name: true } },
-      },
+    const created = await this.prisma.orm.School.create({
+      id: newId(),
+      organizationId: mine.organizationId,
+      name,
+      code: dto.code?.trim() || null,
+      area: dto.area?.trim() || null,
+      timezone: dto.timezone?.trim() || mine.timezone || 'UTC',
+      primaryColor: mine.primaryColor,
+      secondaryColor: mine.secondaryColor,
+      createdAt: new Date(),
     });
+    return this.schoolWithOrg(created.id);
   }
 
   async switchBranch(actor: AuthUser, dto: SwitchBranchDto) {
@@ -113,44 +118,37 @@ export class SchoolsService {
       throw new ForbiddenException('Only organization admins can switch branches');
     }
     const mine = await this.actorSchool(actor);
-    const target = await this.prisma.school.findFirst({
-      where: {
-        id: dto.schoolId,
-        organizationId: mine.organizationId,
-      },
-    });
+    const target = await this.prisma.orm.School.where({
+      id: dto.schoolId,
+      organizationId: mine.organizationId,
+    }).first();
     if (!target) throw new NotFoundException('Branch not found in your organization');
 
-    const user = await this.prisma.user.update({
-      where: { id: actor.id },
-      data: { schoolId: target.id },
+    const user = await this.prisma.orm.User.where({ id: actor.id }).update({
+      schoolId: target.id,
     });
+    if (!user) throw new NotFoundException('User not found');
     return {
       school: await this.mine(target.id),
       user: sanitizeUser(user),
     };
   }
 
-  updateMine(schoolId: string, dto: UpdateSchoolBrandingDto) {
-    return this.prisma.school.update({
-      where: { id: schoolId },
-      data: {
-        ...(dto.name !== undefined ? { name: dto.name } : {}),
-        ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
-        ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl || null } : {}),
-        ...(dto.primaryColor !== undefined
-          ? { primaryColor: dto.primaryColor || null }
-          : {}),
-        ...(dto.secondaryColor !== undefined
-          ? { secondaryColor: dto.secondaryColor || null }
-          : {}),
-        ...(dto.code !== undefined ? { code: dto.code || null } : {}),
-        ...(dto.area !== undefined ? { area: dto.area || null } : {}),
-      },
-      include: {
-        organization: { select: { id: true, name: true } },
-      },
+  async updateMine(schoolId: string, dto: UpdateSchoolBrandingDto) {
+    await this.prisma.orm.School.where({ id: schoolId }).update({
+      ...(dto.name !== undefined ? { name: dto.name } : {}),
+      ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
+      ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl || null } : {}),
+      ...(dto.primaryColor !== undefined
+        ? { primaryColor: dto.primaryColor || null }
+        : {}),
+      ...(dto.secondaryColor !== undefined
+        ? { secondaryColor: dto.secondaryColor || null }
+        : {}),
+      ...(dto.code !== undefined ? { code: dto.code || null } : {}),
+      ...(dto.area !== undefined ? { area: dto.area || null } : {}),
     });
+    return this.schoolWithOrg(schoolId);
   }
 
   private publicLogoPath(storedName: string) {
@@ -186,9 +184,7 @@ export class SchoolsService {
     }
 
     this.ensureLogosDir();
-    const school = await this.prisma.school.findUnique({
-      where: { id: actor.schoolId },
-    });
+    const school = await this.prisma.orm.School.first({ id: actor.schoolId });
     if (!school) throw new NotFoundException('School not found');
 
     const ext =
@@ -206,27 +202,19 @@ export class SchoolsService {
 
     this.tryDeleteManagedLogo(school.logoUrl);
 
-    return this.prisma.school.update({
-      where: { id: actor.schoolId },
-      data: { logoUrl: this.publicLogoPath(storedName) },
-      include: {
-        organization: { select: { id: true, name: true } },
-      },
+    await this.prisma.orm.School.where({ id: actor.schoolId }).update({
+      logoUrl: this.publicLogoPath(storedName),
     });
+    return this.schoolWithOrg(actor.schoolId);
   }
 
   async clearLogo(actor: AuthUser) {
-    const school = await this.prisma.school.findUnique({
-      where: { id: actor.schoolId },
-    });
+    const school = await this.prisma.orm.School.first({ id: actor.schoolId });
     if (!school) throw new NotFoundException('School not found');
     this.tryDeleteManagedLogo(school.logoUrl);
-    return this.prisma.school.update({
-      where: { id: actor.schoolId },
-      data: { logoUrl: null },
-      include: {
-        organization: { select: { id: true, name: true } },
-      },
+    await this.prisma.orm.School.where({ id: actor.schoolId }).update({
+      logoUrl: null,
     });
+    return this.schoolWithOrg(actor.schoolId);
   }
 }

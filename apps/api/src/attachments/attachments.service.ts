@@ -4,18 +4,21 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { or } from '@prisma/orm-sqlite/orm-client';
 import {
   AttachmentTargetType,
   Role,
-} from '@prisma/client';
-import { isAdminRole } from '../common/roles';
+} from '../prisma/enums.js';
+import { isAdminRole } from '../common/roles.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
-import { PrismaService } from '../prisma/prisma.service';
-import { AuthUser } from '../common/decorators';
-import { teacherOwnsClassOrCourse } from '../common/teacher-access';
-import { UploadAttachmentDto } from './dto';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { newId } from '../prisma/ids.js';
+import { asIntBool } from '../prisma/dates.js';
+import { classIdsForSchool } from '../prisma/query-helpers.js';
+import { AuthUser } from '../common/decorators.js';
+import { UploadAttachmentDto } from './dto.js';
 
 export const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
 
@@ -74,6 +77,8 @@ const DANGEROUS_EXT = new Set([
   '.wasm',
 ]);
 
+const authorFields = ['id', 'firstName', 'lastName', 'role'] as const;
+
 @Injectable()
 export class AttachmentsService {
   constructor(private prisma: PrismaService) {}
@@ -84,24 +89,20 @@ export class AttachmentsService {
     }
   }
 
-  private authorSelect = {
-    id: true,
-    firstName: true,
-    lastName: true,
-    role: true,
-  } as const;
-
   async list(
     targetType: AttachmentTargetType,
     targetId: string,
     actor: AuthUser,
   ) {
     await this.assertCanView(targetType, targetId, actor);
-    return this.prisma.attachment.findMany({
-      where: { targetType, targetId, deletedAt: null },
-      include: { uploader: { select: this.authorSelect } },
-      orderBy: { createdAt: 'asc' },
-    });
+    return this.prisma.orm.Attachment.where({
+      targetType,
+      targetId,
+    })
+      .where((a) => a.deletedAt.isNull())
+      .include('uploader', (u) => u.select(...authorFields))
+      .orderBy((a) => a.createdAt.asc())
+      .all();
   }
 
   /** Reject dangerous / spoofed uploads before writing to disk. */
@@ -146,26 +147,33 @@ export class AttachmentsService {
     const dest = path.join(UPLOADS_DIR, storedName);
     fs.writeFileSync(dest, file.buffer);
 
-    return this.prisma.attachment.create({
-      data: {
-        targetType,
-        targetId: targetId!,
-        filename: file.originalname || storedName,
-        storedName,
-        mimeType: file.mimetype || 'application/octet-stream',
-        size: file.size,
-        uploaderId: actor.id,
-      },
-      include: { uploader: { select: this.authorSelect } },
+    const created = await this.prisma.orm.Attachment.create({
+      id: newId(),
+      targetType,
+      targetId: targetId!,
+      filename: file.originalname || storedName,
+      storedName,
+      mimeType: file.mimetype || 'application/octet-stream',
+      size: file.size,
+      uploaderId: actor.id,
     });
+    const row = await this.prisma.orm.Attachment.where({ id: created.id })
+      .include('uploader', (u) => u.select(...authorFields))
+      .first();
+    if (!row) throw new NotFoundException('Attachment not found');
+    return row;
   }
 
   async download(id: string, actor: AuthUser) {
-    const att = await this.prisma.attachment.findFirst({
-      where: { id, deletedAt: null },
-    });
+    const att = await this.prisma.orm.Attachment.where({ id })
+      .where((a) => a.deletedAt.isNull())
+      .first();
     if (!att) throw new NotFoundException('Attachment not found');
-    await this.assertCanView(att.targetType, att.targetId, actor);
+    await this.assertCanView(
+      att.targetType as AttachmentTargetType,
+      att.targetId,
+      actor,
+    );
     const filePath = path.join(UPLOADS_DIR, att.storedName);
     if (!fs.existsSync(filePath)) {
       throw new NotFoundException('File missing on disk');
@@ -174,11 +182,18 @@ export class AttachmentsService {
   }
 
   async remove(id: string, actor: AuthUser) {
-    const att = await this.prisma.attachment.findFirst({
-      where: { id, deletedAt: null },
-    });
+    const att = await this.prisma.orm.Attachment.where({ id })
+      .where((a) => a.deletedAt.isNull())
+      .first();
     if (!att) throw new NotFoundException('Attachment not found');
-    await this.assertCanDelete(att, actor);
+    await this.assertCanDelete(
+      {
+        uploaderId: att.uploaderId,
+        targetType: att.targetType as AttachmentTargetType,
+        targetId: att.targetId,
+      },
+      actor,
+    );
 
     const filePath = path.join(UPLOADS_DIR, att.storedName);
     if (fs.existsSync(filePath)) {
@@ -189,9 +204,8 @@ export class AttachmentsService {
       }
     }
 
-    return this.prisma.attachment.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    return this.prisma.orm.Attachment.where({ id }).update({
+      deletedAt: new Date(),
     });
   }
 
@@ -201,38 +215,38 @@ export class AttachmentsService {
     targetId: string,
   ): Promise<string | null> {
     if (targetType === 'LESSON') {
-      const lesson = await this.prisma.lesson.findFirst({
-        where: { id: targetId },
-        include: { chapter: { include: { course: true } } },
-      });
-      return lesson?.chapter.course.classId ?? null;
+      const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
+        .include('chapter', (ch) => ch.include('course'))
+        .first();
+      return lesson?.chapter?.course?.classId ?? null;
     }
     if (targetType === 'ASSIGNMENT') {
-      const a = await this.prisma.assignment.findFirst({
-        where: { id: targetId },
-      });
+      const a = await this.prisma.orm.Assignment.where({
+        id: targetId,
+      }).first();
       return a?.classId ?? null;
     }
     if (targetType === 'CHAPTER') {
-      const ch = await this.prisma.chapter.findFirst({
-        where: { id: targetId },
-        include: { course: true },
-      });
-      return ch?.course.classId ?? null;
+      const ch = await this.prisma.orm.Chapter.where({ id: targetId })
+        .include('course')
+        .first();
+      return ch?.course?.classId ?? null;
     }
     if (targetType === 'SUBMISSION') {
-      const completion = await this.prisma.assignmentCompletion.findFirst({
-        where: { id: targetId },
-        include: { assignment: true },
-      });
-      return completion?.assignment.classId ?? null;
+      const completion = await this.prisma.orm.AssignmentCompletion.where({
+        id: targetId,
+      })
+        .include('assignment')
+        .first();
+      return completion?.assignment?.classId ?? null;
     }
     if (targetType === 'STEP') {
-      const step = await this.prisma.assignmentStep.findFirst({
-        where: { id: targetId },
-        include: { assignment: true },
-      });
-      return step?.assignment.classId ?? null;
+      const step = await this.prisma.orm.AssignmentStep.where({
+        id: targetId,
+      })
+        .include('assignment')
+        .first();
+      return step?.assignment?.classId ?? null;
     }
     return null;
   }
@@ -245,9 +259,15 @@ export class AttachmentsService {
     if (!assignmentId) {
       throw new ForbiddenException('assignmentId required for submissions');
     }
-    const assignment = await this.prisma.assignment.findFirst({
-      where: { id: assignmentId, class: { schoolId: actor.schoolId } },
-    });
+    const schoolClassIds = await classIdsForSchool(this.prisma, actor.schoolId);
+    if (schoolClassIds.length === 0) {
+      throw new NotFoundException('Assignment not found');
+    }
+    const assignment = await this.prisma.orm.Assignment.where({
+      id: assignmentId,
+    })
+      .where((a) => a.classId.in(schoolClassIds))
+      .first();
     if (!assignment) throw new NotFoundException('Assignment not found');
 
     let studentId = dto.studentId;
@@ -256,24 +276,27 @@ export class AttachmentsService {
       await this.assertEnrolled(actor.id, assignment.classId);
     } else if (actor.role === Role.PARENT) {
       if (!dto.studentId) throw new ForbiddenException('studentId required');
-      const link = await this.prisma.parentLink.findUnique({
-        where: {
-          parentId_childId: { parentId: actor.id, childId: dto.studentId },
-        },
-      });
+      const link = await this.prisma.orm.ParentLink.where({
+        parentId: actor.id,
+        childId: dto.studentId,
+      }).first();
       if (!link) throw new ForbiddenException('Not your child');
       studentId = dto.studentId;
       await this.assertEnrolled(studentId, assignment.classId);
     } else if (actor.role === Role.TEACHER || isAdminRole(actor.role)) {
       if (!dto.studentId) throw new ForbiddenException('studentId required');
       if (actor.role === Role.TEACHER) {
-        const cls = await this.prisma.classRoom.findFirst({
-          where: {
-            id: assignment.classId,
-            schoolId: actor.schoolId,
-            ...teacherOwnsClassOrCourse(actor.id),
-          },
-        });
+        const cls = await this.prisma.orm.ClassRoom.where({
+          id: assignment.classId,
+          schoolId: actor.schoolId,
+        })
+          .where((c) =>
+            or(
+              c.teacherId.eq(actor.id),
+              c.courses.some((course) => course.teacherId.eq(actor.id)),
+            ),
+          )
+          .first();
         if (!cls) throw new ForbiddenException('Not your class');
       }
       studentId = dto.studentId;
@@ -281,19 +304,17 @@ export class AttachmentsService {
       throw new ForbiddenException();
     }
 
-    const completion = await this.prisma.assignmentCompletion.upsert({
-      where: {
-        assignmentId_studentId: {
-          assignmentId: assignment.id,
-          studentId: studentId!,
-        },
-      },
-      create: {
-        assignmentId: assignment.id,
-        studentId: studentId!,
-        done: false,
-      },
-      update: {},
+    const existing = await this.prisma.orm.AssignmentCompletion.where({
+      assignmentId: assignment.id,
+      studentId: studentId!,
+    }).first();
+    if (existing) return existing.id;
+
+    const completion = await this.prisma.orm.AssignmentCompletion.create({
+      id: newId(),
+      assignmentId: assignment.id,
+      studentId: studentId!,
+      done: asIntBool(false),
     });
     return completion.id;
   }
@@ -323,10 +344,9 @@ export class AttachmentsService {
   }
 
   private async assertCanEditStep(stepId: string, actor: AuthUser) {
-    const step = await this.prisma.assignmentStep.findFirst({
-      where: { id: stepId },
-      include: { assignment: true },
-    });
+    const step = await this.prisma.orm.AssignmentStep.where({ id: stepId })
+      .include('assignment')
+      .first();
     if (!step) throw new NotFoundException('Step not found');
     await this.assertCanEditAssignment(step.assignmentId, actor);
   }
@@ -337,11 +357,17 @@ export class AttachmentsService {
     actor: AuthUser,
   ) {
     if (targetType === AttachmentTargetType.SUBMISSION) {
-      const completion = await this.prisma.assignmentCompletion.findFirst({
-        where: { id: targetId },
-        include: { assignment: { include: { class: true } } },
-      });
-      if (!completion || completion.assignment.class.schoolId !== actor.schoolId) {
+      const completion = await this.prisma.orm.AssignmentCompletion.where({
+        id: targetId,
+      })
+        .include('assignment', (a) => a.include('class'))
+        .first();
+      if (
+        !completion ||
+        !completion.assignment ||
+        !completion.assignment.class ||
+        completion.assignment.class.schoolId !== actor.schoolId
+      ) {
         throw new NotFoundException('Submission not found');
       }
       if (actor.role === Role.STUDENT) {
@@ -351,25 +377,25 @@ export class AttachmentsService {
         return;
       }
       if (actor.role === Role.PARENT) {
-        const link = await this.prisma.parentLink.findUnique({
-          where: {
-            parentId_childId: {
-              parentId: actor.id,
-              childId: completion.studentId,
-            },
-          },
-        });
+        const link = await this.prisma.orm.ParentLink.where({
+          parentId: actor.id,
+          childId: completion.studentId,
+        }).first();
         if (!link) throw new ForbiddenException();
         return;
       }
       if (actor.role === Role.TEACHER) {
-        const cls = await this.prisma.classRoom.findFirst({
-          where: {
-            id: completion.assignment.classId,
-            schoolId: actor.schoolId,
-            ...teacherOwnsClassOrCourse(actor.id),
-          },
-        });
+        const cls = await this.prisma.orm.ClassRoom.where({
+          id: completion.assignment.classId,
+          schoolId: actor.schoolId,
+        })
+          .where((c) =>
+            or(
+              c.teacherId.eq(actor.id),
+              c.courses.some((course) => course.teacherId.eq(actor.id)),
+            ),
+          )
+          .first();
         if (!cls) throw new ForbiddenException();
         return;
       }
@@ -423,14 +449,16 @@ export class AttachmentsService {
   }
 
   private async assertCanEditLesson(lessonId: string, actor: AuthUser) {
-    const lesson = await this.prisma.lesson.findFirst({
-      where: {
-        id: lessonId,
-        chapter: { course: { class: { schoolId: actor.schoolId } } },
-      },
-      include: { chapter: { include: { course: true } } },
-    });
-    if (!lesson) throw new NotFoundException('Lesson not found');
+    const lesson = await this.prisma.orm.Lesson.where({ id: lessonId })
+      .include('chapter', (ch) => ch.include('course', (c) => c.include('class')))
+      .first();
+    if (
+      !lesson ||
+      !lesson.chapter?.course?.class ||
+      lesson.chapter.course.class.schoolId !== actor.schoolId
+    ) {
+      throw new NotFoundException('Lesson not found');
+    }
     if (
       actor.role === Role.TEACHER &&
       lesson.chapter.course.teacherId !== actor.id
@@ -440,37 +468,50 @@ export class AttachmentsService {
   }
 
   private async assertCanEditAssignment(assignmentId: string, actor: AuthUser) {
-    const a = await this.prisma.assignment.findFirst({
-      where: { id: assignmentId, class: { schoolId: actor.schoolId } },
-    });
+    const schoolClassIds = await classIdsForSchool(this.prisma, actor.schoolId);
+    if (schoolClassIds.length === 0) {
+      throw new NotFoundException('Assignment not found');
+    }
+    const a = await this.prisma.orm.Assignment.where({ id: assignmentId })
+      .where((asg) => asg.classId.in(schoolClassIds))
+      .first();
     if (!a) throw new NotFoundException('Assignment not found');
     if (actor.role === Role.TEACHER) {
-      const cls = await this.prisma.classRoom.findFirst({
-        where: {
-          id: a.classId,
-          schoolId: actor.schoolId,
-          ...teacherOwnsClassOrCourse(actor.id),
-        },
-      });
+      const cls = await this.prisma.orm.ClassRoom.where({
+        id: a.classId,
+        schoolId: actor.schoolId,
+      })
+        .where((c) =>
+          or(
+            c.teacherId.eq(actor.id),
+            c.courses.some((course) => course.teacherId.eq(actor.id)),
+          ),
+        )
+        .first();
       if (!cls) throw new ForbiddenException('Not your class');
     }
   }
 
   private async assertClassAccess(classId: string, actor: AuthUser) {
-    const cls = await this.prisma.classRoom.findFirst({
-      where: { id: classId, schoolId: actor.schoolId },
-    });
+    const cls = await this.prisma.orm.ClassRoom.where({
+      id: classId,
+      schoolId: actor.schoolId,
+    }).first();
     if (!cls) throw new NotFoundException('Class not found');
 
     if (isAdminRole(actor.role)) return;
     if (actor.role === Role.TEACHER) {
-      const owned = await this.prisma.classRoom.findFirst({
-        where: {
-          id: classId,
-          schoolId: actor.schoolId,
-          ...teacherOwnsClassOrCourse(actor.id),
-        },
-      });
+      const owned = await this.prisma.orm.ClassRoom.where({
+        id: classId,
+        schoolId: actor.schoolId,
+      })
+        .where((c) =>
+          or(
+            c.teacherId.eq(actor.id),
+            c.courses.some((course) => course.teacherId.eq(actor.id)),
+          ),
+        )
+        .first();
       if (!owned) throw new ForbiddenException();
       return;
     }
@@ -479,14 +520,15 @@ export class AttachmentsService {
       return;
     }
     if (actor.role === Role.PARENT) {
-      const links = await this.prisma.parentLink.findMany({
-        where: { parentId: actor.id },
-        select: { childId: true },
-      });
+      const links = await this.prisma.orm.ParentLink.where({
+        parentId: actor.id,
+      })
+        .select('childId')
+        .all();
       const childIds = links.map((l) => l.childId);
-      const enrollment = await this.prisma.enrollment.findFirst({
-        where: { classId, studentId: { in: childIds } },
-      });
+      const enrollment = await this.prisma.orm.Enrollment.where({ classId })
+        .where((e) => e.studentId.in(childIds.length ? childIds : ['__none__']))
+        .first();
       if (!enrollment) throw new ForbiddenException();
       return;
     }
@@ -494,9 +536,10 @@ export class AttachmentsService {
   }
 
   private async assertEnrolled(studentId: string, classId: string) {
-    const e = await this.prisma.enrollment.findUnique({
-      where: { classId_studentId: { classId, studentId } },
-    });
+    const e = await this.prisma.orm.Enrollment.where({
+      classId,
+      studentId,
+    }).first();
     if (!e) throw new ForbiddenException('Not enrolled');
   }
 }

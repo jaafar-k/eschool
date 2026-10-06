@@ -9,17 +9,17 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { AnnouncementsService } from './announcements.service';
+import { Role } from '../prisma/enums.js';
+import { AnnouncementsService } from './announcements.service.js';
 import {
   AnnouncementQueryDto,
   CreateAnnouncementDto,
   UpdateAnnouncementDto,
-} from './dto';
-import { BulkIdsDto } from '../common/bulk-ids.dto';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+} from './dto.js';
+import { BulkIdsDto } from '../common/bulk-ids.dto.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 
 @Controller('announcements')
 @UseGuards(JwtAuthGuard, RolesGuard)

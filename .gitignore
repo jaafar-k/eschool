@@ -12,6 +12,7 @@ apps/mobile/build/
 apps/mobile/.flutter-plugins-dependencies
 apps/admin/dist/
 apps/api/dist/
+apps/api/src/generated/
 
 apps/api/prisma/dev.db
 apps/api/prisma/dev.db-journal

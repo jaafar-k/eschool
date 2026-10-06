@@ -1,7 +1,30 @@
 import { NotFoundException } from '@nestjs/common';
-import { CommentTargetType, Role } from '@prisma/client';
-import { CommentsService } from './comments.service';
-import { AuthUser } from '../common/decorators';
+import { CommentTargetType, Role } from '../prisma/enums.js';
+import { CommentsService } from './comments.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+function makeChain(terminals: Record<string, unknown> = {}) {
+  const chain: Record<string, unknown> = {};
+  const self = () => chain;
+  for (const m of [
+    'where',
+    'include',
+    'select',
+    'orderBy',
+    'limit',
+    'groupBy',
+  ]) {
+    chain[m] = vi.fn(self);
+  }
+  chain.first = vi.fn().mockResolvedValue(null);
+  chain.firstOrThrow = vi.fn().mockResolvedValue(null);
+  chain.all = vi.fn().mockResolvedValue([]);
+  chain.create = vi.fn().mockResolvedValue({});
+  chain.update = vi.fn().mockResolvedValue({});
+  chain.delete = vi.fn().mockResolvedValue({});
+  Object.assign(chain, terminals);
+  return chain;
+}
 
 describe('CommentsService admin mutation school scoping (H6)', () => {
   const adminA: AuthUser = {
@@ -14,22 +37,27 @@ describe('CommentsService admin mutation school scoping (H6)', () => {
   };
 
   it('rejects admin update when comment target is in another school', async () => {
+    const comment = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'c1',
+        authorId: 'user-b',
+        targetType: CommentTargetType.ASSIGNMENT,
+        targetId: 'asg-b',
+        body: 'hi',
+      }),
+      update: vi.fn(),
+    });
+    const assignment = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'asg-b', classId: 'class-b' }),
+    });
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue(null),
+    });
     const prisma = {
-      comment: {
-        findUnique: jest.fn().mockResolvedValue({
-          id: 'c1',
-          authorId: 'user-b',
-          targetType: CommentTargetType.ASSIGNMENT,
-          targetId: 'asg-b',
-          body: 'hi',
-        }),
-        update: jest.fn(),
-      },
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'asg-b', classId: 'class-b' }),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue(null),
+      orm: {
+        Comment: comment,
+        Assignment: assignment,
+        ClassRoom: classRoom,
       },
     };
     const service = new CommentsService(prisma as never);
@@ -38,26 +66,31 @@ describe('CommentsService admin mutation school scoping (H6)', () => {
       service.update('c1', { body: 'edited' }, adminA),
     ).rejects.toBeInstanceOf(NotFoundException);
 
-    expect(prisma.comment.update).not.toHaveBeenCalled();
+    expect(comment.update).not.toHaveBeenCalled();
   });
 
   it('rejects admin delete when comment target is in another school', async () => {
+    const comment = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'c1',
+        authorId: 'user-b',
+        targetType: CommentTargetType.ASSIGNMENT,
+        targetId: 'asg-b',
+        body: 'hi',
+      }),
+      delete: vi.fn(),
+    });
+    const assignment = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'asg-b', classId: 'class-b' }),
+    });
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue(null),
+    });
     const prisma = {
-      comment: {
-        findUnique: jest.fn().mockResolvedValue({
-          id: 'c1',
-          authorId: 'user-b',
-          targetType: CommentTargetType.ASSIGNMENT,
-          targetId: 'asg-b',
-          body: 'hi',
-        }),
-        delete: jest.fn(),
-      },
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'asg-b', classId: 'class-b' }),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue(null),
+      orm: {
+        Comment: comment,
+        Assignment: assignment,
+        ClassRoom: classRoom,
       },
     };
     const service = new CommentsService(prisma as never);
@@ -65,36 +98,49 @@ describe('CommentsService admin mutation school scoping (H6)', () => {
     await expect(service.remove('c1', adminA)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    expect(prisma.comment.delete).not.toHaveBeenCalled();
+    expect(comment.delete).not.toHaveBeenCalled();
   });
 
   it('allows admin update when comment target is in their school', async () => {
+    const comment = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'c1',
+        authorId: 'user-a',
+        targetType: CommentTargetType.ASSIGNMENT,
+        targetId: 'asg-a',
+        body: 'hi',
+      }),
+      update: vi.fn().mockResolvedValue({}),
+      firstOrThrow: vi.fn().mockResolvedValue({
+        id: 'c1',
+        body: 'edited',
+        author: {
+          id: 'user-a',
+          firstName: 'U',
+          lastName: 'A',
+          role: Role.STUDENT,
+        },
+      }),
+    });
+    const assignment = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'asg-a', classId: 'class-a' }),
+    });
+    const classRoom = makeChain({
+      first: vi
+        .fn()
+        .mockResolvedValue({ id: 'class-a', schoolId: 'school-a' }),
+    });
     const prisma = {
-      comment: {
-        findUnique: jest.fn().mockResolvedValue({
-          id: 'c1',
-          authorId: 'user-a',
-          targetType: CommentTargetType.ASSIGNMENT,
-          targetId: 'asg-a',
-          body: 'hi',
-        }),
-        update: jest.fn().mockResolvedValue({
-          id: 'c1',
-          body: 'edited',
-          author: { id: 'user-a', firstName: 'U', lastName: 'A', role: Role.STUDENT },
-        }),
-      },
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'asg-a', classId: 'class-a' }),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-a', schoolId: 'school-a' }),
+      orm: {
+        Comment: comment,
+        Assignment: assignment,
+        ClassRoom: classRoom,
       },
     };
     const service = new CommentsService(prisma as never);
 
     await service.update('c1', { body: 'edited' }, adminA);
 
-    expect(prisma.comment.update).toHaveBeenCalled();
+    expect(comment.update).toHaveBeenCalled();
   });
 });

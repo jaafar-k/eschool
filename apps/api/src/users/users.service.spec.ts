@@ -1,7 +1,27 @@
 import { ForbiddenException } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { UsersService } from './users.service';
-import { AuthUser } from '../common/decorators';
+import { Role } from '../prisma/enums.js';
+import { UsersService } from './users.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+/** Chainable mock for Prisma 8 `orm.Model` collections. */
+function mockModel(terminal: {
+  first?: unknown;
+  all?: unknown;
+  create?: unknown;
+  update?: unknown;
+}) {
+  const api: Record<string, unknown> = {};
+  const self = () => api;
+  for (const m of ['where', 'include', 'orderBy', 'select', 'limit']) {
+    api[m] = vi.fn(self);
+  }
+  api.first = vi.fn().mockResolvedValue(terminal.first ?? null);
+  api.all = vi.fn().mockResolvedValue(terminal.all ?? []);
+  api.create = vi.fn().mockResolvedValue(terminal.create ?? {});
+  api.update = vi.fn().mockResolvedValue(terminal.update ?? {});
+  api.delete = vi.fn().mockResolvedValue(undefined);
+  return api;
+}
 
 describe('UsersService create school scoping (H3)', () => {
   const admin: AuthUser = {
@@ -13,19 +33,15 @@ describe('UsersService create school scoping (H3)', () => {
     lastName: 'Min',
   };
 
-  const audit = { log: jest.fn() };
+  const audit = { log: vi.fn() };
 
   beforeEach(() => {
     audit.log.mockReset();
   });
 
   it('rejects create when dto.schoolId differs from actor.schoolId', async () => {
-    const prisma = {
-      user: {
-        findUnique: jest.fn(),
-        create: jest.fn(),
-      },
-    };
+    const User = mockModel({});
+    const prisma = { orm: { User } };
     const service = new UsersService(prisma as never, audit as never);
 
     await expect(
@@ -42,7 +58,7 @@ describe('UsersService create school scoping (H3)', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(User.create).not.toHaveBeenCalled();
   });
 
   it('forces actor.schoolId when creating a user', async () => {
@@ -57,12 +73,8 @@ describe('UsersService create school scoping (H3)', () => {
       schoolId: 'school-a',
       deletedAt: null,
     };
-    const prisma = {
-      user: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue(created),
-      },
-    };
+    const User = mockModel({ first: null, create: created });
+    const prisma = { orm: { User } };
     const service = new UsersService(prisma as never, audit as never);
 
     await service.create(
@@ -76,20 +88,14 @@ describe('UsersService create school scoping (H3)', () => {
       admin,
     );
 
-    expect(prisma.user.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ schoolId: 'school-a' }),
-      }),
+    expect(User.create).toHaveBeenCalledWith(
+      expect.objectContaining({ schoolId: 'school-a' }),
     );
   });
 
   it('blocks school ADMIN from creating ORG_ADMIN', async () => {
-    const prisma = {
-      user: {
-        findUnique: jest.fn(),
-        create: jest.fn(),
-      },
-    };
+    const User = mockModel({});
+    const prisma = { orm: { User } };
     const service = new UsersService(prisma as never, audit as never);
 
     await expect(
@@ -105,7 +111,7 @@ describe('UsersService create school scoping (H3)', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(User.create).not.toHaveBeenCalled();
   });
 
   it('allows ORG_ADMIN to create ORG_ADMIN', async () => {
@@ -121,12 +127,8 @@ describe('UsersService create school scoping (H3)', () => {
       schoolId: 'school-a',
       deletedAt: null,
     };
-    const prisma = {
-      user: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue(created),
-      },
-    };
+    const User = mockModel({ first: null, create: created });
+    const prisma = { orm: { User } };
     const service = new UsersService(prisma as never, audit as never);
 
     await service.create(
@@ -140,6 +142,6 @@ describe('UsersService create school scoping (H3)', () => {
       orgAdmin,
     );
 
-    expect(prisma.user.create).toHaveBeenCalled();
+    expect(User.create).toHaveBeenCalled();
   });
 });

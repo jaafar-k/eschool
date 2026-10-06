@@ -5,10 +5,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role, ScheduleSessionKind } from '@prisma/client';
-import { isAdminRole } from '../common/roles';
-import { PrismaService } from '../prisma/prisma.service';
-import { AuthUser } from '../common/decorators';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
+import { Role, ScheduleSessionKind } from '../prisma/enums.js';
+import { isAdminRole } from '../common/roles.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { newId } from '../prisma/ids.js';
+import {
+  classIdsForSchool,
+  classIdsOwnedByTeacher,
+} from '../prisma/query-helpers.js';
+import { AuthUser } from '../common/decorators.js';
+import { teacherOwnsClassRoom } from '../common/teacher-access.js';
 import {
   CreateHolidayDto,
   CreateSessionDto,
@@ -16,12 +23,7 @@ import {
   ScheduleQueryDto,
   UpdateHolidayDto,
   UpdateSessionDto,
-} from './dto';
-import { teacherOwnsClassOrCourse } from '../common/teacher-access';
-
-const holidayInclude = {
-  class: { select: { id: true, name: true } },
-} as const;
+} from './dto.js';
 
 /** YYYY-MM-DD → UTC midnight. */
 function utcDay(ymd: string) {
@@ -39,18 +41,6 @@ function assertRange(startsAt: Date, endsAt: Date) {
   }
 }
 
-const sessionInclude = {
-  class: {
-    select: {
-      id: true,
-      name: true,
-      sectionCode: true,
-      group: { select: { id: true, name: true } },
-    },
-  },
-  course: { select: { id: true, name: true } },
-} as const;
-
 @Injectable()
 export class ScheduleService {
   constructor(private prisma: PrismaService) {}
@@ -59,11 +49,10 @@ export class ScheduleService {
     if (actor.role === Role.STUDENT) return actor.id;
     if (actor.role === Role.PARENT) {
       if (!childId) throw new ForbiddenException('childId required');
-      const link = await this.prisma.parentLink.findUnique({
-        where: {
-          parentId_childId: { parentId: actor.id, childId },
-        },
-      });
+      const link = await this.prisma.orm.ParentLink.where({
+        parentId: actor.id,
+        childId,
+      }).first();
       if (!link) throw new ForbiddenException('Not your child');
       return childId;
     }
@@ -97,28 +86,26 @@ export class ScheduleService {
   }
 
   private async assertCanEditClass(classId: string, actor: AuthUser) {
-    const cls = await this.prisma.classRoom.findFirst({
-      where: {
-        id: classId,
-        schoolId: actor.schoolId,
-        deletedAt: null,
-        ...(actor.role === Role.TEACHER
-          ? teacherOwnsClassOrCourse(actor.id)
-          : {}),
-      },
-    });
+    let q = this.prisma.orm.ClassRoom.where({
+      id: classId,
+      schoolId: actor.schoolId,
+    }).where((c) => c.deletedAt.isNull());
+    if (actor.role === Role.TEACHER) {
+      q = q.where(teacherOwnsClassRoom(actor.id));
+    }
+    const cls = await q.first();
     if (!cls) throw new ForbiddenException('Class not found');
     return cls;
   }
 
   private async assertCanEditSession(id: string, actor: AuthUser) {
-    const existing = await this.prisma.scheduleSession.findFirst({
-      where: {
-        id,
-        deletedAt: null,
-        class: { schoolId: actor.schoolId, deletedAt: null },
-      },
-    });
+    const schoolClassIds = await classIdsForSchool(this.prisma, actor.schoolId);
+    const existing = await this.prisma.orm.ScheduleSession.where({ id })
+      .where((s) => s.deletedAt.isNull())
+      .where((s) =>
+        s.classId.in(schoolClassIds.length ? schoolClassIds : ['__none__']),
+      )
+      .first();
     if (!existing) throw new NotFoundException('Session not found');
     if (actor.role === Role.TEACHER) {
       await this.assertCanEditClass(existing.classId, actor);
@@ -128,53 +115,53 @@ export class ScheduleService {
     return existing;
   }
 
+  private async requireSession(id: string) {
+    const row = await this.fetchSession(id).first();
+    if (!row) throw new NotFoundException('Session not found');
+    return row;
+  }
+
+  private async requireHoliday(id: string) {
+    const row = await this.prisma.orm.ScheduleHoliday.where({ id })
+      .include('class', (c) => c.select('id', 'name'))
+      .first();
+    if (!row) throw new NotFoundException('Holiday not found');
+    return row;
+  }
+
+  private fetchSession(id: string) {
+    return this.prisma.orm.ScheduleSession.where({ id })
+      .include('class', (c) =>
+        c
+          .select('id', 'name', 'sectionCode')
+          .include('group', (g) => g.select('id', 'name')),
+      )
+      .include('course', (course) => course.select('id', 'name'));
+  }
+
   async list(query: ScheduleQueryDto, actor: AuthUser) {
     const { start, end } = this.bounds(query);
 
-    const where: Record<string, unknown> = {
-      deletedAt: null,
-      startsAt: { gte: start, lt: end },
-      ...(query.kind === 'all'
-        ? {}
-        : { kind: query.kind ?? ScheduleSessionKind.LESSON }),
-    };
-
+    let classIds: string[] | null = null;
     if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
       const studentId = await this.resolveStudentId(actor, query.childId);
-      const enrollments = await this.prisma.enrollment.findMany({
-        where: { studentId: studentId! },
-        select: { classId: true },
-      });
-      const classIds = enrollments.map((e) => e.classId);
-      where.classId = { in: classIds.length ? classIds : ['__none__'] };
-    } else if (actor.role === Role.TEACHER) {
-      where.class = {
-        schoolId: actor.schoolId,
-        deletedAt: null,
-        ...teacherOwnsClassOrCourse(actor.id),
-      };
-    } else {
-      where.class = { schoolId: actor.schoolId, deletedAt: null };
+      const enrollments = await this.prisma.orm.Enrollment.where({
+        studentId: studentId!,
+      })
+        .select('classId')
+        .all();
+      classIds = enrollments.map((e) => e.classId);
     }
 
     if (query.classId) {
       if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
-        const allowed = where.classId as { in: string[] } | undefined;
-        if (!allowed?.in?.includes(query.classId)) {
+        if (!classIds?.includes(query.classId)) {
           throw new ForbiddenException('Not enrolled in this class');
         }
       } else if (actor.role === Role.TEACHER) {
         await this.assertCanEditClass(query.classId, actor);
       }
-      where.classId = query.classId;
-    }
-    if (query.classGroupId) {
-      where.class = {
-        ...(typeof where.class === 'object' && where.class !== null
-          ? (where.class as object)
-          : { schoolId: actor.schoolId, deletedAt: null }),
-        groupId: query.classGroupId,
-      };
+      classIds = [query.classId];
     }
 
     // Teachers default to their own course sessions across all sections they
@@ -199,15 +186,14 @@ export class ScheduleService {
         throw new ForbiddenException('teacherId not allowed');
       }
       if (actor.role === Role.ADMIN || actor.role === Role.TEACHER) {
-        const teacher = await this.prisma.user.findFirst({
-          where: {
-            id: query.teacherId,
-            schoolId: actor.schoolId,
-            role: Role.TEACHER,
-            deletedAt: null,
-          },
-          select: { id: true },
-        });
+        const teacher = await this.prisma.orm.User.where({
+          id: query.teacherId,
+          schoolId: actor.schoolId,
+          role: Role.TEACHER,
+        })
+          .where((u) => u.deletedAt.isNull())
+          .select('id')
+          .first();
         if (!teacher) throw new NotFoundException('Teacher not found');
         filterTeacherId = teacher.id;
       }
@@ -215,35 +201,84 @@ export class ScheduleService {
       filterTeacherId = actor.id;
     }
 
-    if (filterTeacherId) {
-      where.OR = [
-        { course: { teacherId: filterTeacherId, deletedAt: null } },
-        // Homeroom / unassigned slots on classes they own or teach in.
-        {
-          AND: [
-            { courseId: null },
-            {
-              class: {
-                OR: [
-                  { teacherId: filterTeacherId },
-                  {
-                    courses: {
-                      some: { teacherId: filterTeacherId, deletedAt: null },
-                    },
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      ];
+    let chain = this.prisma.orm.ScheduleSession.where((s) =>
+      s.deletedAt.isNull(),
+    )
+      .where((s) => s.startsAt.gte(start))
+      .where((s) => s.startsAt.lt(end));
+
+    if (query.kind !== 'all') {
+      const kind = query.kind ?? ScheduleSessionKind.LESSON;
+      chain = chain.where({ kind });
     }
 
-    const sessions = await this.prisma.scheduleSession.findMany({
-      where,
-      include: sessionInclude,
-      orderBy: { startsAt: 'asc' },
-    });
+    if (classIds) {
+      const ids = classIds.length ? classIds : ['__none__'];
+      chain = chain.where((s) => s.classId.in(ids));
+    } else if (actor.role === Role.TEACHER) {
+      const owned = await classIdsOwnedByTeacher(
+        this.prisma,
+        actor.id,
+        actor.schoolId,
+      );
+      chain = chain.where((s) =>
+        s.classId.in(owned.length ? owned : ['__none__']),
+      );
+    } else {
+      const schoolIds = await classIdsForSchool(this.prisma, actor.schoolId);
+      chain = chain.where((s) =>
+        s.classId.in(schoolIds.length ? schoolIds : ['__none__']),
+      );
+    }
+
+    if (query.classGroupId) {
+      const groupSections = await this.prisma.orm.ClassRoom.where({
+        groupId: query.classGroupId,
+        schoolId: actor.schoolId,
+      })
+        .where((c) => c.deletedAt.isNull())
+        .select('id')
+        .all();
+      const sectionIds = groupSections.map((c) => c.id);
+      chain = chain.where((s) =>
+        s.classId.in(sectionIds.length ? sectionIds : ['__none__']),
+      );
+    }
+
+    if (filterTeacherId) {
+      const tid = filterTeacherId;
+      const teacherCourses = await this.prisma.orm.Course.where({
+        teacherId: tid,
+      })
+        .where((c) => c.deletedAt.isNull())
+        .select('id')
+        .all();
+      const courseIds = teacherCourses.map((c) => c.id);
+      const owned = await classIdsOwnedByTeacher(
+        this.prisma,
+        tid,
+        actor.schoolId,
+      );
+      chain = chain.where((s) =>
+        or(
+          s.courseId.in(courseIds.length ? courseIds : ['__none__']),
+          and(
+            s.courseId.isNull(),
+            s.classId.in(owned.length ? owned : ['__none__']),
+          ),
+        ),
+      );
+    }
+
+    const sessions = await chain
+      .include('class', (c) =>
+        c
+          .select('id', 'name', 'sectionCode')
+          .include('group', (g) => g.select('id', 'name')),
+      )
+      .include('course', (course) => course.select('id', 'name'))
+      .orderBy((s) => s.startsAt.asc())
+      .all();
 
     const byDay: Record<string, typeof sessions> = {};
     for (const s of sessions) {
@@ -265,14 +300,19 @@ export class ScheduleService {
   }
 
   async getOne(id: string, actor: AuthUser, childId?: string) {
-    const session = await this.prisma.scheduleSession.findFirst({
-      where: {
-        id,
-        deletedAt: null,
-        class: { schoolId: actor.schoolId, deletedAt: null },
-      },
-      include: sessionInclude,
-    });
+    const schoolClassIds = await classIdsForSchool(this.prisma, actor.schoolId);
+    const session = await this.prisma.orm.ScheduleSession.where({ id })
+      .where((s) => s.deletedAt.isNull())
+      .where((s) =>
+        s.classId.in(schoolClassIds.length ? schoolClassIds : ['__none__']),
+      )
+      .include('class', (c) =>
+        c
+          .select('id', 'name', 'sectionCode')
+          .include('group', (g) => g.select('id', 'name')),
+      )
+      .include('course', (course) => course.select('id', 'name'))
+      .first();
     if (!session) throw new NotFoundException('Session not found');
 
     if (actor.role === Role.TEACHER) {
@@ -283,14 +323,10 @@ export class ScheduleService {
     ) {
       const studentId = await this.resolveStudentId(actor, childId);
       if (!studentId) throw new ForbiddenException();
-      const enrollment = await this.prisma.enrollment.findUnique({
-        where: {
-          classId_studentId: {
-            classId: session.classId,
-            studentId,
-          },
-        },
-      });
+      const enrollment = await this.prisma.orm.Enrollment.where({
+        classId: session.classId,
+        studentId,
+      }).first();
       if (!enrollment) throw new ForbiddenException();
     } else if (!isAdminRole(actor.role)) {
       throw new ForbiddenException();
@@ -300,9 +336,12 @@ export class ScheduleService {
   }
 
   private async assertCourseInClass(courseId: string, classId: string) {
-    const course = await this.prisma.course.findFirst({
-      where: { id: courseId, classId, deletedAt: null },
-    });
+    const course = await this.prisma.orm.Course.where({
+      id: courseId,
+      classId,
+    })
+      .where((c) => c.deletedAt.isNull())
+      .first();
     if (!course) throw new ForbiddenException('Course not found');
   }
 
@@ -320,19 +359,18 @@ export class ScheduleService {
     if (!isBreak && dto.courseId) {
       await this.assertCourseInClass(dto.courseId, dto.classId);
     }
-    return this.prisma.scheduleSession.create({
-      data: {
-        classId: dto.classId,
-        kind,
-        courseId: isBreak ? null : dto.courseId,
-        title: dto.title.trim(),
-        subject,
-        room: dto.room || '',
-        startsAt,
-        endsAt,
-      },
-      include: sessionInclude,
+    const created = await this.prisma.orm.ScheduleSession.create({
+      id: newId(),
+      classId: dto.classId,
+      kind,
+      courseId: isBreak ? null : (dto.courseId ?? null),
+      title: dto.title.trim(),
+      subject,
+      room: dto.room || '',
+      startsAt,
+      endsAt,
     });
+    return this.requireSession(created.id);
   }
 
   async update(id: string, dto: UpdateSessionDto, actor: AuthUser) {
@@ -356,27 +394,23 @@ export class ScheduleService {
       await this.assertCourseInClass(dto.courseId, classId);
     }
     const courseId = isBreak ? null : dto.courseId;
-    return this.prisma.scheduleSession.update({
-      where: { id },
-      data: {
-        classId,
-        kind,
-        subject,
-        ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
-        ...(dto.room !== undefined ? { room: dto.room } : {}),
-        ...(courseId !== undefined ? { courseId } : {}),
-        startsAt,
-        endsAt,
-      },
-      include: sessionInclude,
+    await this.prisma.orm.ScheduleSession.where({ id }).update({
+      classId,
+      kind,
+      subject,
+      ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+      ...(dto.room !== undefined ? { room: dto.room } : {}),
+      ...(courseId !== undefined ? { courseId } : {}),
+      startsAt,
+      endsAt,
     });
+    return this.requireSession(id);
   }
 
   async remove(id: string, actor: AuthUser) {
     await this.assertCanEditSession(id, actor);
-    await this.prisma.scheduleSession.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    await this.prisma.orm.ScheduleSession.where({ id }).update({
+      deletedAt: new Date(),
     });
     return { ok: true };
   }
@@ -385,26 +419,24 @@ export class ScheduleService {
     if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
-    const where =
-      isAdminRole(actor.role)
-        ? {
-            id: { in: ids },
-            deletedAt: null,
-            class: { schoolId: actor.schoolId },
-          }
-        : {
-            id: { in: ids },
-            deletedAt: null,
-            class: {
-              schoolId: actor.schoolId,
-              ...teacherOwnsClassOrCourse(actor.id),
-            },
-          };
-    const result = await this.prisma.scheduleSession.updateMany({
-      where,
-      data: { deletedAt: new Date() },
-    });
-    return { ok: true, count: result.count };
+    const schoolClassIds = await classIdsForSchool(this.prisma, actor.schoolId);
+    let chain = this.prisma.orm.ScheduleSession.where((s) => s.id.in(ids))
+      .where((s) => s.deletedAt.isNull())
+      .where((s) =>
+        s.classId.in(schoolClassIds.length ? schoolClassIds : ['__none__']),
+      );
+    if (!isAdminRole(actor.role)) {
+      const owned = await classIdsOwnedByTeacher(
+        this.prisma,
+        actor.id,
+        actor.schoolId,
+      );
+      chain = chain.where((s) =>
+        s.classId.in(owned.length ? owned : ['__none__']),
+      );
+    }
+    const count = await chain.updateAndCount({ deletedAt: new Date() });
+    return { ok: true, count };
   }
 
   // —— Holidays ——
@@ -414,44 +446,45 @@ export class ScheduleService {
     if (query.classId) {
       if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
         const studentId = await this.resolveStudentId(actor, query.childId);
-        const enrollment = await this.prisma.enrollment.findUnique({
-          where: {
-            classId_studentId: {
-              classId: query.classId,
-              studentId: studentId!,
-            },
-          },
-        });
+        const enrollment = await this.prisma.orm.Enrollment.where({
+          classId: query.classId,
+          studentId: studentId!,
+        }).first();
         if (!enrollment) throw new ForbiddenException('Not enrolled');
       } else if (actor.role === Role.TEACHER) {
         await this.assertCanEditClass(query.classId, actor);
       } else if (isAdminRole(actor.role)) {
-        const cls = await this.prisma.classRoom.findFirst({
-          where: {
-            id: query.classId,
-            schoolId: actor.schoolId,
-            deletedAt: null,
-          },
-          select: { id: true },
-        });
+        const cls = await this.prisma.orm.ClassRoom.where({
+          id: query.classId,
+          schoolId: actor.schoolId,
+        })
+          .where((c) => c.deletedAt.isNull())
+          .select('id')
+          .first();
         if (!cls) throw new ForbiddenException('Class not found');
       } else {
         throw new ForbiddenException();
       }
     }
 
-    const scope: Prisma.ScheduleHolidayWhereInput[] = [{ classId: null }];
-    if (query.classId) scope.push({ classId: query.classId });
-    return this.prisma.scheduleHoliday.findMany({
-      where: {
-        schoolId: actor.schoolId,
-        deletedAt: null,
-        date: { gte: utcDay(query.from), lte: utcDay(query.to) },
-        OR: scope,
-      },
-      include: holidayInclude,
-      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
-    });
+    const from = utcDay(query.from);
+    const to = utcDay(query.to);
+    const classId = query.classId;
+
+    return this.prisma.orm.ScheduleHoliday.where({
+      schoolId: actor.schoolId,
+    })
+      .where((h) => h.deletedAt.isNull())
+      .where((h) => h.date.gte(from))
+      .where((h) => h.date.lte(to))
+      .where((h) =>
+        classId
+          ? or(h.classId.isNull(), h.classId.eq(classId))
+          : h.classId.isNull(),
+      )
+      .include('class', (c) => c.select('id', 'name'))
+      .orderBy([(h) => h.date.asc(), (h) => h.createdAt.asc()])
+      .all();
   }
 
   /** School-wide holidays are admin-only; class holidays follow class edit rights. */
@@ -472,15 +505,18 @@ export class ScheduleService {
     classId: string | null,
     excludeId?: string,
   ) {
-    const dup = await this.prisma.scheduleHoliday.findFirst({
-      where: {
-        schoolId,
-        date,
-        classId,
-        deletedAt: null,
-        ...(excludeId ? { id: { not: excludeId } } : {}),
-      },
-    });
+    let q = this.prisma.orm.ScheduleHoliday.where({
+      schoolId,
+      date,
+    }).where((h) => h.deletedAt.isNull());
+    q =
+      classId === null
+        ? q.where((h) => h.classId.isNull())
+        : q.where({ classId });
+    if (excludeId) {
+      q = q.where((h) => h.id.neq(excludeId));
+    }
+    const dup = await q.first();
     if (dup) throw new ConflictException('A holiday already exists for this day');
   }
 
@@ -489,21 +525,23 @@ export class ScheduleService {
     await this.assertCanManageHolidayScope(classId, actor);
     const date = utcDay(dto.date);
     await this.assertNoDuplicateHoliday(actor.schoolId, date, classId);
-    return this.prisma.scheduleHoliday.create({
-      data: {
-        schoolId: actor.schoolId,
-        classId,
-        date,
-        name: dto.name.trim(),
-      },
-      include: holidayInclude,
+    const created = await this.prisma.orm.ScheduleHoliday.create({
+      id: newId(),
+      schoolId: actor.schoolId,
+      classId,
+      date,
+      name: dto.name.trim(),
     });
+    return this.requireHoliday(created.id);
   }
 
   private async findHoliday(id: string, actor: AuthUser) {
-    const existing = await this.prisma.scheduleHoliday.findFirst({
-      where: { id, schoolId: actor.schoolId, deletedAt: null },
-    });
+    const existing = await this.prisma.orm.ScheduleHoliday.where({
+      id,
+      schoolId: actor.schoolId,
+    })
+      .where((h) => h.deletedAt.isNull())
+      .first();
     if (!existing) throw new NotFoundException('Holiday not found');
     await this.assertCanManageHolidayScope(existing.classId, actor);
     return existing;
@@ -518,22 +556,18 @@ export class ScheduleService {
     }
     const date = dto.date ? utcDay(dto.date) : existing.date;
     await this.assertNoDuplicateHoliday(actor.schoolId, date, classId, id);
-    return this.prisma.scheduleHoliday.update({
-      where: { id },
-      data: {
-        classId,
-        date,
-        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-      },
-      include: holidayInclude,
+    await this.prisma.orm.ScheduleHoliday.where({ id }).update({
+      classId,
+      date,
+      ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
     });
+    return this.requireHoliday(id);
   }
 
   async removeHoliday(id: string, actor: AuthUser) {
     await this.findHoliday(id, actor);
-    await this.prisma.scheduleHoliday.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    await this.prisma.orm.ScheduleHoliday.where({ id }).update({
+      deletedAt: new Date(),
     });
     return { ok: true };
   }

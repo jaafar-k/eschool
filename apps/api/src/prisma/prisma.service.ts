@@ -1,16 +1,46 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import 'temporal-polyfill/global';
+import sqlite from '@prisma/orm-sqlite/runtime';
+import type { Contract } from './contract.d.ts';
+import contractJson from './contract.json' with { type: 'json' };
 
+function createDb(databaseUrl: string) {
+  const path = databaseUrl.replace(/^file:/, '');
+  return sqlite<Contract>({ contractJson, path });
+}
+
+export type AppDb = ReturnType<typeof createDb>;
+
+/**
+ * Nest wrapper around Prisma 8 SQLite client.
+ * Access models via `this.prisma.orm.User` (flat — no `public` namespace on SQLite).
+ * On Postgres later: switch façade and use `orm.public.User`.
+ */
 @Injectable()
-export class PrismaService
-  extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
-{
-  async onModuleInit() {
-    await this.$connect();
+export class PrismaService implements OnModuleDestroy {
+  readonly client: AppDb;
+
+  constructor(config: ConfigService) {
+    this.client = createDb(config.getOrThrow<string>('DATABASE_URL'));
   }
 
+  get orm() {
+    return this.client.orm;
+  }
+
+  get sql() {
+    return this.client.sql;
+  }
+
+  get raw() {
+    return this.client.raw;
+  }
+
+  transaction: AppDb['transaction'] = ((...args: Parameters<AppDb['transaction']>) =>
+    this.client.transaction(...args)) as AppDb['transaction'];
+
   async onModuleDestroy() {
-    await this.$disconnect();
+    await this.client.close();
   }
 }

@@ -1,7 +1,29 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { AttachmentTargetType, Role } from '@prisma/client';
-import { AttachmentsService } from './attachments.service';
-import { AuthUser } from '../common/decorators';
+import { AttachmentTargetType, Role } from '../prisma/enums.js';
+import { AttachmentsService } from './attachments.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+function makeChain(terminals: Record<string, unknown> = {}) {
+  const chain: Record<string, unknown> = {};
+  const self = () => chain;
+  for (const m of [
+    'where',
+    'include',
+    'select',
+    'orderBy',
+    'limit',
+    'groupBy',
+  ]) {
+    chain[m] = vi.fn(self);
+  }
+  chain.first = vi.fn().mockResolvedValue(null);
+  chain.firstOrThrow = vi.fn().mockResolvedValue(null);
+  chain.all = vi.fn().mockResolvedValue([]);
+  chain.create = vi.fn().mockResolvedValue({});
+  chain.update = vi.fn().mockResolvedValue({});
+  Object.assign(chain, terminals);
+  return chain;
+}
 
 describe('AttachmentsService MIME allowlist', () => {
   const service = new AttachmentsService({} as never);
@@ -60,26 +82,31 @@ describe('AttachmentsService admin delete school scoping (H6)', () => {
   };
 
   it('rejects admin delete when attachment target is in another school', async () => {
+    const attachment = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'att-1',
+        uploaderId: 'other',
+        targetType: AttachmentTargetType.ASSIGNMENT,
+        targetId: 'asg-1',
+        storedName: 'file.bin',
+        deletedAt: null,
+      }),
+      update: vi.fn(),
+    });
+    const assignment = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'asg-1',
+        classId: 'class-b',
+      }),
+    });
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue(null), // not in school-a
+    });
     const prisma = {
-      attachment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'att-1',
-          uploaderId: 'other',
-          targetType: AttachmentTargetType.ASSIGNMENT,
-          targetId: 'asg-1',
-          storedName: 'file.bin',
-          deletedAt: null,
-        }),
-        update: jest.fn(),
-      },
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'asg-1',
-          classId: 'class-b',
-        }),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue(null), // not in school-a
+      orm: {
+        Attachment: attachment,
+        Assignment: assignment,
+        ClassRoom: classRoom,
       },
     };
     const service = new AttachmentsService(prisma as never);
@@ -87,36 +114,45 @@ describe('AttachmentsService admin delete school scoping (H6)', () => {
     await expect(service.remove('att-1', adminA)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    expect(prisma.attachment.update).not.toHaveBeenCalled();
+    expect(attachment.update).not.toHaveBeenCalled();
   });
 
   it('allows admin delete when attachment target is in their school', async () => {
+    const attachment = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'att-1',
+        uploaderId: 'other',
+        targetType: AttachmentTargetType.ASSIGNMENT,
+        targetId: 'asg-1',
+        storedName: 'missing-on-disk.bin',
+        deletedAt: null,
+      }),
+      update: vi
+        .fn()
+        .mockResolvedValue({ id: 'att-1', deletedAt: new Date() }),
+    });
+    const assignment = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'asg-1',
+        classId: 'class-a',
+      }),
+    });
+    const classRoom = makeChain({
+      first: vi
+        .fn()
+        .mockResolvedValue({ id: 'class-a', schoolId: 'school-a' }),
+    });
     const prisma = {
-      attachment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'att-1',
-          uploaderId: 'other',
-          targetType: AttachmentTargetType.ASSIGNMENT,
-          targetId: 'asg-1',
-          storedName: 'missing-on-disk.bin',
-          deletedAt: null,
-        }),
-        update: jest.fn().mockResolvedValue({ id: 'att-1', deletedAt: new Date() }),
-      },
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'asg-1',
-          classId: 'class-a',
-        }),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-a', schoolId: 'school-a' }),
+      orm: {
+        Attachment: attachment,
+        Assignment: assignment,
+        ClassRoom: classRoom,
       },
     };
     const service = new AttachmentsService(prisma as never);
 
     await service.remove('att-1', adminA);
 
-    expect(prisma.attachment.update).toHaveBeenCalled();
+    expect(attachment.update).toHaveBeenCalled();
   });
 });

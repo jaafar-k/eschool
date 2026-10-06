@@ -8,13 +8,13 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { SemestersService } from './semesters.service';
-import { CreateSemesterDto, UpdateSemesterDto } from './dto';
-import { BulkIdsDto } from '../common/bulk-ids.dto';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+import { Role } from '../prisma/enums.js';
+import { SemestersService } from './semesters.service.js';
+import { CreateSemesterDto, UpdateSemesterDto } from './dto.js';
+import { BulkIdsDto } from '../common/bulk-ids.dto.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 
 @Controller('semesters')
 @UseGuards(JwtAuthGuard, RolesGuard)

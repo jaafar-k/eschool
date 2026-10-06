@@ -7,7 +7,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { AttendanceStatus } from '@prisma/client';
+import { AttendanceStatus } from '../prisma/enums.js';
 
 class AttendanceRecordDto {
   @IsString()

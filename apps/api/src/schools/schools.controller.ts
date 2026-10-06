@@ -10,17 +10,17 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Role } from '@prisma/client';
+import { Role } from '../prisma/enums.js';
 import { memoryStorage } from 'multer';
-import { SchoolsService } from './schools.service';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+import { SchoolsService } from './schools.service.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 import {
   CreateBranchDto,
   SwitchBranchDto,
   UpdateSchoolBrandingDto,
-} from './dto';
+} from './dto.js';
 
 @Controller('schools')
 @UseGuards(JwtAuthGuard, RolesGuard)

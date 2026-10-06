@@ -9,8 +9,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { HomeworkService } from './homework.service';
+import { Role } from '../prisma/enums.js';
+import { HomeworkService } from './homework.service.js';
 import {
   AssignmentQueryDto,
   CompletionDto,
@@ -23,11 +23,11 @@ import {
   UpdateAssignmentDto,
   UpdateQuizQuestionDto,
   UpdateStepDto,
-} from './dto';
-import { BulkIdsDto } from '../common/bulk-ids.dto';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+} from './dto.js';
+import { BulkIdsDto } from '../common/bulk-ids.dto.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 
 @Controller('assignments')
 @UseGuards(JwtAuthGuard, RolesGuard)

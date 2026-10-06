@@ -1,4 +1,4 @@
-import { ScheduleSessionKind } from '@prisma/client';
+import { ScheduleSessionKind } from '../prisma/enums.js';
 import {
   IsDateString,
   IsEnum,

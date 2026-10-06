@@ -12,14 +12,14 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Role } from '@prisma/client';
+import { Role } from '../prisma/enums.js';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
-import { AttachmentsService } from './attachments.service';
-import { ListAttachmentsDto, UploadAttachmentDto } from './dto';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+import { AttachmentsService } from './attachments.service.js';
+import { ListAttachmentsDto, UploadAttachmentDto } from './dto.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 
 @Controller('attachments')
 @UseGuards(JwtAuthGuard, RolesGuard)

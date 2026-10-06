@@ -12,7 +12,7 @@ import {
   startE2eServer,
   type RunningServer,
   type WorkflowFixtures,
-} from './e2e-helpers';
+} from './e2e-helpers.js';
 
 describe('Core school workflows (e2e)', () => {
   let server: RunningServer;

@@ -1,0 +1,17 @@
+﻿src/grades/grades.service.ts(75,13): error TS1005: ':' expected.
+src/grades/grades.service.ts(75,71): error TS1005: ',' expected.
+src/grades/grades.service.ts(138,13): error TS1005: ':' expected.
+src/grades/grades.service.ts(138,71): error TS1005: ',' expected.
+src/grades/grades.service.ts(569,5): error TS1135: Argument expression expected.
+src/grades/grades.service.ts(570,5): error TS1128: Declaration or statement expected.
+src/grades/grades.service.ts(571,7): error TS1128: Declaration or statement expected.
+src/homework/homework.service.ts(508,11): error TS1005: ':' expected.
+src/homework/homework.service.ts(508,69): error TS1005: ',' expected.
+src/homework/homework.service.ts(723,11): error TS1005: ':' expected.
+src/homework/homework.service.ts(723,73): error TS1005: ',' expected.
+src/homework/homework.service.ts(1058,11): error TS1005: ':' expected.
+src/homework/homework.service.ts(1058,69): error TS1005: ',' expected.
+src/homework/homework.service.ts(1078,11): error TS1005: ':' expected.
+src/homework/homework.service.ts(1078,73): error TS1005: ',' expected.
+src/homework/homework.service.ts(1154,11): error TS1005: ':' expected.
+src/homework/homework.service.ts(1154,73): error TS1005: ',' expected.

@@ -9,7 +9,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CommentTargetType } from '@prisma/client';
+import { CommentTargetType } from '../prisma/enums.js';
 
 export class ListCommentsDto {
   @IsEnum(CommentTargetType)

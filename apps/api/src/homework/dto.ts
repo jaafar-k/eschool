@@ -16,7 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { AssignmentType, GradingMode, QuizQuestionType } from '@prisma/client';
+import { AssignmentType, GradingMode, QuizQuestionType } from '../prisma/enums.js';
 
 export class CreateAssignmentDto {
   @IsEnum(AssignmentType)
