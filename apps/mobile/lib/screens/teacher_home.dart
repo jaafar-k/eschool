@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
@@ -106,7 +105,7 @@ class _TeacherHomeState extends State<TeacherHome> {
     final now = DateTime.now();
     final tomorrow =
         DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
-    final ymd = DateFormat('yyyy-MM-dd').format(tomorrow);
+    final ymd = formatYmd(tomorrow);
     try {
       final schedule = await api.get('/schedule?date=$ymd&range=day')
           as Map<String, dynamic>;

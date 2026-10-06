@@ -89,7 +89,7 @@ class _ClassStudentsScreenState extends State<ClassStudentsScreen> {
                                   ),
                                 ),
                               ),
-                              Icon(
+                              DirectionalIcon(
                                 Icons.chevron_right_rounded,
                                 size: 20,
                                 color: context.mutedInk,

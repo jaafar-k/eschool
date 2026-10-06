@@ -412,7 +412,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               const SizedBox(width: AppSpace.sm),
               IconButton(
                 onPressed: () => _shift(-1),
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const DirectionalIcon(Icons.chevron_left_rounded),
                 color: muted,
                 tooltip: view == _TimetableView.day ? null : l10n.prevWeek,
               ),
@@ -442,7 +442,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ),
               IconButton(
                 onPressed: () => _shift(1),
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const DirectionalIcon(Icons.chevron_right_rounded),
                 color: muted,
                 tooltip: view == _TimetableView.day ? null : l10n.nextWeek,
               ),

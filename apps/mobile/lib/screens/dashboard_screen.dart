@@ -25,7 +25,8 @@ DateTime _localTomorrow() {
   return DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
 }
 
-String _shortDated(DateTime d) => DateFormat('EEE, d/M').format(d);
+String _shortDated(DateTime d) =>
+    DateFormat('EEE, d/M', Intl.defaultLocale).format(d);
 
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({
@@ -627,7 +628,7 @@ class _AssignmentTile extends StatelessWidget {
         children: [
           if (showDone)
             Padding(
-              padding: const EdgeInsets.only(right: AppSpace.md),
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
               child: IconButton(
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,

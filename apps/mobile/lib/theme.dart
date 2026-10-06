@@ -2,6 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'locale_branding.dart';
 
+/// Mirrors chevrons / forward arrows in RTL layouts.
+class DirectionalIcon extends StatelessWidget {
+  const DirectionalIcon(
+    this.icon, {
+    super.key,
+    this.size,
+    this.color,
+  });
+
+  final IconData icon;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Icon(icon, size: size, color: color);
+    if (Directionality.of(context) != TextDirection.rtl) return child;
+    return Transform.flip(flipX: true, child: child);
+  }
+}
+
 /// Cool neutral school palette — brand primary as accent only.
 class AppColors {
   static const ocean = Color(0xFF1A6B7A);
@@ -497,11 +518,17 @@ class DenseListRow extends StatelessWidget {
       ),
     );
     if (!showDivider) return row;
+    final bar = accent != null ? AppSpace.accentBar : 0.0;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         row,
-        Divider(height: 1, indent: accent != null ? AppSpace.accentBar : 0),
+        Divider(
+          height: 1,
+          indent: rtl ? 0 : bar,
+          endIndent: rtl ? bar : 0,
+        ),
       ],
     );
   }
@@ -574,7 +601,7 @@ class SectionHeader extends StatelessWidget {
                             color: primary,
                           ),
                         ),
-                        Icon(
+                        DirectionalIcon(
                           Icons.arrow_forward_ios_rounded,
                           size: 12,
                           color: primary,
@@ -709,7 +736,7 @@ class HomeSectionCard extends StatelessWidget {
                         ),
                         if (onOpen != null) ...[
                           const SizedBox(width: 2),
-                          Icon(
+                          DirectionalIcon(
                             Icons.chevron_right_rounded,
                             size: 22,
                             color: muted,
@@ -787,7 +814,7 @@ class SchoolHomeHeader extends StatelessWidget {
     final muted = context.mutedInk;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpace.page,
         topInset + AppSpace.md,
         AppSpace.sm,
@@ -798,7 +825,7 @@ class SchoolHomeHeader extends StatelessWidget {
         children: [
           if (brandingController.logoUrl != null)
             Padding(
-              padding: const EdgeInsets.only(right: AppSpace.md),
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: Image.network(
@@ -812,7 +839,7 @@ class SchoolHomeHeader extends StatelessWidget {
             )
           else
             Padding(
-              padding: const EdgeInsets.only(right: AppSpace.md),
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
               child: _LogoFallback(ink: muted),
             ),
           Expanded(

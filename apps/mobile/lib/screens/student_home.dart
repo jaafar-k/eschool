@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
+import '../main.dart' show formatYmd;
 import '../theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/header_prefs_menu.dart';
@@ -113,7 +113,7 @@ class _StudentParentHomeState extends State<StudentParentHome> {
     final now = DateTime.now();
     final tomorrow =
         DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
-    final ymd = DateFormat('yyyy-MM-dd').format(tomorrow);
+    final ymd = formatYmd(tomorrow);
     final parts = <String>['date=$ymd', 'range=day'];
     if (isParent && childId != null) parts.add('childId=$childId');
     try {

@@ -118,7 +118,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           if (brandingController.logoUrl != null)
                             Padding(
-                              padding: const EdgeInsets.only(right: AppSpace.md),
+                              padding: const EdgeInsetsDirectional.only(
+                                end: AppSpace.md,
+                              ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
                                 child: Image.network(
@@ -133,7 +135,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             )
                           else
                             const Padding(
-                              padding: EdgeInsets.only(right: AppSpace.md),
+                              padding: EdgeInsetsDirectional.only(
+                                end: AppSpace.md,
+                              ),
                               child: _LoginLogoFallback(),
                             ),
                           Expanded(

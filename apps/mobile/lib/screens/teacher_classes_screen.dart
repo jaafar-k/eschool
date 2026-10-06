@@ -171,7 +171,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
                                     ],
                                   ),
                                 ),
-                                Icon(
+                                DirectionalIcon(
                                   Icons.chevron_right_rounded,
                                   size: 20,
                                   color: context.mutedInk,
@@ -386,7 +386,7 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen> {
                                       ),
                                     ),
                                   ),
-                                  Icon(
+                                  DirectionalIcon(
                                     Icons.chevron_right_rounded,
                                     size: 20,
                                     color: context.mutedInk,

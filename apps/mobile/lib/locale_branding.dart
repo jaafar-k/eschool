@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'config.dart';
@@ -15,15 +16,21 @@ class LocaleController extends ChangeNotifier {
   Locale _locale = const Locale('en');
   Locale get locale => _locale;
 
+  void _syncIntl() {
+    Intl.defaultLocale = _locale.toLanguageTag();
+  }
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final code = prefs.getString(_localeKey) ?? 'en';
     _locale = Locale(code);
+    _syncIntl();
     notifyListeners();
   }
 
   Future<void> setLocale(Locale locale) async {
     _locale = locale;
+    _syncIntl();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_localeKey, locale.languageCode);
     notifyListeners();

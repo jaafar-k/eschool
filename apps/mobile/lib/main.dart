@@ -172,13 +172,23 @@ String formatTime(String iso) {
   return DateFormat.jm().format(d);
 }
 
+/// Locale-safe calendar day key (`yyyy-MM-dd` with ASCII digits).
+/// Never use [DateFormat] for this — Arabic locale emits Eastern digits that break [DateTime.parse] / APIs.
+String formatYmd(DateTime d) {
+  final local = DateTime(d.year, d.month, d.day);
+  final y = local.year.toString().padLeft(4, '0');
+  final m = local.month.toString().padLeft(2, '0');
+  final day = local.day.toString().padLeft(2, '0');
+  return '$y-$m-$day';
+}
+
 String formatDayHeader(
   String ymd, {
   String todayLabel = 'Today',
   String tomorrowLabel = 'Tomorrow',
   String? yesterdayLabel,
 }) {
-  final d = DateTime.parse(ymd).toLocal();
+  final d = DateTime.parse(ymd);
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(d.year, d.month, d.day);

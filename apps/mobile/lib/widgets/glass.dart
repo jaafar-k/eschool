@@ -154,12 +154,12 @@ class FloatingSchoolHeader extends StatelessWidget {
       ),
       child: GlassSurface(
         borderRadius: BorderRadius.circular(AppGlass.pillRadius),
-        padding: const EdgeInsets.fromLTRB(10, 7, 2, 7),
+        padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 2, 7),
         child: Row(
           children: [
             if (brandingController.logoUrl != null)
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsetsDirectional.only(end: 8),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(9),
                   child: Image.network(
@@ -173,7 +173,7 @@ class FloatingSchoolHeader extends StatelessWidget {
               )
             else
               const Padding(
-                padding: EdgeInsets.only(right: 8),
+                padding: EdgeInsetsDirectional.only(end: 8),
                 child: _GlassLogo(),
               ),
             Expanded(

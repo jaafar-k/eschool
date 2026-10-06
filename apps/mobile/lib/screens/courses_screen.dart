@@ -284,7 +284,7 @@ class _CourseRow extends StatelessWidget {
           ),
           if (unfinished > 0)
             Padding(
-              padding: const EdgeInsets.only(right: AppSpace.sm),
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
               child: Text(
                 '$unfinished',
                 style: const TextStyle(
@@ -294,7 +294,7 @@ class _CourseRow extends StatelessWidget {
                 ),
               ),
             ),
-          Icon(
+          DirectionalIcon(
             Icons.chevron_right_rounded,
             size: 20,
             color: context.mutedInk,
@@ -564,13 +564,17 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    unfinishedExpanded
-                                        ? Icons.expand_more_rounded
-                                        : Icons.chevron_right_rounded,
-                                    size: 22,
-                                    color: muted,
-                                  ),
+                                  unfinishedExpanded
+                                      ? Icon(
+                                          Icons.expand_more_rounded,
+                                          size: 22,
+                                          color: muted,
+                                        )
+                                      : DirectionalIcon(
+                                          Icons.chevron_right_rounded,
+                                          size: 22,
+                                          color: muted,
+                                        ),
                                   const SizedBox(width: 2),
                                   Flexible(
                                     child: Text(
@@ -609,7 +613,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                     color: muted,
                                   ),
                                 ),
-                                Icon(
+                                DirectionalIcon(
                                   Icons.chevron_right_rounded,
                                   size: 20,
                                   color: muted,
@@ -808,7 +812,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                               true
                                           ? Text(l['description'] as String)
                                           : null,
-                                      trailing: const Icon(
+                                      trailing: DirectionalIcon(
                                         Icons.chevron_right_rounded,
                                         size: 18,
                                       ),

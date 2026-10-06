@@ -492,7 +492,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
                 ),
                 IconButton(
                   onPressed: () => _shift(-1),
-                  icon: const Icon(Icons.chevron_left_rounded),
+                  icon: const DirectionalIcon(Icons.chevron_left_rounded),
                   color: muted,
                 ),
                 Expanded(
@@ -519,7 +519,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
                 ),
                 IconButton(
                   onPressed: () => _shift(1),
-                  icon: const Icon(Icons.chevron_right_rounded),
+                  icon: const DirectionalIcon(Icons.chevron_right_rounded),
                   color: muted,
                 ),
                 IconButton(
@@ -975,7 +975,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
               ],
             ),
           ),
-          Icon(
+          DirectionalIcon(
             Icons.chevron_right_rounded,
             size: 20,
             color: context.mutedInk,

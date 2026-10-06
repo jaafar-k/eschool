@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
@@ -174,7 +173,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final iso = m['createdAt'] as String?;
       final ymd = iso == null
           ? null
-          : DateFormat('yyyy-MM-dd').format(DateTime.parse(iso).toLocal());
+          : formatYmd(DateTime.parse(iso).toLocal());
       if (ymd != null && ymd != lastYmd) {
         rows.add(
           _ChatDayLabel(

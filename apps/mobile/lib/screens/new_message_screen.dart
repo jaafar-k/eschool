@@ -139,7 +139,7 @@ class _NewMessageScreenState extends State<NewMessageScreen> {
                                           ],
                                         ),
                                       ),
-                                      Icon(
+                                      DirectionalIcon(
                                         Icons.chevron_right_rounded,
                                         size: 20,
                                         color: context.mutedInk,

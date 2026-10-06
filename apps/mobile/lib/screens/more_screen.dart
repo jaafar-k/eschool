@@ -239,7 +239,11 @@ class _MoreScreenState extends State<MoreScreen> {
             style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
           ),
         ),
-        Icon(Icons.chevron_right_rounded, size: 20, color: context.mutedInk),
+        DirectionalIcon(
+          Icons.chevron_right_rounded,
+          size: 20,
+          color: context.mutedInk,
+        ),
       ],
     );
   }

@@ -487,7 +487,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                                           ],
                                         ),
                                       ),
-                                      Icon(
+                                      DirectionalIcon(
                                         Icons.chevron_right_rounded,
                                         size: 20,
                                         color: context.mutedInk,

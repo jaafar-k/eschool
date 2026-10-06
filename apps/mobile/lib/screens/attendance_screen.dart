@@ -285,7 +285,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   ),
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, size: 20, color: muted),
+              DirectionalIcon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: muted,
+              ),
             ],
           ),
           const SizedBox(height: 4),

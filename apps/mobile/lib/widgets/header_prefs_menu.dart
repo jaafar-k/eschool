@@ -94,7 +94,10 @@ class _HeaderPrefsMenuState extends State<HeaderPrefsMenu>
           link: _link,
           child: OverlayPortal(
             controller: _overlay,
-            overlayChildBuilder: (context) {
+            overlayChildBuilder: (overlayContext) {
+              // Anchor to the “end” side so the panel opens inward (LTR: left of ⋮, RTL: right).
+              final rtl =
+                  Directionality.of(context) == TextDirection.rtl;
               return Stack(
                 children: [
                   // Dismiss scrim
@@ -108,8 +111,10 @@ class _HeaderPrefsMenuState extends State<HeaderPrefsMenu>
                   CompositedTransformFollower(
                     link: _link,
                     showWhenUnlinked: false,
-                    targetAnchor: Alignment.bottomRight,
-                    followerAnchor: Alignment.topRight,
+                    targetAnchor:
+                        rtl ? Alignment.bottomLeft : Alignment.bottomRight,
+                    followerAnchor:
+                        rtl ? Alignment.topLeft : Alignment.topRight,
                     offset: const Offset(0, 6),
                     child: FadeTransition(
                       opacity: _fade,
@@ -262,7 +267,7 @@ class _HeaderPrefsMenuState extends State<HeaderPrefsMenu>
   }
 }
 
-/// Flips leading/trailing chevrons in RTL (older Flutter lacks Icon.matchTextDirection).
+/// Flips leading/trailing chevrons in RTL.
 class _DirectionalChevron extends StatelessWidget {
   const _DirectionalChevron(this.icon, {this.size = 20, this.color});
 
@@ -272,10 +277,7 @@ class _DirectionalChevron extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final child = Icon(icon, size: size, color: color);
-    if (!rtl) return child;
-    return Transform.flip(flipX: true, child: child);
+    return DirectionalIcon(icon, size: size, color: color);
   }
 }
 
