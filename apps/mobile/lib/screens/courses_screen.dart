@@ -81,21 +81,62 @@ class _CoursesScreenState extends State<CoursesScreen> {
     await _load();
   }
 
-  List<dynamic> get _filtered {
-    return courses.where((c) {
-      final teacher = c['teacher'];
-      final teacherName = teacher != null
-          ? '${teacher['firstName']} ${teacher['lastName']}'
-          : '';
-      final cls = c['class'] as Map?;
-      return matchesSearch(query, [
-        c['name'] as String?,
-        teacherName,
-        c['description'] as String?,
-        cls?['name'] as String?,
-        cls?['group']?['name'] as String?,
-      ]);
-    }).toList();
+  List<Map<String, dynamic>> get _filtered {
+    return courses
+        .where((c) {
+          final teacher = c['teacher'];
+          final teacherName = teacher != null
+              ? '${teacher['firstName']} ${teacher['lastName']}'
+              : '';
+          final cls = c['class'] as Map?;
+          return matchesSearch(query, [
+            c['name'] as String?,
+            teacherName,
+            c['description'] as String?,
+            cls?['name'] as String?,
+            cls?['group']?['name'] as String?,
+          ]);
+        })
+        .cast<Map<String, dynamic>>()
+        .toList();
+  }
+
+  /// Class/section label for grouping (e.g. "Grade 5 · 5-A").
+  static String _sectionLabel(Map<String, dynamic> course, String fallback) {
+    final cls = course['class'] as Map?;
+    final groupName = cls?['group']?['name'] as String?;
+    final sectionName = cls?['name'] as String?;
+    final label = [
+      if (groupName != null && groupName.isNotEmpty) groupName,
+      if (sectionName != null && sectionName.isNotEmpty) sectionName,
+    ].join(' · ');
+    return label.isNotEmpty ? label : fallback;
+  }
+
+  static String _sectionKey(Map<String, dynamic> course) {
+    final cls = course['class'] as Map?;
+    return (cls?['id'] as String?) ??
+        _sectionLabel(course, '__none__');
+  }
+
+  /// Courses grouped by class/section, labels sorted.
+  List<({String label, List<Map<String, dynamic>> courses})> _grouped(
+    List<Map<String, dynamic>> filtered,
+    String uncategorized,
+  ) {
+    final map = <String, ({String label, List<Map<String, dynamic>> courses})>{};
+    for (final c in filtered) {
+      final key = _sectionKey(c);
+      final label = _sectionLabel(c, uncategorized);
+      final bucket = map.putIfAbsent(
+        key,
+        () => (label: label, courses: <Map<String, dynamic>>[]),
+      );
+      bucket.courses.add(c);
+    }
+    final groups = map.values.toList()
+      ..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+    return groups;
   }
 
   @override
@@ -103,7 +144,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
     final l10n = AppLocalizations.of(context)!;
     final primary = Theme.of(context).colorScheme.primary;
     final filtered = _filtered;
-    final listPad = floatingListPadding(context, glassNav: true);
+    final groups = _grouped(filtered, l10n.uncategorizedGrades);
+    final listPad = floatingListPadding(context, glassNav: true).add(
+      const EdgeInsets.only(
+        left: AppSpace.page,
+        right: AppSpace.page,
+        top: AppSpace.md,
+      ),
+    );
 
     return FloatingSearchLayer(
       value: query,
@@ -151,84 +199,106 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     : ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: listPad,
-                        itemCount: filtered.length,
-                        itemBuilder: (context, i) {
-                          final c = filtered[i] as Map<String, dynamic>;
-                          final color =
-                              AppColors.forSubject(c['name'] as String);
-                          final teacher = c['teacher'];
-                          final teacherName = teacher != null
-                              ? '${teacher['firstName']} ${teacher['lastName']}'
-                              : l10n.teacherLabel;
-                          final chapters = c['_count']?['chapters'] ?? 0;
-                          final unfinished =
-                              c['unfinishedCount'] as int? ?? 0;
-                          final cls = c['class'] as Map?;
-                          final groupName = cls?['group']?['name'] as String?;
-                          final sectionName = cls?['name'] as String?;
-                          final sectionLabel = [
-                            if (groupName != null && groupName.isNotEmpty)
-                              groupName,
-                            if (sectionName != null && sectionName.isNotEmpty)
-                              sectionName,
-                          ].join(' · ');
-                          return DenseListRow(
-                            accent: color,
-                            onTap: () => _openCourse(c),
-                            child: Row(
+                        itemCount: groups.length,
+                        itemBuilder: (context, gi) {
+                          final group = groups[gi];
+                          return HomeSectionCard(
+                            title: group.label,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        c['name'] as String,
-                                        style: const TextStyle(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        [
-                                          if (sectionLabel.isNotEmpty)
-                                            sectionLabel,
-                                          teacherName,
-                                          l10n.chaptersCount(chapters as int),
-                                        ].join(' · '),
-                                        style: TextStyle(
-                                          color: context.mutedInk,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (unfinished > 0)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      right: AppSpace.sm,
+                                for (var i = 0; i < group.courses.length; i++)
+                                  _CourseRow(
+                                    course: group.courses[i],
+                                    teacherFallback: l10n.teacherLabel,
+                                    chaptersLabel: l10n.chaptersCount(
+                                      (group.courses[i]['_count']?['chapters']
+                                              as int?) ??
+                                          0,
                                     ),
-                                    child: Text(
-                                      '$unfinished',
-                                      style: const TextStyle(
-                                        color: AppColors.coral,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12,
-                                      ),
-                                    ),
+                                    showDivider: i < group.courses.length - 1,
+                                    onTap: () => _openCourse(group.courses[i]),
                                   ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 20,
-                                  color: context.mutedInk,
-                                ),
                               ],
                             ),
                           );
                         },
                       ),
+      ),
+    );
+  }
+}
+
+class _CourseRow extends StatelessWidget {
+  const _CourseRow({
+    required this.course,
+    required this.teacherFallback,
+    required this.chaptersLabel,
+    required this.onTap,
+    this.showDivider = true,
+  });
+
+  final Map<String, dynamic> course;
+  final String teacherFallback;
+  final String chaptersLabel;
+  final VoidCallback onTap;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppColors.forSubject(course['name'] as String);
+    final teacher = course['teacher'];
+    final teacherName = teacher != null
+        ? '${teacher['firstName']} ${teacher['lastName']}'
+        : teacherFallback;
+    final unfinished = course['unfinishedCount'] as int? ?? 0;
+
+    return DenseListRow(
+      accent: color,
+      onTap: onTap,
+      showDivider: showDivider,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  course['name'] as String,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$teacherName · $chaptersLabel',
+                  style: TextStyle(
+                    color: context.mutedInk,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (unfinished > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpace.sm),
+              child: Text(
+                '$unfinished',
+                style: const TextStyle(
+                  color: AppColors.coral,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: context.mutedInk,
+          ),
+        ],
       ),
     );
   }
