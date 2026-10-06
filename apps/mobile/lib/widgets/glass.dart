@@ -16,6 +16,18 @@ class AppGlass {
   static const double shadowY = 5;
   /// Compact floating nav pill height (icon + label).
   static const double navHeight = 48;
+
+  /// Prefer solid glass fill when animations are disabled or DPI is low.
+  static bool preferLiteGlass(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    if (mq.disableAnimations || mq.accessibleNavigation) return true;
+    // Low DPR phones struggle with live backdrop blur.
+    if (mq.devicePixelRatio < 2.0) return true;
+    return false;
+  }
+
+  static double blurFor(BuildContext context) =>
+      preferLiteGlass(context) ? 0 : blurSigma;
   /// Width per nav destination (Telegram-style compact tabs).
   static const double navItemWidth = 72;
   /// Gap between nav icon and label.
@@ -27,8 +39,14 @@ class AppGlass {
   /// Extra lift of chrome above the home indicator / bottom edge.
   static const double fabAboveNav = 0;
 
-  static Color fill(BuildContext context) {
-    return context.isDark
+  static Color fill(BuildContext context, {bool lite = false}) {
+    final dark = context.isDark;
+    if (lite) {
+      return dark
+          ? const Color(0xFF1A2126).withValues(alpha: 0.92)
+          : Colors.white.withValues(alpha: 0.94);
+    }
+    return dark
         ? const Color(0xFF1A2126).withValues(alpha: 0.58)
         : Colors.white.withValues(alpha: 0.62);
   }
@@ -68,22 +86,28 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.circular(AppGlass.radius);
+    final lite = AppGlass.preferLiteGlass(context);
+    final sigma = AppGlass.blurFor(context);
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppGlass.fill(context, lite: lite || sigma <= 0),
+        borderRadius: radius,
+        border: Border.all(color: AppGlass.border(context), width: 0.7),
+      ),
+      child: padding == null ? child : Padding(padding: padding!, child: child),
+    );
+
+    // Isolate blur layers so scrolling content doesn't re-blur every frame.
     final panel = ClipRRect(
       borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: AppGlass.blurSigma,
-          sigmaY: AppGlass.blurSigma,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppGlass.fill(context),
-            borderRadius: radius,
-            border: Border.all(color: AppGlass.border(context), width: 0.7),
-          ),
-          child: padding == null ? child : Padding(padding: padding!, child: child),
-        ),
-      ),
+      child: sigma > 0
+          ? RepaintBoundary(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                child: content,
+              ),
+            )
+          : content,
     );
 
     return DecoratedBox(

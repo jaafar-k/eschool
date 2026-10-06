@@ -6,7 +6,6 @@ import '../locale_branding.dart';
 import '../theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/header_prefs_menu.dart';
-import '../widgets/keep_alive_page.dart';
 import '../widgets/offline_banner.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/shell_nav_scope.dart';
@@ -29,7 +28,6 @@ class StudentParentHome extends StatefulWidget {
 
 class _StudentParentHomeState extends State<StudentParentHome> {
   int tab = 0;
-  late final PageController _pageController;
   final _contentNavKey = GlobalKey<NavigatorState>();
   /// True while a non-tab page is open above the tab host (highlight More).
   bool _shellOverlay = false;
@@ -50,15 +48,8 @@ class _StudentParentHomeState extends State<StudentParentHome> {
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: tab);
     if (_userId.isNotEmpty) avatarController.loadForUser(_userId);
     _init();
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
   }
 
   void _popShellToRoot() {
@@ -72,16 +63,7 @@ class _StudentParentHomeState extends State<StudentParentHome> {
   void _onTabSelected(int i) {
     _popShellToRoot();
     if (i == tab) return;
-    setState(() => tab = i);
-    _pageController.animateToPage(
-      i,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  void _onPageChanged(int i) {
-    if (i == tab) return;
+    // Remount only the active tab — keeps memory low on older devices
     setState(() => tab = i);
   }
 
@@ -327,46 +309,42 @@ class _StudentParentHomeState extends State<StudentParentHome> {
   }
 
   Widget _buildTabPageView() {
-    return PageView(
-      controller: _pageController,
-      onPageChanged: _onPageChanged,
-      children: [
-        KeepAlivePage(
-          child: StudentDashboard(
-            focus: focus,
-            tomorrowSessions: tomorrowSessions,
-            onToggle: _toggleDone,
-            onRefresh: _init,
-            userId: _userId,
-            childId: childId,
-            role: widget.user['role'] as String? ?? 'STUDENT',
-            onViewHomework: _openHomework,
-            onViewTimetable: _openTimetable,
-          ),
-        ),
-        KeepAlivePage(
-          child: CoursesScreen(
-            childId: childId,
-            role: widget.user['role'] as String? ?? 'STUDENT',
-            userId: _userId,
-            searchActive: tab == 1,
-          ),
-        ),
-        KeepAlivePage(
-          child: MessagesListScreen(
-            user: widget.user,
-            embedded: true,
-            searchActive: tab == 2,
-          ),
-        ),
-        KeepAlivePage(
-          child: MoreScreen(
-            user: widget.user,
-            childId: childId,
-            onSignOut: _logout,
-          ),
-        ),
-      ],
-    );
+    switch (tab) {
+      case 1:
+        return CoursesScreen(
+          key: const ValueKey('student-tab-courses'),
+          childId: childId,
+          role: widget.user['role'] as String? ?? 'STUDENT',
+          userId: _userId,
+          searchActive: true,
+        );
+      case 2:
+        return MessagesListScreen(
+          key: const ValueKey('student-tab-messages'),
+          user: widget.user,
+          embedded: true,
+          searchActive: true,
+        );
+      case 3:
+        return MoreScreen(
+          key: const ValueKey('student-tab-more'),
+          user: widget.user,
+          childId: childId,
+          onSignOut: _logout,
+        );
+      default:
+        return StudentDashboard(
+          key: const ValueKey('student-tab-home'),
+          focus: focus,
+          tomorrowSessions: tomorrowSessions,
+          onToggle: _toggleDone,
+          onRefresh: _init,
+          userId: _userId,
+          childId: childId,
+          role: widget.user['role'] as String? ?? 'STUDENT',
+          onViewHomework: _openHomework,
+          onViewTimetable: _openTimetable,
+        );
+    }
   }
 }

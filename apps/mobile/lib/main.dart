@@ -176,6 +176,7 @@ String formatDayHeader(
   String ymd, {
   String todayLabel = 'Today',
   String tomorrowLabel = 'Tomorrow',
+  String? yesterdayLabel,
 }) {
   final d = DateTime.parse(ymd).toLocal();
   final now = DateTime.now();
@@ -183,5 +184,9 @@ String formatDayHeader(
   final day = DateTime(d.year, d.month, d.day);
   if (day == today) return todayLabel;
   if (day == today.add(const Duration(days: 1))) return tomorrowLabel;
+  if (yesterdayLabel != null &&
+      day == today.subtract(const Duration(days: 1))) {
+    return yesterdayLabel;
+  }
   return DateFormat.EEEE().add_MMMd().format(d);
 }

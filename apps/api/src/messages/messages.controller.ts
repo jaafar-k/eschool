@@ -12,6 +12,7 @@ import {
 import { Role } from '@prisma/client';
 import { MessagesService } from './messages.service';
 import {
+  ListMessagesQueryDto,
   MessageModerationQueryDto,
   SendMessageDto,
   SetMessageVisibilityDto,
@@ -55,14 +56,18 @@ export class MessagesController {
     return this.messages.listConversations(user);
   }
 
-  /** Messages in a thread (marks peer messages as read). */
+  /** Messages in a thread (marks peer messages as read on first page). */
   @Get('conversations/:id/messages')
   @Roles(Role.STUDENT, Role.TEACHER)
   threadMessages(
     @Param('id') id: string,
+    @Query() query: ListMessagesQueryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.messages.listMessages(id, user);
+    return this.messages.listMessages(id, user, {
+      limit: query.limit,
+      before: query.before,
+    });
   }
 
   /** Send a message; creates the 1:1 thread if needed. */

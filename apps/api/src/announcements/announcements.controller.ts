@@ -44,8 +44,12 @@ export class AnnouncementsController {
   }
 
   @Get(':id')
-  getOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.announcements.getOne(id, user);
+  getOne(
+    @Param('id') id: string,
+    @Query('childId') childId: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.announcements.getOne(id, user, childId);
   }
 
   @Patch(':id')

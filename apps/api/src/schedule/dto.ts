@@ -151,6 +151,10 @@ export class HolidayQueryDto {
   @IsOptional()
   @IsString()
   classId?: string;
+
+  @IsOptional()
+  @IsString()
+  childId?: string;
 }
 
 export class CreateHolidayDto {

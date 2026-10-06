@@ -1,0 +1,12 @@
+---
+description: Mobile performance on older devices — tabs, glass, lists
+globs: apps/mobile/**/*
+alwaysApply: false
+---
+
+# Mobile performance
+
+- **Tabs**: Do not wrap every shell tab in `KeepAlivePage` / `AutomaticKeepAliveClientMixin`. Build only the active tab (accept remount cost) so off-screen courses/schedule/messages dispose and free memory.
+- **Glass**: Use `preferLiteGlass` (or equivalent) on older/low-end devices; avoid full backdrop blur everywhere. Put heavy blur under `RepaintBoundary`.
+- **Lists / chat**: Never load unbounded remote lists. Pass `limit` (and cursor/`before` when available) for messages and similar feeds; support load-older pagination.
+- **Rebuilds**: Prefer keyed single-child tab hosts over `IndexedStack`/`PageView` that keep all tab States alive.

@@ -1,0 +1,14 @@
+---
+description: API security hardening — JWT, uploads, roles, validation
+globs: apps/api/**/*
+alwaysApply: false
+---
+
+# API security
+
+- **JWT_SECRET**: Required at boot (min 16 chars). Never fall back to a hardcoded default. Document in `.env.example`. Set in Jest `setupFiles` so tests boot.
+- **ValidationPipe**: Keep `forbidNonWhitelisted: true` (and whitelist) in `main.ts` so unknown DTO fields are rejected.
+- **Uploads / logos**: MIME allowlists only. Never allow `image/svg+xml`, `text/html`, or script/executable types for user-controlled content that may be rendered in browsers. Prefer png/jpeg/webp/gif for logos; PDF/images/Office/text for attachments. Validate extension loosely against MIME.
+- **Role escalation**: School `ADMIN` must not create/assign `ORG_ADMIN`. Only `ORG_ADMIN` may assign that role. Keep CSV import limited to STUDENT/TEACHER/PARENT.
+- **Tenant isolation**: Always bind creates/updates to `actor.schoolId`; reject foreign school IDs.
+- **List endpoints**: Prefer `count`/`groupBy`/paginated `take` over unbounded `findMany` for school-wide aggregates (dashboard charts, message threads).

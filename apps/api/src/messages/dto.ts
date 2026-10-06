@@ -20,6 +20,21 @@ export class SendMessageDto {
   body!: string;
 }
 
+/** Cursor page for conversation messages (newest page by default). */
+export class ListMessagesQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  /** ISO createdAt — load messages older than this cursor. */
+  @IsOptional()
+  @IsString()
+  before?: string;
+}
+
 export class MessageModerationQueryDto {
   /** Search body / sender / peer name / email */
   @IsOptional()

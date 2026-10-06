@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
+import '../main.dart' show formatDue;
 import '../theme.dart';
 import '../widgets/assignment_due_meta.dart';
 import '../widgets/comments_panel.dart';
@@ -326,6 +327,7 @@ class CourseDetailScreen extends StatefulWidget {
 
 class _CourseDetailScreenState extends State<CourseDetailScreen> {
   late Map<String, dynamic> course;
+  bool unfinishedExpanded = true;
 
   bool get canEdit =>
       widget.role == 'TEACHER' || widget.role == 'ADMIN';
@@ -334,6 +336,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   void initState() {
     super.initState();
     course = widget.course;
+    final unfinished =
+        (course['unfinishedAssignments'] as List?) ?? const [];
+    unfinishedExpanded = unfinished.isNotEmpty;
   }
 
   Future<void> _reload() async {
@@ -398,6 +403,61 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     await _reload();
   }
 
+  Widget _unfinishedTile(
+    Map<String, dynamic> a,
+    Color color, {
+    required bool showDivider,
+  }) {
+    final done = a['done'] == true;
+    return DenseListRow(
+      accent: color,
+      showDivider: showDivider,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.rowV,
+      ),
+      onTap: () => _openAssignment(a),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  a['title'] as String,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    color: done ? context.mutedInk : context.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                AssignmentDueMeta(
+                  dueAt: a['dueAt'] as String,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.mutedInk,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: Icon(
+              done
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked,
+              size: 22,
+              color: done ? AppColors.leaf : context.mutedInk,
+            ),
+            onPressed: () => _toggle(a),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -410,124 +470,194 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     final teacherName = teacher != null
         ? '${teacher['firstName']} ${teacher['lastName']}'
         : '';
+    final description = course['description'] as String?;
+    final ink = context.ink;
+    final muted = context.mutedInk;
+    final unfinishedLabel = unfinished.isEmpty
+        ? l10n.unfinishedWork
+        : '${l10n.unfinishedWork} · ${unfinished.length}';
+    final cardHeight = (MediaQuery.sizeOf(context).height * 0.34)
+        .clamp(180.0, 320.0);
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(course['name'] as String)),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpace.page),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if ((course['description'] as String?)?.isNotEmpty == true)
-                  Text(
-                    course['description'] as String,
-                    style: const TextStyle(fontSize: 13.5, height: 1.4),
-                  ),
-                if (teacherName.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    '${l10n.teacherLabel}: $teacherName',
-                    style: TextStyle(
-                      color: context.mutedInk,
-                      fontWeight: FontWeight.w500,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          DenseListRow(
-            onTap: _openAllHomework,
-            child: Row(
-              children: [
-                Icon(
-                  Icons.assignment_outlined,
-                  size: 22,
-                  color: color,
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Text(
-                    l10n.courseHomework,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: context.mutedInk,
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.page,
-              AppSpace.md,
-              AppSpace.page,
-              0,
-            ),
-            child: SectionHeader(l10n.unfinishedWork, count: unfinished.length),
-          ),
-          if (unfinished.isEmpty)
-            EmptyHint(l10n.noAssignments)
-          else
-            ...unfinished.map((a) {
-              final done = a['done'] == true;
-              return DenseListRow(
-                accent: color,
-                onTap: () => _openAssignment(a),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            a['title'] as String,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14.5,
-                              decoration:
-                                  done ? TextDecoration.lineThrough : null,
-                              color: done ? context.mutedInk : context.ink,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          AssignmentDueMeta(
-                            dueAt: a['dueAt'] as String,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.mutedInk,
-                            ),
-                          ),
-                        ],
+          if ((description != null && description.isNotEmpty) ||
+              teacherName.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.page,
+                AppSpace.md,
+                AppSpace.page,
+                AppSpace.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (description != null && description.isNotEmpty)
+                    Text(
+                      description,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        color: ink,
                       ),
                     ),
-                    IconButton(
-                      icon: Icon(
-                        done
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked,
-                        size: 22,
-                        color: done ? AppColors.leaf : context.mutedInk,
-                      ),
-                      onPressed: () => _toggle(a),
+                  if (teacherName.isNotEmpty) ...[
+                    if (description != null && description.isNotEmpty)
+                      const SizedBox(height: AppSpace.sm),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.person_outline_rounded,
+                          size: 18,
+                          color: muted,
+                        ),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(
+                          child: Text(
+                            teacherName,
+                            style: TextStyle(
+                              color: muted,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Material(
+                  color: Colors.transparent,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.xs,
+                      AppSpace.sm,
+                      AppSpace.xs,
+                      AppSpace.md,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => setState(
+                              () => unfinishedExpanded = !unfinishedExpanded,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              AppSpace.homeCardRadius,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 2,
+                                horizontal: 2,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    unfinishedExpanded
+                                        ? Icons.expand_more_rounded
+                                        : Icons.chevron_right_rounded,
+                                    size: 22,
+                                    color: muted,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Flexible(
+                                    child: Text(
+                                      unfinishedLabel,
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: ink,
+                                        height: 1.2,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: _openAllHomework,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  l10n.viewAll,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: muted,
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: muted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              );
-            }),
+                if (unfinishedExpanded)
+                  SizedBox(
+                    height: cardHeight,
+                    child: SoftCard(
+                      padding: EdgeInsets.zero,
+                      bordered: false,
+                      radius: AppSpace.homeCardRadius,
+                      fill: true,
+                      child: unfinished.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                EmptyHint(
+                                  l10n.noAssignments,
+                                  icon: Icons.assignment_outlined,
+                                  compact: true,
+                                ),
+                              ],
+                            )
+                          : ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpace.sm,
+                              ),
+                              itemCount: unfinished.length,
+                              itemBuilder: (context, i) => _unfinishedTile(
+                                unfinished[i],
+                                color,
+                                showDivider: i < unfinished.length - 1,
+                              ),
+                            ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpace.page,
@@ -537,140 +667,159 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
             ),
             child: SectionHeader(l10n.chapters, count: chapters.length),
           ),
-          if (chapters.isEmpty)
-            EmptyHint(l10n.noChapters)
-          else
-            ...chapters.map((ch) {
-              final chapter = ch as Map<String, dynamic>;
-              final lessons = (chapter['lessons'] as List?) ?? [];
-              return Theme(
-                data: Theme.of(context)
-                    .copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  tilePadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.page,
-                    vertical: 0,
-                  ),
-                  childrenPadding: const EdgeInsets.fromLTRB(
-                    AppSpace.page,
-                    0,
-                    AppSpace.page,
-                    AppSpace.md,
-                  ),
-                  leading: Container(
-                    width: AppSpace.accentBar + 2,
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  title: Text(
-                    chapter['title'] as String,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14.5,
-                    ),
-                  ),
-                  subtitle: Text(
-                    l10n.lessonsCount(lessons.length),
-                    style: TextStyle(color: context.mutedInk, fontSize: 12),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                        onPressed: () {
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            builder: (ctx) => SizedBox(
-                              height: MediaQuery.of(ctx).size.height * 0.7,
-                              child: Column(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(AppSpace.md),
-                                    child: Text(
-                                      chapter['title'] as String,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
+          Expanded(
+            child: chapters.isEmpty
+                ? ListView(
+                    padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                    children: [EmptyHint(l10n.noChapters)],
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: AppSpace.lg),
+                    itemCount: chapters.length,
+                    itemBuilder: (context, i) {
+                      final chapter = chapters[i] as Map<String, dynamic>;
+                      final lessons = (chapter['lessons'] as List?) ?? [];
+                      final createdAt = chapter['createdAt'] as String?;
+                      final chapterDate =
+                          createdAt != null ? formatDue(createdAt) : null;
+                      final subtitleParts = <String>[
+                        l10n.lessonsCount(lessons.length),
+                        if (chapterDate != null) chapterDate,
+                      ];
+                      return Theme(
+                        data: Theme.of(context)
+                            .copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          controlAffinity: ListTileControlAffinity.leading,
+                          tilePadding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.page,
+                            vertical: 0,
+                          ),
+                          childrenPadding: const EdgeInsets.fromLTRB(
+                            AppSpace.page + 32,
+                            0,
+                            AppSpace.page,
+                            AppSpace.md,
+                          ),
+                          title: Text(
+                            chapter['title'] as String,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          subtitle: Text(
+                            subtitleParts.join(' · '),
+                            style: TextStyle(color: muted, fontSize: 12),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.chat_bubble_outline,
+                                  size: 18,
+                                ),
+                                onPressed: () {
+                                  showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    builder: (ctx) => SizedBox(
+                                      height:
+                                          MediaQuery.of(ctx).size.height * 0.7,
+                                      child: Column(
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.all(
+                                              AppSpace.md,
+                                            ),
+                                            child: Text(
+                                              chapter['title'] as String,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const Divider(height: 1),
+                                          Expanded(
+                                            child: ListView(
+                                              children: [
+                                                CommentsPanel(
+                                                  targetType: 'CHAPTER',
+                                                  targetId:
+                                                      chapter['id'] as String,
+                                                  canComment: true,
+                                                  currentUserId: widget.userId,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  const Divider(height: 1),
-                                  Expanded(
-                                    child: ListView(
-                                      children: [
-                                        CommentsPanel(
-                                          targetType: 'CHAPTER',
-                                          targetId: chapter['id'] as String,
-                                          canComment: true,
-                                          currentUserId: widget.userId,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                                  );
+                                },
                               ),
-                            ),
-                          );
-                        },
-                      ),
-                      if (canEdit)
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          onPressed: () async {
-                            await ChapterEditHelper.editChapter(
-                              context,
-                              chapter,
-                              _reload,
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                  children: lessons.isEmpty
-                      ? [
-                          Text(
-                            l10n.noLessons,
-                            style: TextStyle(color: context.mutedInk),
-                          ),
-                        ]
-                      : lessons
-                          .map(
-                            (l) => ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              dense: true,
-                              onTap: () =>
-                                  _openLesson(l as Map<String, dynamic>),
-                              leading: Icon(
-                                Icons.play_circle_outline,
-                                size: 20,
-                                color: context.mutedInk,
-                              ),
-                              title: Text(
-                                l['title'] as String,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 13.5,
+                              if (canEdit)
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 18,
+                                  ),
+                                  onPressed: () async {
+                                    await ChapterEditHelper.editChapter(
+                                      context,
+                                      chapter,
+                                      _reload,
+                                    );
+                                  },
                                 ),
-                              ),
-                              subtitle: (l['description'] as String?)
-                                          ?.isNotEmpty ==
-                                      true
-                                  ? Text(l['description'] as String)
-                                  : null,
-                              trailing: const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 18,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                ),
-              );
-            }),
+                            ],
+                          ),
+                          children: lessons.isEmpty
+                              ? [
+                                  Text(
+                                    l10n.noLessons,
+                                    style: TextStyle(color: muted),
+                                  ),
+                                ]
+                              : lessons
+                                  .map(
+                                    (l) => ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      dense: true,
+                                      onTap: () => _openLesson(
+                                        l as Map<String, dynamic>,
+                                      ),
+                                      leading: Icon(
+                                        Icons.play_circle_outline,
+                                        size: 20,
+                                        color: muted,
+                                      ),
+                                      title: Text(
+                                        l['title'] as String,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                      subtitle: (l['description'] as String?)
+                                                  ?.isNotEmpty ==
+                                              true
+                                          ? Text(l['description'] as String)
+                                          : null,
+                                      trailing: const Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                        ),
+                      );
+                    },
+                  ),
+          ),
         ],
       ),
     );

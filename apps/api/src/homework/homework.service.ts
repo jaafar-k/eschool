@@ -1044,6 +1044,16 @@ export class HomeworkService {
       dto.studentId,
     );
 
+    // Same-school alone is not enough — must be enrolled in the assignment's class
+    const enrolled = await this.prisma.enrollment.findFirst({
+      where: {
+        classId: assignment.classId,
+        studentId,
+        student: { deletedAt: null },
+      },
+    });
+    if (!enrolled) throw new ForbiddenException('Not enrolled');
+
     const existing = await this.prisma.assignmentCompletion.findUnique({
       where: {
         assignmentId_studentId: { assignmentId, studentId },
@@ -1081,6 +1091,15 @@ export class HomeworkService {
         done,
         ...(dto.submissionText !== undefined ? { submissionText } : {}),
         submittedAt,
+        // Re-open clears prior grade so the teacher must re-score
+        ...(!done
+          ? {
+              score: null,
+              feedback: null,
+              gradedAt: null,
+              gradedById: null,
+            }
+          : {}),
       },
     });
   }
@@ -1114,6 +1133,9 @@ export class HomeworkService {
     });
     if (!enrollment) throw new NotFoundException('Student not in class');
 
+    if (dto.score != null && dto.score < 0) {
+      throw new BadRequestException('Score cannot be negative');
+    }
     if (
       dto.score != null &&
       assignment.maxScore != null &&

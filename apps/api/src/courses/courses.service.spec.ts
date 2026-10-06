@@ -111,3 +111,118 @@ describe('CoursesService create teacher ownership (H5)', () => {
     expect(prisma.course.create).toHaveBeenCalled();
   });
 });
+
+describe('CoursesService list/getOne scoping', () => {
+  const student: AuthUser = {
+    id: 'student-1',
+    email: 's@example.com',
+    role: Role.STUDENT,
+    schoolId: 'school-a',
+    firstName: 'Stu',
+    lastName: 'Dent',
+  };
+  const parent: AuthUser = {
+    ...student,
+    id: 'parent-1',
+    role: Role.PARENT,
+  };
+  const teacher: AuthUser = {
+    ...student,
+    id: 'teacher-1',
+    role: Role.TEACHER,
+  };
+
+  it('lists only courses on enrolled classes for students', async () => {
+    const prisma = {
+      enrollment: {
+        findMany: jest.fn().mockResolvedValue([{ classId: 'class-enrolled' }]),
+      },
+      course: { findMany: jest.fn().mockResolvedValue([]) },
+      assignment: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new CoursesService(prisma as never);
+
+    await service.list({}, student);
+
+    expect(prisma.course.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          classId: { in: ['class-enrolled'] },
+        }),
+      }),
+    );
+  });
+
+  it('requires childId for parents listing courses', async () => {
+    const service = new CoursesService({} as never);
+    await expect(service.list({}, parent)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('rejects parent listing for an unlinked child', async () => {
+    const prisma = {
+      parentLink: { findUnique: jest.fn().mockResolvedValue(null) },
+    };
+    const service = new CoursesService(prisma as never);
+
+    await expect(
+      service.list({ childId: 'not-my-child' }, parent),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects student getOne when not enrolled', async () => {
+    const prisma = {
+      course: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'course-1',
+          classId: 'class-other',
+          name: 'Math',
+          teacherId: 't1',
+        }),
+      },
+      enrollment: { findMany: jest.fn().mockResolvedValue([{ classId: 'class-mine' }]) },
+    };
+    const service = new CoursesService(prisma as never);
+
+    await expect(service.getOne('course-1', student)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('rejects teacher getOne for another teacher course on a foreign class', async () => {
+    const prisma = {
+      course: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'course-1',
+          classId: 'class-x',
+          name: 'Math',
+          teacherId: 'other-teacher',
+        }),
+      },
+      classRoom: { findFirst: jest.fn().mockResolvedValue(null) },
+    };
+    const service = new CoursesService(prisma as never);
+
+    await expect(service.getOne('course-1', teacher)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('allows teacher getOne for their own course', async () => {
+    const course = {
+      id: 'course-1',
+      classId: 'class-x',
+      name: 'Math',
+      teacherId: 'teacher-1',
+    };
+    const prisma = {
+      course: { findFirst: jest.fn().mockResolvedValue(course) },
+      classRoom: { findFirst: jest.fn() },
+    };
+    const service = new CoursesService(prisma as never);
+
+    await expect(service.getOne('course-1', teacher)).resolves.toEqual(course);
+    expect(prisma.classRoom.findFirst).not.toHaveBeenCalled();
+  });
+});

@@ -101,7 +101,7 @@ export class AnnouncementsService {
     });
   }
 
-  async getOne(id: string, actor: AuthUser) {
+  async getOne(id: string, actor: AuthUser, childId?: string) {
     const row = await this.prisma.announcement.findFirst({
       where: {
         id,
@@ -114,7 +114,7 @@ export class AnnouncementsService {
       },
     });
     if (!row) throw new NotFoundException('Announcement not found');
-    const classIds = await this.classIdsForViewer(actor);
+    const classIds = await this.classIdsForViewer(actor, childId);
     if (!classIds.includes(row.classId) && !isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }

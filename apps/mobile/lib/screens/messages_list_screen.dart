@@ -57,7 +57,8 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
     String? conversationId,
     required Map<String, dynamic> peer,
   }) async {
-    await Navigator.of(context).push(
+    // Root navigator: full-screen chat without shell bottom nav / header.
+    await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) => ChatScreen(
           user: widget.user,

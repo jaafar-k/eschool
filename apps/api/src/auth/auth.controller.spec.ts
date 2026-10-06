@@ -54,8 +54,11 @@ describe('Auth rate limiting (H8)', () => {
       'utf8',
     );
     expect(src).toContain('ThrottlerGuard');
-    expect(src).toContain('@Throttle({ auth: { limit: 5, ttl: 60_000 } })');
-    expect(src).toContain('@Throttle({ auth: { limit: 10, ttl: 60_000 } })');
+    expect(src).toContain('AUTH_THROTTLE_LIMIT');
+    expect(src).toContain('@Throttle({ auth: { limit: authLimit, ttl: 60_000 } })');
+    expect(src).toContain(
+      '@Throttle({ auth: { limit: refreshLimit, ttl: 60_000 } })',
+    );
     expect(src).toMatch(/@Post\('login'\)/);
     expect(src).toMatch(/@Post\('refresh'\)/);
   });

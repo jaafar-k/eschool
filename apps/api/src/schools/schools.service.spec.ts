@@ -1,7 +1,39 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { SchoolsService } from './schools.service';
 import { AuthUser } from '../common/decorators';
+
+describe('SchoolsService uploadLogo MIME', () => {
+  const admin: AuthUser = {
+    id: 'admin-1',
+    email: 'admin@a.example.com',
+    role: Role.ADMIN,
+    schoolId: 'school-a',
+    firstName: 'Ada',
+    lastName: 'Min',
+  };
+
+  it('rejects SVG logos', async () => {
+    const prisma = {
+      school: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+    };
+    const service = new SchoolsService(prisma as never);
+    const file = {
+      mimetype: 'image/svg+xml',
+      size: 100,
+      originalname: 'logo.svg',
+      buffer: Buffer.from('<svg></svg>'),
+    } as Express.Multer.File;
+
+    await expect(service.uploadLogo(admin, file)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(prisma.school.update).not.toHaveBeenCalled();
+  });
+});
 
 describe('SchoolsService listBranches org scoping (H4)', () => {
   const admin: AuthUser = {

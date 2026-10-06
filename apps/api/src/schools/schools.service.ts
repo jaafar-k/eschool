@@ -20,13 +20,13 @@ import { UPLOADS_DIR } from '../attachments/attachments.service';
 
 export const LOGOS_DIR = path.join(UPLOADS_DIR, 'logos');
 
+// No SVG — browsers can execute scripts in SVG (stored XSS via public logo URL).
 const ALLOWED_MIME = new Set([
   'image/png',
   'image/jpeg',
   'image/jpg',
   'image/webp',
   'image/gif',
-  'image/svg+xml',
 ]);
 
 @Injectable()
@@ -178,7 +178,7 @@ export class SchoolsService {
     const mime = (file.mimetype || '').toLowerCase();
     if (!ALLOWED_MIME.has(mime)) {
       throw new BadRequestException(
-        'Logo must be an image (png, jpeg, webp, gif, or svg)',
+        'Logo must be an image (png, jpeg, webp, or gif)',
       );
     }
     if (file.size > 2 * 1024 * 1024) {
@@ -199,9 +199,7 @@ export class SchoolsService {
           ? '.webp'
           : mime === 'image/gif'
             ? '.gif'
-            : mime === 'image/svg+xml'
-              ? '.svg'
-              : '.jpg');
+            : '.jpg');
     const storedName = `${randomUUID()}${ext}`;
     const dest = path.join(LOGOS_DIR, storedName);
     fs.writeFileSync(dest, file.buffer);

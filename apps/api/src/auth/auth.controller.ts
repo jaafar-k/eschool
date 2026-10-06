@@ -5,20 +5,22 @@ import { LoginDto, RefreshDto } from './dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { CurrentUser, AuthUser } from '../common/decorators';
 
+const authLimit = Number(process.env.AUTH_THROTTLE_LIMIT || 5);
+const refreshLimit = Number(process.env.AUTH_THROTTLE_REFRESH_LIMIT || 10);
+
 @Controller('auth')
 export class AuthController {
   constructor(private auth: AuthService) {}
 
-  // 5 attempts / minute / IP — brute-force protection (H8)
-  @Throttle({ auth: { limit: 5, ttl: 60_000 } })
+  // Brute-force protection (H8); limits overridable for e2e via env
+  @Throttle({ auth: { limit: authLimit, ttl: 60_000 } })
   @UseGuards(ThrottlerGuard)
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
   }
 
-  // Slightly higher than login; still caps refresh-token spraying
-  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
+  @Throttle({ auth: { limit: refreshLimit, ttl: 60_000 } })
   @UseGuards(ThrottlerGuard)
   @Post('refresh')
   refresh(@Body() dto: RefreshDto) {

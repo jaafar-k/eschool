@@ -158,12 +158,15 @@ export class ScheduleService {
     }
 
     if (query.classId) {
-      const allowed = where.classId as { in: string[] } | undefined;
-      if (allowed?.in && !allowed.in.includes(query.classId)) {
-        where.classId = '__none__';
-      } else {
-        where.classId = query.classId;
+      if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
+        const allowed = where.classId as { in: string[] } | undefined;
+        if (!allowed?.in?.includes(query.classId)) {
+          throw new ForbiddenException('Not enrolled in this class');
+        }
+      } else if (actor.role === Role.TEACHER) {
+        await this.assertCanEditClass(query.classId, actor);
       }
+      where.classId = query.classId;
     }
     if (query.classGroupId) {
       where.class = {
@@ -310,6 +313,10 @@ export class ScheduleService {
     const startsAt = new Date(dto.startsAt);
     const endsAt = new Date(dto.endsAt);
     assertRange(startsAt, endsAt);
+    const subject = isBreak ? '' : (dto.subject ?? '').trim();
+    if (!isBreak && !subject) {
+      throw new BadRequestException('subject is required for lessons');
+    }
     if (!isBreak && dto.courseId) {
       await this.assertCourseInClass(dto.courseId, dto.classId);
     }
@@ -319,7 +326,7 @@ export class ScheduleService {
         kind,
         courseId: isBreak ? null : dto.courseId,
         title: dto.title.trim(),
-        subject: isBreak ? '' : (dto.subject ?? '').trim(),
+        subject,
         room: dto.room || '',
         startsAt,
         endsAt,
@@ -403,6 +410,36 @@ export class ScheduleService {
   // —— Holidays ——
 
   async listHolidays(query: HolidayQueryDto, actor: AuthUser) {
+    // School-wide always visible; class holidays only for classes the viewer may see
+    if (query.classId) {
+      if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
+        const studentId = await this.resolveStudentId(actor, query.childId);
+        const enrollment = await this.prisma.enrollment.findUnique({
+          where: {
+            classId_studentId: {
+              classId: query.classId,
+              studentId: studentId!,
+            },
+          },
+        });
+        if (!enrollment) throw new ForbiddenException('Not enrolled');
+      } else if (actor.role === Role.TEACHER) {
+        await this.assertCanEditClass(query.classId, actor);
+      } else if (isAdminRole(actor.role)) {
+        const cls = await this.prisma.classRoom.findFirst({
+          where: {
+            id: query.classId,
+            schoolId: actor.schoolId,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!cls) throw new ForbiddenException('Class not found');
+      } else {
+        throw new ForbiddenException();
+      }
+    }
+
     const scope: Prisma.ScheduleHolidayWhereInput[] = [{ classId: null }];
     if (query.classId) scope.push({ classId: query.classId });
     return this.prisma.scheduleHoliday.findMany({

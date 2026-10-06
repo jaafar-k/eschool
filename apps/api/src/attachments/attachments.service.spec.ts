@@ -1,7 +1,53 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AttachmentTargetType, Role } from '@prisma/client';
 import { AttachmentsService } from './attachments.service';
 import { AuthUser } from '../common/decorators';
+
+describe('AttachmentsService MIME allowlist', () => {
+  const service = new AttachmentsService({} as never);
+
+  function file(partial: Partial<Express.Multer.File>): Express.Multer.File {
+    return {
+      fieldname: 'file',
+      originalname: 'file.bin',
+      encoding: '7bit',
+      mimetype: 'application/octet-stream',
+      size: 10,
+      buffer: Buffer.from('x'),
+      stream: undefined as never,
+      destination: '',
+      filename: '',
+      path: '',
+      ...partial,
+    };
+  }
+
+  it('rejects svg and html mime types', () => {
+    expect(() =>
+      service.assertSafeUpload(
+        file({ originalname: 'x.svg', mimetype: 'image/svg+xml' }),
+      ),
+    ).toThrow(BadRequestException);
+    expect(() =>
+      service.assertSafeUpload(
+        file({ originalname: 'x.html', mimetype: 'text/html' }),
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('accepts pdf and png', () => {
+    expect(() =>
+      service.assertSafeUpload(
+        file({ originalname: 'doc.pdf', mimetype: 'application/pdf' }),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      service.assertSafeUpload(
+        file({ originalname: 'pic.png', mimetype: 'image/png' }),
+      ),
+    ).not.toThrow();
+  });
+});
 
 describe('AttachmentsService admin delete school scoping (H6)', () => {
   const adminA: AuthUser = {

@@ -4,6 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser, sanitizeUser } from '../common/decorators';
+import { requireJwtSecret } from './jwt-secret';
 
 type JwtPayload = { sub: string; email: string; role: string };
 
@@ -16,7 +17,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: config.get<string>('JWT_SECRET') || 'eschool-dev-secret',
+      secretOrKey: requireJwtSecret(config),
     });
   }
 

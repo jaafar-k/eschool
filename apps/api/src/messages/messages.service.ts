@@ -216,27 +216,52 @@ export class MessagesService {
     });
   }
 
-  async listMessages(conversationId: string, actor: AuthUser) {
+  async listMessages(
+    conversationId: string,
+    actor: AuthUser,
+    opts?: { limit?: number; before?: string },
+  ) {
     const conversation = await this.findOwnedConversation(conversationId, actor);
 
-    // Mark unread visible messages from peer as read
-    await this.prisma.message.updateMany({
+    const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 100);
+    let beforeDate: Date | undefined;
+    if (opts?.before) {
+      beforeDate = new Date(opts.before);
+      if (Number.isNaN(beforeDate.getTime())) {
+        throw new BadRequestException('Invalid before cursor');
+      }
+    }
+
+    // Mark unread visible messages from peer as read (latest page only)
+    if (!beforeDate) {
+      await this.prisma.message.updateMany({
+        where: {
+          conversationId,
+          senderId: { not: actor.id },
+          readAt: null,
+          hiddenAt: null,
+        },
+        data: { readAt: new Date() },
+      });
+    }
+
+    // Fetch newest-first (+1) so we can page older via `before` without unbounded loads
+    const rows = await this.prisma.message.findMany({
       where: {
         conversationId,
-        senderId: { not: actor.id },
-        readAt: null,
         hiddenAt: null,
+        ...(beforeDate ? { createdAt: { lt: beforeDate } } : {}),
       },
-      data: { readAt: new Date() },
-    });
-
-    const messages = await this.prisma.message.findMany({
-      where: { conversationId, hiddenAt: null },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: 'desc' },
+      take: limit + 1,
       include: {
         sender: { select: userPublicSelect },
       },
     });
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const messages = page.reverse();
 
     const peer =
       conversation.participantAId === actor.id
@@ -247,6 +272,8 @@ export class MessagesService {
       id: conversation.id,
       peer,
       messages,
+      hasMore,
+      limit,
     };
   }
 

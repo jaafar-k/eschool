@@ -260,6 +260,10 @@ model GradeEntry {
   datedAt    DateTime  @default(now())
   deletedAt  DateTime?
   createdAt  DateTime  @default(now())
+
+  @@index([classId])
+  @@index([deletedAt])
+  @@index([classId, deletedAt])
 }
 
 model Assignment {
@@ -322,6 +326,7 @@ model AssignmentCompletion {
 
   @@unique([assignmentId, studentId])
   @@index([gradedById])
+  @@index([assignmentId, done])
 }
 
 model QuizQuestion {
@@ -481,6 +486,7 @@ model Message {
 
   @@index([hiddenAt])
   @@index([createdAt])
+  @@index([conversationId, createdAt])
 }
 
 /** Local file metadata; bytes live under apps/api/uploads/. Soft-delete via deletedAt. */

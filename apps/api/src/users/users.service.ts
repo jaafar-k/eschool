@@ -32,6 +32,14 @@ export class UsersService {
     private audit: AuditService,
   ) {}
 
+  /** School ADMIN cannot assign ORG_ADMIN; only ORG_ADMIN may. */
+  private assertAssignableRole(role: Role | undefined, actor: AuthUser) {
+    if (role == null) return;
+    if (role === Role.ORG_ADMIN && actor.role !== Role.ORG_ADMIN) {
+      throw new ForbiddenException('Only organization admins can assign ORG_ADMIN');
+    }
+  }
+
   async findAll(actor: AuthUser) {
     const users = await this.prisma.user.findMany({
       where: { schoolId: actor.schoolId, deletedAt: null },
@@ -53,6 +61,7 @@ export class UsersService {
     if (dto.schoolId && dto.schoolId !== actor.schoolId) {
       throw new ForbiddenException('Cannot create users in another school');
     }
+    this.assertAssignableRole(dto.role, actor);
     const schoolId = actor.schoolId;
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
@@ -91,7 +100,21 @@ export class UsersService {
   }
 
   async update(id: string, dto: UpdateUserDto, actor: AuthUser) {
-    await this.findOne(id, actor);
+    const existingUser = await this.prisma.user.findFirst({
+      where: { id, schoolId: actor.schoolId, deletedAt: null },
+    });
+    if (!existingUser) throw new NotFoundException('User not found');
+    // Non-ORG_ADMIN cannot escalate to ORG_ADMIN or change an ORG_ADMIN's role
+    this.assertAssignableRole(dto.role, actor);
+    if (
+      existingUser.role === Role.ORG_ADMIN &&
+      actor.role !== Role.ORG_ADMIN &&
+      dto.role != null
+    ) {
+      throw new ForbiddenException(
+        'Only organization admins can change ORG_ADMIN users',
+      );
+    }
     const data: Record<string, unknown> = { ...dto };
     delete data.password;
     if (dto.email) {

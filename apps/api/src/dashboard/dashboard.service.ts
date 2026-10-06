@@ -85,13 +85,27 @@ export class DashboardService {
     const weekMonday = addUtcDays(today, -mondayOffset);
     const weekSundayEnd = addUtcDays(weekMonday, 7);
 
+    const gradeBase = { deletedAt: null, class: { schoolId } } as const;
+    const homeworkCompletionWhere = {
+      assignment: {
+        deletedAt: null,
+        type: AssignmentType.HOMEWORK,
+        class: { schoolId },
+      },
+    } as const;
+
     const [
       usersByRoleRaw,
       assignmentsByTypeRaw,
       attendanceSessions,
       attendanceRecords,
-      gradeScores,
-      homeworkCompletions,
+      gradeBucket0,
+      gradeBucket60,
+      gradeBucket70,
+      gradeBucket80,
+      gradeBucket90,
+      homeworkDone,
+      homeworkPending,
       assignmentsDueThisWeekRaw,
     ] = await Promise.all([
       this.prisma.user.groupBy({
@@ -125,19 +139,27 @@ export class DashboardService {
           session: { select: { date: true } },
         },
       }),
-      this.prisma.gradeEntry.findMany({
-        where: { deletedAt: null, class: { schoolId } },
-        select: { score: true },
+      // Bucket counts — never load every GradeEntry row into memory
+      this.prisma.gradeEntry.count({
+        where: { ...gradeBase, score: { not: null, lt: 60 } },
       }),
-      this.prisma.assignmentCompletion.findMany({
-        where: {
-          assignment: {
-            deletedAt: null,
-            type: AssignmentType.HOMEWORK,
-            class: { schoolId },
-          },
-        },
-        select: { done: true },
+      this.prisma.gradeEntry.count({
+        where: { ...gradeBase, score: { gte: 60, lt: 70 } },
+      }),
+      this.prisma.gradeEntry.count({
+        where: { ...gradeBase, score: { gte: 70, lt: 80 } },
+      }),
+      this.prisma.gradeEntry.count({
+        where: { ...gradeBase, score: { gte: 80, lt: 90 } },
+      }),
+      this.prisma.gradeEntry.count({
+        where: { ...gradeBase, score: { gte: 90 } },
+      }),
+      this.prisma.assignmentCompletion.count({
+        where: { ...homeworkCompletionWhere, done: true },
+      }),
+      this.prisma.assignmentCompletion.count({
+        where: { ...homeworkCompletionWhere, done: false },
       }),
       this.prisma.assignment.groupBy({
         by: ['type'],
@@ -225,33 +247,18 @@ export class DashboardService {
       };
     });
 
-    // Grade score buckets (assumes 0–100 scale)
-    const buckets = [
-      { range: '0-59', min: 0, max: 59.999, count: 0 },
-      { range: '60-69', min: 60, max: 69.999, count: 0 },
-      { range: '70-79', min: 70, max: 79.999, count: 0 },
-      { range: '80-89', min: 80, max: 89.999, count: 0 },
-      { range: '90-100', min: 90, max: 100, count: 0 },
+    const gradesDistribution = [
+      { range: '0-59', count: gradeBucket0 },
+      { range: '60-69', count: gradeBucket60 },
+      { range: '70-79', count: gradeBucket70 },
+      { range: '80-89', count: gradeBucket80 },
+      { range: '90-100', count: gradeBucket90 },
     ];
-    for (const g of gradeScores) {
-      if (g.score == null) continue;
-      const score = g.score;
-      const bucket = buckets.find((b) => score >= b.min && score <= b.max);
-      if (bucket) bucket.count += 1;
-      else if (score > 100) buckets[buckets.length - 1].count += 1;
-      else buckets[0].count += 1;
-    }
-    const gradesDistribution = buckets.map(({ range, count }) => ({
-      range,
-      count,
-    }));
 
-    const done = homeworkCompletions.filter((c) => c.done).length;
-    const pending = homeworkCompletions.length - done;
     const homeworkCompletion = {
-      done,
-      pending,
-      total: homeworkCompletions.length,
+      done: homeworkDone,
+      pending: homeworkPending,
+      total: homeworkDone + homeworkPending,
     };
 
     return {

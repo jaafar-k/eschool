@@ -162,7 +162,24 @@ export class CoursesService {
       if (!classIds.includes(course.classId)) {
         throw new ForbiddenException('Not enrolled in this course');
       }
+    } else if (actor.role === Role.TEACHER) {
+      // Same rule as list(): own course, or any course on a class you homeroom
+      if (course.teacherId !== actor.id) {
+        const homeroom = await this.prisma.classRoom.findFirst({
+          where: {
+            id: course.classId,
+            schoolId: actor.schoolId,
+            teacherId: actor.id,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+        if (!homeroom) throw new ForbiddenException('Not your course');
+      }
+    }
 
+    if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
+      const studentId = await this.resolveStudentId(actor, childId);
       const today = new Date(
         Date.UTC(
           new Date().getUTCFullYear(),

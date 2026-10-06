@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -17,6 +18,61 @@ import { teacherOwnsClassOrCourse } from '../common/teacher-access';
 import { UploadAttachmentDto } from './dto';
 
 export const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
+
+/** Safe docs/images only — no SVG/HTML/JS (XSS) or executables. */
+const ALLOWED_ATTACHMENT_MIME = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+  'text/plain',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+]);
+
+const MIME_EXTENSIONS: Record<string, string[]> = {
+  'application/pdf': ['.pdf'],
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/jpg': ['.jpg', '.jpeg'],
+  'image/webp': ['.webp'],
+  'image/gif': ['.gif'],
+  'text/plain': ['.txt', '.text', '.csv', '.md'],
+  'application/msword': ['.doc'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': [
+    '.docx',
+  ],
+  'application/vnd.ms-excel': ['.xls'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': [
+    '.xlsx',
+  ],
+  'application/vnd.ms-powerpoint': ['.ppt'],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': [
+    '.pptx',
+  ],
+};
+
+const DANGEROUS_EXT = new Set([
+  '.svg',
+  '.html',
+  '.htm',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.exe',
+  '.bat',
+  '.cmd',
+  '.ps1',
+  '.sh',
+  '.php',
+  '.wasm',
+]);
 
 @Injectable()
 export class AttachmentsService {
@@ -48,12 +104,31 @@ export class AttachmentsService {
     });
   }
 
+  /** Reject dangerous / spoofed uploads before writing to disk. */
+  assertSafeUpload(file: Express.Multer.File) {
+    const mime = (file.mimetype || '').toLowerCase().trim();
+    if (!mime || !ALLOWED_ATTACHMENT_MIME.has(mime)) {
+      throw new BadRequestException(
+        'File type not allowed. Use PDF, images (png/jpeg/webp/gif), text, or Office documents.',
+      );
+    }
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (ext && DANGEROUS_EXT.has(ext)) {
+      throw new BadRequestException('File extension not allowed');
+    }
+    const expected = MIME_EXTENSIONS[mime];
+    if (ext && expected && !expected.includes(ext)) {
+      throw new BadRequestException('File extension does not match content type');
+    }
+  }
+
   async upload(
     dto: UploadAttachmentDto,
     file: Express.Multer.File,
     actor: AuthUser,
   ) {
     if (!file) throw new ForbiddenException('File required');
+    this.assertSafeUpload(file);
     this.ensureUploadsDir();
 
     let targetType = dto.targetType;
@@ -66,7 +141,8 @@ export class AttachmentsService {
       await this.assertCanUpload(targetType, targetId, actor);
     }
 
-    const storedName = `${randomUUID()}${path.extname(file.originalname) || ''}`;
+    const ext = path.extname(file.originalname) || '';
+    const storedName = `${randomUUID()}${ext}`;
     const dest = path.join(UPLOADS_DIR, storedName);
     fs.writeFileSync(dest, file.buffer);
 

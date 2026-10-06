@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
+import '../main.dart';
 import '../theme.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -26,6 +28,8 @@ class _ChatScreenState extends State<ChatScreen> {
   List<dynamic> messages = [];
   String? conversationId;
   bool loading = true;
+  bool loadingOlder = false;
+  bool hasMore = false;
   bool sending = false;
   String? error;
 
@@ -39,14 +43,23 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     conversationId = widget.conversationId;
+    _scroll.addListener(_onScroll);
     _load();
   }
 
   @override
   void dispose() {
+    _scroll.removeListener(_onScroll);
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients || loadingOlder || !hasMore) return;
+    if (_scroll.position.pixels <= 80) {
+      _loadOlder();
+    }
   }
 
   Future<void> _load() async {
@@ -54,6 +67,7 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {
         loading = false;
         messages = [];
+        hasMore = false;
       });
       return;
     }
@@ -63,9 +77,10 @@ class _ChatScreenState extends State<ChatScreen> {
     });
     try {
       final data = await api.get(
-        '/messages/conversations/$conversationId/messages',
+        '/messages/conversations/$conversationId/messages?limit=50',
       ) as Map<String, dynamic>;
       messages = data['messages'] as List<dynamic>? ?? [];
+      hasMore = data['hasMore'] == true;
     } catch (e) {
       error = e.toString().replaceFirst('Exception: ', '');
     } finally {
@@ -73,6 +88,39 @@ class _ChatScreenState extends State<ChatScreen> {
         setState(() => loading = false);
         _scrollToEnd();
       }
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    if (conversationId == null || messages.isEmpty || loadingOlder || !hasMore) {
+      return;
+    }
+    final oldest = messages.first as Map<String, dynamic>;
+    final before = oldest['createdAt'] as String?;
+    if (before == null || before.isEmpty) return;
+
+    setState(() => loadingOlder = true);
+    try {
+      final encoded = Uri.encodeQueryComponent(before);
+      final data = await api.get(
+        '/messages/conversations/$conversationId/messages?limit=50&before=$encoded',
+      ) as Map<String, dynamic>;
+      final older = data['messages'] as List<dynamic>? ?? [];
+      if (!mounted) return;
+      final prevMax = _scroll.position.maxScrollExtent;
+      setState(() {
+        messages = [...older, ...messages];
+        hasMore = data['hasMore'] == true;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scroll.hasClients) return;
+        final delta = _scroll.position.maxScrollExtent - prevMax;
+        _scroll.jumpTo(_scroll.position.pixels + delta);
+      });
+    } catch (_) {
+      // Keep existing messages; user can scroll again to retry
+    } finally {
+      if (mounted) setState(() => loadingOlder = false);
     }
   }
 
@@ -117,15 +165,43 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// Flatten messages with a day separator whenever the local calendar day changes.
+  List<_ChatRow> _rows(AppLocalizations l10n) {
+    final rows = <_ChatRow>[];
+    String? lastYmd;
+    for (final raw in messages) {
+      final m = raw as Map<String, dynamic>;
+      final iso = m['createdAt'] as String?;
+      final ymd = iso == null
+          ? null
+          : DateFormat('yyyy-MM-dd').format(DateTime.parse(iso).toLocal());
+      if (ymd != null && ymd != lastYmd) {
+        rows.add(
+          _ChatDayLabel(
+            formatDayHeader(ymd, todayLabel: l10n.today),
+          ),
+        );
+        lastYmd = ymd;
+      }
+      rows.add(_ChatBubbleRow(m));
+    }
+    return rows;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final primary = brandingController.primary;
+    final rows = loading || error != null || messages.isEmpty
+        ? const <_ChatRow>[]
+        : _rows(l10n);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(_peerName.isEmpty ? l10n.messages : _peerName)),
       body: Column(
         children: [
+          if (loadingOlder) const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: loading
                 ? Center(child: CircularProgressIndicator(color: primary))
@@ -151,14 +227,20 @@ class _ChatScreenState extends State<ChatScreen> {
                               AppSpace.page,
                               AppSpace.sm,
                             ),
-                            itemCount: messages.length,
+                            itemCount: rows.length,
                             itemBuilder: (context, i) {
-                              final m = messages[i] as Map<String, dynamic>;
+                              final row = rows[i];
+                              if (row is _ChatDayLabel) {
+                                return _DateSeparator(label: row.label);
+                              }
+                              final m = (row as _ChatBubbleRow).message;
                               final mine = m['senderId'] == _myId;
+                              final created = m['createdAt'] as String?;
                               return _Bubble(
                                 text: m['body'] as String? ?? '',
                                 mine: mine,
                                 primary: primary,
+                                time: created == null ? null : formatTime(created),
                               );
                             },
                           ),
@@ -214,16 +296,55 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
+sealed class _ChatRow {
+  const _ChatRow();
+}
+
+class _ChatDayLabel extends _ChatRow {
+  const _ChatDayLabel(this.label);
+  final String label;
+}
+
+class _ChatBubbleRow extends _ChatRow {
+  const _ChatBubbleRow(this.message);
+  final Map<String, dynamic> message;
+}
+
+class _DateSeparator extends StatelessWidget {
+  const _DateSeparator({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+      child: Center(
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: context.mutedInk,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.text,
     required this.mine,
     required this.primary,
+    this.time,
   });
 
   final String text;
   final bool mine;
   final Color primary;
+  final String? time;
 
   @override
   Widget build(BuildContext context) {
@@ -231,6 +352,9 @@ class _Bubble extends StatelessWidget {
         ? primary.withValues(alpha: 0.88)
         : (context.isDark ? AppColors.darkCard : const Color(0xFFECEEF0));
     final fg = mine ? Colors.white : context.ink;
+    final timeFg = mine
+        ? Colors.white.withValues(alpha: 0.75)
+        : context.mutedInk;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -238,7 +362,7 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(
           maxWidth: MediaQuery.sizeOf(context).width * 0.78,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.only(
@@ -248,14 +372,36 @@ class _Bubble extends StatelessWidget {
             bottomRight: Radius.circular(mine ? 4 : 14),
           ),
         ),
-        child: Text(
-          text,
-          style: TextStyle(
-            color: fg,
-            fontSize: 14,
-            height: 1.35,
-            fontWeight: FontWeight.w500,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Keep message text start-aligned inside the bubble
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 14,
+                  height: 1.35,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            if (time != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                time!,
+                style: TextStyle(
+                  color: timeFg,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                  height: 1,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
