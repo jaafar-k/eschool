@@ -223,7 +223,9 @@ export class AttachmentsService {
     if (targetType === 'ASSIGNMENT') {
       const a = await this.prisma.orm.Assignment.where({
         id: targetId,
-      }).first();
+      })
+        .where((asg) => asg.deletedAt.isNull())
+        .first();
       return a?.classId ?? null;
     }
     if (targetType === 'CHAPTER') {
@@ -267,6 +269,7 @@ export class AttachmentsService {
       id: assignmentId,
     })
       .where((a) => a.classId.in(schoolClassIds))
+      .where((a) => a.deletedAt.isNull())
       .first();
     if (!assignment) throw new NotFoundException('Assignment not found');
 
@@ -290,6 +293,7 @@ export class AttachmentsService {
           id: assignment.classId,
           schoolId: actor.schoolId,
         })
+          .where((c) => c.deletedAt.isNull())
           .where((c) =>
             or(
               c.teacherId.eq(actor.id),
@@ -304,17 +308,18 @@ export class AttachmentsService {
       throw new ForbiddenException();
     }
 
-    const existing = await this.prisma.orm.AssignmentCompletion.where({
+    // Upsert avoids unique([assignmentId, studentId]) races on concurrent first uploads
+    const completion = await this.prisma.orm.AssignmentCompletion.where({
       assignmentId: assignment.id,
       studentId: studentId!,
-    }).first();
-    if (existing) return existing.id;
-
-    const completion = await this.prisma.orm.AssignmentCompletion.create({
-      id: newId(),
-      assignmentId: assignment.id,
-      studentId: studentId!,
-      done: asIntBool(false),
+    }).upsert({
+      create: {
+        id: newId(),
+        assignmentId: assignment.id,
+        studentId: studentId!,
+        done: asIntBool(false),
+      },
+      update: {},
     });
     return completion.id;
   }
@@ -389,6 +394,7 @@ export class AttachmentsService {
           id: completion.assignment.classId,
           schoolId: actor.schoolId,
         })
+          .where((c) => c.deletedAt.isNull())
           .where((c) =>
             or(
               c.teacherId.eq(actor.id),
@@ -474,6 +480,7 @@ export class AttachmentsService {
     }
     const a = await this.prisma.orm.Assignment.where({ id: assignmentId })
       .where((asg) => asg.classId.in(schoolClassIds))
+      .where((asg) => asg.deletedAt.isNull())
       .first();
     if (!a) throw new NotFoundException('Assignment not found');
     if (actor.role === Role.TEACHER) {
@@ -481,6 +488,7 @@ export class AttachmentsService {
         id: a.classId,
         schoolId: actor.schoolId,
       })
+        .where((c) => c.deletedAt.isNull())
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
@@ -496,7 +504,9 @@ export class AttachmentsService {
     const cls = await this.prisma.orm.ClassRoom.where({
       id: classId,
       schoolId: actor.schoolId,
-    }).first();
+    })
+      .where((c) => c.deletedAt.isNull())
+      .first();
     if (!cls) throw new NotFoundException('Class not found');
 
     if (isAdminRole(actor.role)) return;
@@ -505,6 +515,7 @@ export class AttachmentsService {
         id: classId,
         schoolId: actor.schoolId,
       })
+        .where((c) => c.deletedAt.isNull())
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
