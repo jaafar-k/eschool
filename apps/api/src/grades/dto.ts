@@ -3,6 +3,8 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
+  Min,
   MinLength,
 } from 'class-validator';
 
@@ -19,6 +21,8 @@ export class CreateGradeDto {
 
   @IsOptional()
   @IsNumber()
+  @Min(0)
+  @Max(100)
   score?: number;
 
   @IsOptional()
@@ -46,6 +50,8 @@ export class UpdateGradeDto {
 
   @IsOptional()
   @IsNumber()
+  @Min(0)
+  @Max(100)
   score?: number | null;
 
   @IsOptional()

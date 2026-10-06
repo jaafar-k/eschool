@@ -20,7 +20,6 @@ enum AssignmentType {
   TEST
 }
 
-
 enum GradingMode {
   NONE
   MANUAL
@@ -33,14 +32,12 @@ enum QuizQuestionType {
   TRUE_FALSE
 }
 
-
 enum AttachmentTargetType {
   LESSON
   ASSIGNMENT
   SUBMISSION
   STEP
 }
-
 
 enum CommentTargetType {
   LESSON
@@ -54,7 +51,6 @@ model Organization {
   createdAt DateTime @default(now())
   schools   School[]
 }
-
 
 model School {
   id             String       @id
@@ -127,6 +123,10 @@ model User {
   commentsAuthored     Comment[]           @relation("CommentAuthor")
   commentsHidden       Comment[]           @relation("CommentHiddenBy")
   auditLogs            AuditLog[]
+
+  @@index([schoolId])
+  @@index([schoolId, deletedAt])
+  @@index([schoolId, role])
 }
 
 model RefreshToken {
@@ -136,8 +136,9 @@ model RefreshToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
-}
 
+  @@index([userId])
+}
 
 model ClassGroup {
   id         String      @id
@@ -152,7 +153,6 @@ model ClassGroup {
 
   @@index([schoolId])
 }
-
 
 model ClassRoom {
   id          String      @id
@@ -178,6 +178,9 @@ model ClassRoom {
   holidays            ScheduleHoliday[]
 
   @@index([groupId])
+  @@index([schoolId])
+  @@index([schoolId, deletedAt])
+  @@index([teacherId])
 }
 
 model Enrollment {
@@ -189,6 +192,7 @@ model Enrollment {
   createdAt DateTime  @default(now())
 
   @@unique([classId, studentId])
+  @@index([studentId])
 }
 
 model ParentLink {
@@ -212,6 +216,7 @@ model AttendanceSession {
   records   AttendanceRecord[]
 
   @@unique([classId, date])
+  @@index([classId, deletedAt])
 }
 
 model AttendanceRecord {
@@ -235,6 +240,8 @@ model Announcement {
   body      String
   deletedAt DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([classId, deletedAt])
 }
 
 model GradeEntry {
@@ -257,6 +264,7 @@ model GradeEntry {
   @@index([classId])
   @@index([deletedAt])
   @@index([classId, deletedAt])
+  @@index([studentId, deletedAt])
 }
 
 model Assignment {
@@ -283,6 +291,9 @@ model Assignment {
   completions      AssignmentCompletion[]
   steps            AssignmentStep[]
   questions        QuizQuestion[]
+
+  @@index([classId, deletedAt])
+  @@index([classId, deletedAt, dueAt])
 }
 
 model AssignmentStep {
@@ -320,6 +331,7 @@ model AssignmentCompletion {
   @@unique([assignmentId, studentId])
   @@index([gradedById])
   @@index([assignmentId, done])
+  @@index([studentId])
 }
 
 model QuizQuestion {
@@ -391,6 +403,8 @@ model Chapter {
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   lessons   Lesson[]
+
+  @@index([courseId])
 }
 
 model Lesson {
@@ -401,6 +415,8 @@ model Lesson {
   description String  @default("")
   sortOrder   Int     @default(0)
   createdAt   DateTime @default(now())
+
+  @@index([chapterId])
 }
 
 enum ScheduleSessionKind {
@@ -427,8 +443,8 @@ model ScheduleSession {
 
   @@index([classId])
   @@index([startsAt])
+  @@index([classId, startsAt])
 }
-
 
 model ScheduleHoliday {
   id        String     @id
@@ -444,7 +460,6 @@ model ScheduleHoliday {
   @@index([schoolId, date])
   @@index([classId])
 }
-
 
 model Conversation {
   id             String    @id
@@ -480,7 +495,6 @@ model Message {
   @@index([conversationId, createdAt])
 }
 
-
 model Attachment {
   id         String               @id
   targetType AttachmentTargetType
@@ -496,6 +510,7 @@ model Attachment {
 
   @@index([targetType, targetId])
   @@index([uploaderId])
+  @@index([targetType, targetId, deletedAt])
 }
 
 model Comment {
@@ -516,7 +531,6 @@ model Comment {
   @@index([hiddenAt])
   @@index([createdAt])
 }
-
 
 model AuditLog {
   id         String   @id

@@ -74,7 +74,12 @@ describe('UsersService create school scoping (H3)', () => {
       deletedAt: null,
     };
     const User = mockModel({ first: null, create: created });
-    const prisma = { orm: { User } };
+    const prisma = {
+      orm: { User },
+      transaction: vi.fn(async (fn: (tx: { orm: { User: typeof User } }) => unknown) =>
+        fn({ orm: { User } }),
+      ),
+    };
     const service = new UsersService(prisma as never, audit as never);
 
     await service.create(
@@ -128,7 +133,12 @@ describe('UsersService create school scoping (H3)', () => {
       deletedAt: null,
     };
     const User = mockModel({ first: null, create: created });
-    const prisma = { orm: { User } };
+    const prisma = {
+      orm: { User },
+      transaction: vi.fn(async (fn: (tx: { orm: { User: typeof User } }) => unknown) =>
+        fn({ orm: { User } }),
+      ),
+    };
     const service = new UsersService(prisma as never, audit as never);
 
     await service.create(

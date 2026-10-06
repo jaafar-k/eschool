@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-sqlite/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'410685eff249b92470d50adbf8f5fc44343f5a193972d40b4b2427e3e8bbe725'>;
+  StorageHashBase<'3fe4a38298eca2cc8f8d1cec5141f423971e8166c71a8cf60d50d37ea78e46c1'>;
 export type ExecutionHash =
   ExecutionHashBase<'3ae787f7a0c6bc92f15d67c2149f7a4db47601496dc7823e7600b9c2900ca26f'>;
 export type ProfileHash =
@@ -1781,6 +1781,12 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'Announcement_classId_deletedAt_idx_6beedff0';
+                  readonly prefix: 'Announcement_classId_deletedAt_idx';
+                  readonly columns: readonly ['classId', 'deletedAt'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'Announcement_classId_idx_0089e5e7';
                   readonly prefix: 'Announcement_classId_idx';
                   readonly columns: readonly ['classId'];
@@ -1903,6 +1909,18 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'Assignment_classId_deletedAt_dueAt_idx_57280fc5';
+                  readonly prefix: 'Assignment_classId_deletedAt_dueAt_idx';
+                  readonly columns: readonly ['classId', 'deletedAt', 'dueAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Assignment_classId_deletedAt_idx_6beedff0';
+                  readonly prefix: 'Assignment_classId_deletedAt_idx';
+                  readonly columns: readonly ['classId', 'deletedAt'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'Assignment_classId_idx_0089e5e7';
                   readonly prefix: 'Assignment_classId_idx';
@@ -2197,6 +2215,12 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [
                 {
+                  readonly name: 'Attachment_targetType_targetId_deletedAt_idx_9659efdf';
+                  readonly prefix: 'Attachment_targetType_targetId_deletedAt_idx';
+                  readonly columns: readonly ['targetType', 'targetId', 'deletedAt'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'Attachment_targetType_targetId_idx_7a5ee9cb';
                   readonly prefix: 'Attachment_targetType_targetId_idx';
                   readonly columns: readonly ['targetType', 'targetId'];
@@ -2326,6 +2350,12 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['classId', 'date'] }];
               indexes: readonly [
+                {
+                  readonly name: 'AttendanceSession_classId_deletedAt_idx_6beedff0';
+                  readonly prefix: 'AttendanceSession_classId_deletedAt_idx';
+                  readonly columns: readonly ['classId', 'deletedAt'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'AttendanceSession_classId_idx_0089e5e7';
                   readonly prefix: 'AttendanceSession_classId_idx';
@@ -2622,6 +2652,12 @@ type ContractBase = Omit<
                   readonly name: 'ClassRoom_groupId_idx_e2fb5578';
                   readonly prefix: 'ClassRoom_groupId_idx';
                   readonly columns: readonly ['groupId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ClassRoom_schoolId_deletedAt_idx_a1e99c2f';
+                  readonly prefix: 'ClassRoom_schoolId_deletedAt_idx';
+                  readonly columns: readonly ['schoolId', 'deletedAt'];
                   readonly unique: false;
                 },
                 {
@@ -3115,6 +3151,12 @@ type ContractBase = Omit<
                   readonly name: 'GradeEntry_semesterId_idx_c8bca8d0';
                   readonly prefix: 'GradeEntry_semesterId_idx';
                   readonly columns: readonly ['semesterId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'GradeEntry_studentId_deletedAt_idx_e022676a';
+                  readonly prefix: 'GradeEntry_studentId_deletedAt_idx';
+                  readonly columns: readonly ['studentId', 'deletedAt'];
                   readonly unique: false;
                 },
                 {
@@ -3918,6 +3960,12 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'ScheduleSession_classId_startsAt_idx_06efb0c2';
+                  readonly prefix: 'ScheduleSession_classId_startsAt_idx';
+                  readonly columns: readonly ['classId', 'startsAt'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'ScheduleSession_courseId_idx_12f72d2a';
                   readonly prefix: 'ScheduleSession_courseId_idx';
                   readonly columns: readonly ['courseId'];
@@ -4171,9 +4219,21 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['email'] }];
               indexes: readonly [
                 {
+                  readonly name: 'User_schoolId_deletedAt_idx_a1e99c2f';
+                  readonly prefix: 'User_schoolId_deletedAt_idx';
+                  readonly columns: readonly ['schoolId', 'deletedAt'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'User_schoolId_idx_82b454d7';
                   readonly prefix: 'User_schoolId_idx';
                   readonly columns: readonly ['schoolId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'User_schoolId_role_idx_d0d049d1';
+                  readonly prefix: 'User_schoolId_role_idx';
+                  readonly columns: readonly ['schoolId', 'role'];
                   readonly unique: false;
                 },
               ];

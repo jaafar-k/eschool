@@ -134,6 +134,10 @@ model User {
   commentsAuthored     Comment[]
   commentsHidden       Comment[]           @relation("CommentHiddenBy")
   auditLogs            AuditLog[]
+
+  @@index([schoolId])
+  @@index([schoolId, deletedAt])
+  @@index([schoolId, role])
 }
 
 model RefreshToken {
@@ -143,6 +147,8 @@ model RefreshToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 /** Main class / grade (e.g. Grade 5) containing sections (5-A, 5-B). */
@@ -185,6 +191,9 @@ model ClassRoom {
   holidays            ScheduleHoliday[]
 
   @@index([groupId])
+  @@index([schoolId])
+  @@index([schoolId, deletedAt])
+  @@index([teacherId])
 }
 
 model Enrollment {
@@ -196,6 +205,7 @@ model Enrollment {
   createdAt DateTime  @default(now())
 
   @@unique([classId, studentId])
+  @@index([studentId])
 }
 
 model ParentLink {
@@ -219,6 +229,7 @@ model AttendanceSession {
   records   AttendanceRecord[]
 
   @@unique([classId, date])
+  @@index([classId, deletedAt])
 }
 
 model AttendanceRecord {
@@ -242,6 +253,8 @@ model Announcement {
   body      String
   deletedAt DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([classId, deletedAt])
 }
 
 model GradeEntry {
@@ -264,6 +277,7 @@ model GradeEntry {
   @@index([classId])
   @@index([deletedAt])
   @@index([classId, deletedAt])
+  @@index([studentId, deletedAt])
 }
 
 model Assignment {
@@ -290,6 +304,9 @@ model Assignment {
   completions      AssignmentCompletion[]
   steps            AssignmentStep[]
   questions        QuizQuestion[]
+
+  @@index([classId, deletedAt])
+  @@index([classId, deletedAt, dueAt])
 }
 
 model AssignmentStep {
@@ -327,6 +344,7 @@ model AssignmentCompletion {
   @@unique([assignmentId, studentId])
   @@index([gradedById])
   @@index([assignmentId, done])
+  @@index([studentId])
 }
 
 model QuizQuestion {
@@ -399,6 +417,8 @@ model Chapter {
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   lessons   Lesson[]
+
+  @@index([courseId])
 }
 
 model Lesson {
@@ -409,6 +429,8 @@ model Lesson {
   description String  @default("")
   sortOrder   Int     @default(0)
   createdAt   DateTime @default(now())
+
+  @@index([chapterId])
 }
 
 enum ScheduleSessionKind {
@@ -435,6 +457,7 @@ model ScheduleSession {
 
   @@index([classId])
   @@index([startsAt])
+  @@index([classId, startsAt])
 }
 
 /** Day off; classId null = whole school. `date` is UTC midnight (date-only). */
@@ -505,6 +528,7 @@ model Attachment {
 
   @@index([targetType, targetId])
   @@index([uploaderId])
+  @@index([targetType, targetId, deletedAt])
 }
 
 model Comment {

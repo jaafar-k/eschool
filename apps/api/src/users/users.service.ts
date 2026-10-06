@@ -44,9 +44,20 @@ export class UsersService {
   async findAll(actor: AuthUser) {
     const users = await this.prisma.orm.User.where({ schoolId: actor.schoolId })
       .where((u) => u.deletedAt.isNull())
+      .select(
+        'id',
+        'email',
+        'phone',
+        'firstName',
+        'lastName',
+        'role',
+        'schoolId',
+        'deletedAt',
+        'createdAt',
+      )
       .orderBy([(u) => u.role.asc(), (u) => u.lastName.asc()])
       .all();
-    return users.map(sanitizeUser);
+    return users;
   }
 
   async findOne(id: string, actor: AuthUser) {
@@ -55,9 +66,20 @@ export class UsersService {
       schoolId: actor.schoolId,
     })
       .where((u) => u.deletedAt.isNull())
+      .select(
+        'id',
+        'email',
+        'phone',
+        'firstName',
+        'lastName',
+        'role',
+        'schoolId',
+        'deletedAt',
+        'createdAt',
+      )
       .first();
     if (!user) throw new NotFoundException('User not found');
-    return sanitizeUser(user);
+    return user;
   }
 
   async create(dto: CreateUserDto, actor: AuthUser) {
@@ -73,23 +95,27 @@ export class UsersService {
     if (existing && !existing.deletedAt) {
       throw new BadRequestException('Email already in use');
     }
-    // Soft-deleted email: free the unique slot so a new account can reuse it
-    if (existing?.deletedAt) {
-      await this.prisma.orm.User.where({ id: existing.id }).update({
-        email: `deleted.${existing.id}.${existing.email}`,
-      });
-    }
     const passwordHash = await bcrypt.hash(dto.password, 10);
-    const user = await this.prisma.orm.User.create({
-      id: newId(),
-      email: dto.email.toLowerCase(),
-      passwordHash,
-      firstName: dto.firstName,
-      lastName: dto.lastName,
-      role: dto.role,
-      phone: dto.phone ?? null,
-      schoolId,
-      createdAt: new Date(),
+    const userId = newId();
+    const email = dto.email.toLowerCase();
+    // Soft-deleted email rename + create must be atomic (unique email)
+    const user = await this.prisma.transaction(async (tx) => {
+      if (existing?.deletedAt) {
+        await tx.orm.User.where({ id: existing.id }).update({
+          email: `deleted.${existing.id}.${existing.email}`,
+        });
+      }
+      return tx.orm.User.create({
+        id: userId,
+        email,
+        passwordHash,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        role: dto.role,
+        phone: dto.phone ?? null,
+        schoolId,
+        createdAt: new Date(),
+      });
     });
     await this.audit.log({
       schoolId: actor.schoolId,
@@ -123,6 +149,10 @@ export class UsersService {
     }
     const data: Record<string, unknown> = { ...dto };
     delete data.password;
+    if (dto.password) {
+      data.passwordHash = await bcrypt.hash(dto.password, 10);
+    }
+    let softDeleteRename: { id: string; email: string } | null = null;
     if (dto.email) {
       const email = dto.email.toLowerCase();
       const existing = await this.prisma.orm.User.where({ email }).first();
@@ -130,16 +160,21 @@ export class UsersService {
         throw new BadRequestException('Email already in use');
       }
       if (existing?.deletedAt && existing.id !== id) {
-        await this.prisma.orm.User.where({ id: existing.id }).update({
+        softDeleteRename = {
+          id: existing.id,
           email: `deleted.${existing.id}.${existing.email}`,
-        });
+        };
       }
       data.email = email;
     }
-    if (dto.password) {
-      data.passwordHash = await bcrypt.hash(dto.password, 10);
-    }
-    const user = await this.prisma.orm.User.where({ id }).update(data);
+    const user = await this.prisma.transaction(async (tx) => {
+      if (softDeleteRename) {
+        await tx.orm.User.where({ id: softDeleteRename.id }).update({
+          email: softDeleteRename.email,
+        });
+      }
+      return tx.orm.User.where({ id }).update(data);
+    });
     if (!user) throw new NotFoundException('User not found');
     await this.audit.log({
       schoolId: actor.schoolId,
