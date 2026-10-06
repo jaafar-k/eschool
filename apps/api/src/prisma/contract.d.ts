@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-sqlite/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'3fe4a38298eca2cc8f8d1cec5141f423971e8166c71a8cf60d50d37ea78e46c1'>;
+  StorageHashBase<'800541fc2d5825706ed93092358e0629194dda296eb843bf2e05ec64a1486fbf'>;
 export type ExecutionHash =
   ExecutionHashBase<'3ae787f7a0c6bc92f15d67c2149f7a4db47601496dc7823e7600b9c2900ca26f'>;
 export type ProfileHash =
@@ -2953,6 +2953,12 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'Course_classId_deletedAt_idx_6beedff0';
+                  readonly prefix: 'Course_classId_deletedAt_idx';
+                  readonly columns: readonly ['classId', 'deletedAt'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'Course_classId_idx_0089e5e7';
                   readonly prefix: 'Course_classId_idx';

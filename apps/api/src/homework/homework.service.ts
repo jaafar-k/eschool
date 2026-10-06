@@ -13,7 +13,7 @@ import {
   Role,
 } from '../prisma/enums.js';
 import { isAdminRole } from '../common/roles.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type AppDb } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
 import { asIntBool, fromIntBool } from '../prisma/dates.js';
 import { AuthUser } from '../common/decorators.js';
@@ -376,11 +376,15 @@ export class HomeworkService {
     }
   }
 
-  private async syncMaxScoreFromQuestions(assignmentId: string) {
-    const agg = await this.prisma.orm.QuizQuestion.where({
+  /** Recalculate Assignment.maxScore from question points (call inside the same tx). */
+  private async syncMaxScoreFromQuestions(
+    assignmentId: string,
+    orm: AppDb['orm'] = this.prisma.orm,
+  ) {
+    const agg = await orm.QuizQuestion.where({
       assignmentId,
     }).aggregate((a) => ({ points: a.sum('points') }));
-    await this.prisma.orm.Assignment.where({ id: assignmentId }).update({
+    await orm.Assignment.where({ id: assignmentId }).update({
       maxScore: agg.points ?? 0,
     });
   }
@@ -422,8 +426,8 @@ export class HomeworkService {
           sortOrder: o.sortOrder ?? i,
         })),
       );
+      await this.syncMaxScoreFromQuestions(assignmentId, tx.orm);
     });
-    await this.syncMaxScoreFromQuestions(assignmentId);
     const question = await this.prisma.orm.QuizQuestion.where({
       id: questionId,
     })
@@ -472,8 +476,8 @@ export class HomeworkService {
           })),
         );
       }
+      await this.syncMaxScoreFromQuestions(existing.assignmentId, tx.orm);
     });
-    await this.syncMaxScoreFromQuestions(existing.assignmentId);
     const question = await this.prisma.orm.QuizQuestion.where({
       id: questionId,
     })
@@ -494,8 +498,10 @@ export class HomeworkService {
     });
     if (!existing) throw new NotFoundException('Question not found');
     await this.assertCanEditAssignment(existing.assignmentId, actor);
-    await this.prisma.orm.QuizQuestion.where({ id: questionId }).delete();
-    await this.syncMaxScoreFromQuestions(existing.assignmentId);
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.QuizQuestion.where({ id: questionId }).delete();
+      await this.syncMaxScoreFromQuestions(existing.assignmentId, tx.orm);
+    });
     return { ok: true };
   }
 
