@@ -167,17 +167,16 @@ export class DashboardService {
         .aggregate((a) => ({ count: a.count() })),
     ]);
 
-    // Attendance records via session IDs (to-one session fields are Orderable-only)
+    // Counts per session×status — avoids loading every AttendanceRecord row
     const sessionIds = attendanceSessions.map((s) => s.id);
-    const attendanceRecords =
+    const attendanceStatusGroups =
       sessionIds.length === 0
         ? []
         : await this.prisma.orm.AttendanceRecord.where((r) =>
             r.sessionId.in(sessionIds),
           )
-            .include('session', (s) => s.select('date'))
-            .select('status', 'sessionId')
-            .all();
+            .groupBy('sessionId', 'status')
+            .aggregate((a) => ({ count: a.count() }));
 
     const roleOrder: Role[] = [
       Role.ADMIN,
@@ -214,6 +213,9 @@ export class DashboardService {
     }));
 
     // Attendance trend: sessions + present/absent counts per day
+    const sessionDateById = new Map(
+      attendanceSessions.map((s) => [s.id, utcDay(s.date)]),
+    );
     const sessionByDay = new Map<string, number>();
     for (const s of attendanceSessions) {
       const key = utcDay(s.date).toISOString().slice(0, 10);
@@ -223,20 +225,21 @@ export class DashboardService {
       string,
       { present: number; absent: number; late: number; excused: number }
     >();
-    for (const r of attendanceRecords) {
-      const sessionDate = r.session?.date;
+    for (const g of attendanceStatusGroups) {
+      const sessionDate = sessionDateById.get(g.sessionId);
       if (!sessionDate) continue;
-      const key = utcDay(sessionDate).toISOString().slice(0, 10);
+      const key = sessionDate.toISOString().slice(0, 10);
       const bucket = statusByDay.get(key) ?? {
         present: 0,
         absent: 0,
         late: 0,
         excused: 0,
       };
-      if (r.status === AttendanceStatus.PRESENT) bucket.present += 1;
-      else if (r.status === AttendanceStatus.ABSENT) bucket.absent += 1;
-      else if (r.status === AttendanceStatus.LATE) bucket.late += 1;
-      else if (r.status === AttendanceStatus.EXCUSED) bucket.excused += 1;
+      const n = g.count;
+      if (g.status === AttendanceStatus.PRESENT) bucket.present += n;
+      else if (g.status === AttendanceStatus.ABSENT) bucket.absent += n;
+      else if (g.status === AttendanceStatus.LATE) bucket.late += n;
+      else if (g.status === AttendanceStatus.EXCUSED) bucket.excused += n;
       statusByDay.set(key, bucket);
     }
 

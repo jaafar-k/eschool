@@ -1,0 +1,43 @@
+[
+  {
+    "id": "index.Course.Course_classId_deletedAt_idx_6beedff0",
+    "label": "Create index Course_classId_deletedAt_idx_6beedff0 on Course",
+    "summary": "Creates index Course_classId_deletedAt_idx_6beedff0 on Course",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Course_classId_deletedAt_idx_6beedff0",
+        "table": "Course"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Course_classId_deletedAt_idx_6beedff0\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Course_classId_deletedAt_idx_6beedff0"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Course_classId_deletedAt_idx_6beedff0\"",
+        "sql": "CREATE INDEX \"Course_classId_deletedAt_idx_6beedff0\" ON \"Course\" (\"classId\", \"deletedAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Course_classId_deletedAt_idx_6beedff0\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Course_classId_deletedAt_idx_6beedff0"
+        ]
+      }
+    ]
+  }
+]

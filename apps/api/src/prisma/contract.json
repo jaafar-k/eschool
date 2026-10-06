@@ -5958,6 +5958,15 @@
               "indexes": [
                 {
                   "columns": [
+                    "classId",
+                    "deletedAt"
+                  ],
+                  "name": "Course_classId_deletedAt_idx_6beedff0",
+                  "prefix": "Course_classId_deletedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "classId"
                   ],
                   "name": "Course_classId_idx_0089e5e7",
@@ -7671,7 +7680,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "3fe4a38298eca2cc8f8d1cec5141f423971e8166c71a8cf60d50d37ea78e46c1"
+    "storageHash": "800541fc2d5825706ed93092358e0629194dda296eb843bf2e05ec64a1486fbf"
   },
   "execution": {
     "executionHash": "3ae787f7a0c6bc92f15d67c2149f7a4db47601496dc7823e7600b9c2900ca26f",
