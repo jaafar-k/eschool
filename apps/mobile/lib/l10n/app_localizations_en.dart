@@ -92,6 +92,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabMessages => 'Messages';
 
   @override
+  String get tabMore => 'More';
+
+  @override
+  String get viewAll => 'View all';
+
+  @override
+  String get setPhoto => 'Set photo';
+
+  @override
   String get menu => 'Menu';
 
   @override
@@ -197,13 +206,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get thisWeek => 'This week';
 
   @override
+  String get thisWeekTitle => 'This Week';
+
+  @override
   String get upcomingTests => 'Upcoming tests';
+
+  @override
+  String dueTomorrowDated(String date) {
+    return 'Due Tomorrow ($date)';
+  }
+
+  @override
+  String tomorrowsScheduleDated(String date) {
+    return 'Tomorrow\'s Schedule ($date)';
+  }
 
   @override
   String get nothingToShow => 'Nothing to show yet';
 
   @override
   String get nothingDueTomorrow => 'Nothing due tomorrow';
+
+  @override
+  String get noTestsTomorrow => 'No tests tomorrow';
+
+  @override
+  String get noHomeworkThisWeek => 'No homework this week';
+
+  @override
+  String get noTestsThisWeek => 'No tests this week';
+
+  @override
+  String get noSessionsTomorrow => 'No classes tomorrow';
 
   @override
   String get noOtherHomeworkThisWeek => 'No other homework this week';

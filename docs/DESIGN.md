@@ -14,11 +14,9 @@ Applies to **Flutter mobile** and **React admin web**. Product branding (school 
 
 **Job:** make the next action obvious (sign in, mark homework done, take attendance, find a class) with as little visual noise as possible.
 
-**Look:** calm classroom paper — cool gray surfaces, slate ink, a single teal brand accent. Modern through clarity and spacing, not decoration.
+**Look:** calm classroom paper on admin; on mobile, Telegram-inspired floating frosted **bottom nav** over a **solid** cool gray/white page, with a **flat in-page top bar**. School teal stays the selection / CTA accent. Content rows remain solid for readability.
 
-**Mobile experiment (branch `cursor/telegram-glass-mobile-5a89`):** Telegram-inspired floating frosted chrome — translucent inset header + bottom nav with blur; content scrolls underneath. School teal stays the selection accent. Content rows remain solid for readability. This is an opt-in experiment until reviewed.
-
-Avoid (outside the glass experiment): purple SaaS defaults, warm cream + terracotta “AI brochure” looks, brand-color gradient washes, rainbow KPI kits, multi-layer shadows, glow effects, rounded-full pill stacks, ALL-CAPS chrome labels, tinted icon badges on every page title.
+Avoid: purple SaaS defaults, warm cream + terracotta “AI brochure” looks, brand-color gradient washes, rainbow KPI kits, multi-layer shadows, neon glow, ALL-CAPS chrome labels, tinted icon badges on every page title. Frosted glass is reserved for mobile shell chrome (header, nav, search FAB) — not for every list row.
 
 ---
 
@@ -27,11 +25,16 @@ Avoid (outside the glass experiment): purple SaaS defaults, warm cream + terraco
 1. **Cool neutrals first** — page and chrome use cool gray surfaces, not warm cream/sand.
 2. **Brand as accent** — school `primaryColor` tints CTAs, focus rings, nav selection, and subject bars. Never flood the whole chrome with brand fill or gradients.
 3. **Breathe for ease** — density where lists need it; give page chrome and forms a little more air so the UI feels calm, not cramped.
-4. **Flat headers** — same background as the page; no gradient app bars or heavy chrome.
+4. **Floating glass chrome (mobile)** — frosted **bottom nav** capsule with tight insets; **flat top bar** (school name + greeting + ⋮ prefs) is part of the page, not a floating capsule. Content clears the nav via `floatingListPadding`.
 5. **One job per section** — section label, then content. Avoid pill clusters and stat strips in list headers.
-6. **Cards are rare** — use bordered modules for forms/filters/stats. Default lists are divider rows with an optional left accent bar.
+6. **Cards are rare** — use bordered modules for forms/filters/stats. Default lists are divider rows with an optional left accent bar. **Exception (mobile Home):** each Home module is one `HomeSectionCard` (title + chevron → full screen, SoftCard body).
 7. **Quiet stats** — KPI numbers use ink + muted labels; at most one brand accent. No rainbow accent bars per tile.
 8. **Light and dark** — same structure; dark uses cool charcoal surfaces.
+9. **Search is a FAB** — glass **circle docked to the right of the floating nav** (same row); tap expands a full-width search field above the chrome. No persistent top search bar on tab lists.
+10. **Circular action FABs only** — compose / add / take-roll are brand-filled circles (no extended pill FABs). Stack primary above secondary with a small gap.
+11. **Pull-to-refresh always** — every list/tab body uses `RefreshIndicator` + `AlwaysScrollableScrollPhysics`, including loading and empty states.
+12. **Shell tabs** — Home · Courses · Messages · **More** (profile avatar). Homework and Timetable open from Home section headers (title + chevron) or the More list — not bottom tabs.
+13. **More tab** — profile (photo / initial), Set photo · Settings · Sign out cards, then Announcements / Grades / Attendance (/ My classes), then Homework / Timetable.
 
 ---
 
@@ -145,11 +148,12 @@ Struck-through + muted for completed student homework titles.
 - Use for **forms, filters, KPI tiles** — not for every list item.
 - White/dark card bg + 1px line + 10px radius.
 - KPI tiles: no per-tile rainbow accent; optional shared quiet border only.
+- **Mobile Home:** borderless ~20px SoftCards (`HomeSectionCard`); swipeable Due Tomorrow / This Week (Homework + Tests); Tomorrow's Schedule list with subject accent bars.
 
 ### Section headers
 
-- Small muted label; optional `Title · count`.
-- No large icon badges in default lists or page titles.
+- Default lists: small muted label; optional `Title · count`. No large icon badges.
+- **Mobile Home:** bold ink title + chevron (`›`) — the whole header opens that section’s screen. Optional muted subtitle / count. Skip overflow `⋮` unless the section has real actions.
 
 ### Buttons
 
@@ -165,12 +169,17 @@ Struck-through + muted for completed student homework titles.
 
 ### Navigation
 
-- **Mobile:** bottom bar on surface color; selected icon/label = brand primary; indicator tint ≈ primary @ 14% (light) / 22% (dark). Flat home header (no brand gradient).
+- **Mobile shell:** Transparent `SchoolHomeHeader` (in-flow, no surface/divider) + compact frosted **bottom nav pill (~48px)** over a **solid** page background (`FloatingGlassNav`). Tabs: Home · Courses · Messages · More (avatar).
+- **Mobile header prefs:** ⋮ overflow (`HeaderPrefsMenu`) for language + theme (SharedPreferences).
+- **Mobile FABs:** Always **circles**. Primary actions (compose) stack **above** the search circle; search sits **above** the nav (bottom-right, small gap).
+- **Mobile search:** `FloatingSearchLayer` positions the search circle above the floating nav; expands to a frosted field above the chrome.
+- **More tab:** `MoreScreen` — profile, action cards, drawer destinations as a list.
 - **Admin:** sidebar on `--surface`. Active item: soft brand tint + primary text + optional 3px leading accent. Group links under quiet sentence-case labels. Brand color may appear as a thin logo chip only — never a filled sidebar.
 
 ### Empty states
 
-- Quiet centered icon + muted sentence. No card chrome.
+- Quiet centered icon + muted sentence.
+- Inside Home section cards: `EmptyHint(compact: true)` — icon ~22px, tight padding (not a tall hero, not a one-liner).
 
 ### Media
 
@@ -198,11 +207,14 @@ Struck-through + muted for completed student homework titles.
 | Concern | Mobile | Admin |
 |---------|--------|-------|
 | Tokens | `apps/mobile/lib/theme.dart` (`AppColors`, `AppSpace`) | `apps/admin/src/index.css` (`:root` / `.dark`) |
+| Glass chrome | `apps/mobile/lib/widgets/glass.dart` | — |
+| Floating search | `FloatingSearchLayer` in `list_search_bar.dart` | — |
 | Branding | `locale_branding.dart` + API school | `branding.tsx` → `--brand-primary/secondary` |
 | Theme mode | `ThemeController` | `theme.tsx` (`eschool_theme` key) |
 | List row | `DenseListRow` | `.es-row` / table `.es-tr` |
 | Module | `SoftCard` | `.es-card` |
 | Section | `SectionHeader` | `.es-section` |
+| Home section | `HomeSectionCard` | — (mobile) |
 | Button | `FilledButton` | `.es-btn` |
 | Input | `InputDecorationTheme` | `.es-input` |
 
@@ -220,3 +232,6 @@ When changing a token here, update **both** clients in the same change when prac
 - [ ] KPI / stat tiles stay monochrome (ink + muted)
 - [ ] Works in light and dark
 - [ ] Empty optional sections hidden for read-only users
+- [ ] Mobile list screens: floating search FAB (not a top search bar); pull-to-refresh always works
+- [ ] Floating chrome never covers list rows / FABs (`floatingListPadding` / `floatingFabInset`)
+- [ ] Action FABs are circles (no `.extended`); glass nav ~48px with search circle **above** it

@@ -262,6 +262,24 @@ abstract class AppLocalizations {
   /// **'Messages'**
   String get tabMessages;
 
+  /// No description provided for @tabMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get tabMore;
+
+  /// No description provided for @viewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get viewAll;
+
+  /// No description provided for @setPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Set photo'**
+  String get setPhoto;
+
   /// No description provided for @menu.
   ///
   /// In en, this message translates to:
@@ -466,11 +484,29 @@ abstract class AppLocalizations {
   /// **'This week'**
   String get thisWeek;
 
+  /// No description provided for @thisWeekTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This Week'**
+  String get thisWeekTitle;
+
   /// No description provided for @upcomingTests.
   ///
   /// In en, this message translates to:
   /// **'Upcoming tests'**
   String get upcomingTests;
+
+  /// No description provided for @dueTomorrowDated.
+  ///
+  /// In en, this message translates to:
+  /// **'Due Tomorrow ({date})'**
+  String dueTomorrowDated(String date);
+
+  /// No description provided for @tomorrowsScheduleDated.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow\'s Schedule ({date})'**
+  String tomorrowsScheduleDated(String date);
 
   /// No description provided for @nothingToShow.
   ///
@@ -483,6 +519,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing due tomorrow'**
   String get nothingDueTomorrow;
+
+  /// No description provided for @noTestsTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'No tests tomorrow'**
+  String get noTestsTomorrow;
+
+  /// No description provided for @noHomeworkThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'No homework this week'**
+  String get noHomeworkThisWeek;
+
+  /// No description provided for @noTestsThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'No tests this week'**
+  String get noTestsThisWeek;
+
+  /// No description provided for @noSessionsTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'No classes tomorrow'**
+  String get noSessionsTomorrow;
 
   /// No description provided for @noOtherHomeworkThisWeek.
   ///

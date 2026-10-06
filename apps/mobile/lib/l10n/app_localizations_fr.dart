@@ -93,6 +93,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tabMessages => 'Messages';
 
   @override
+  String get tabMore => 'Plus';
+
+  @override
+  String get viewAll => 'Tout voir';
+
+  @override
+  String get setPhoto => 'Photo';
+
+  @override
   String get menu => 'Menu';
 
   @override
@@ -198,13 +207,38 @@ class AppLocalizationsFr extends AppLocalizations {
   String get thisWeek => 'Cette semaine';
 
   @override
+  String get thisWeekTitle => 'Cette semaine';
+
+  @override
   String get upcomingTests => 'Tests à venir';
+
+  @override
+  String dueTomorrowDated(String date) {
+    return 'Pour demain ($date)';
+  }
+
+  @override
+  String tomorrowsScheduleDated(String date) {
+    return 'Emploi du temps demain ($date)';
+  }
 
   @override
   String get nothingToShow => 'Rien à afficher pour l\'instant';
 
   @override
   String get nothingDueTomorrow => 'Rien pour demain';
+
+  @override
+  String get noTestsTomorrow => 'Pas de tests demain';
+
+  @override
+  String get noHomeworkThisWeek => 'Pas de devoirs cette semaine';
+
+  @override
+  String get noTestsThisWeek => 'Pas de tests cette semaine';
+
+  @override
+  String get noSessionsTomorrow => 'Pas de cours demain';
 
   @override
   String get noOtherHomeworkThisWeek => 'Pas d\'autres devoirs cette semaine';

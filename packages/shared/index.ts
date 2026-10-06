@@ -1,10 +1,15 @@
 export type Role = 'ADMIN' | 'ORG_ADMIN' | 'TEACHER' | 'PARENT' | 'STUDENT';
 export type AssignmentType = 'HOMEWORK' | 'TEST';
 
+export type FocusBucket = {
+  homework: AssignmentSummary[];
+  tests: AssignmentSummary[];
+};
+
+/** Home focus feed: swipe Due Tomorrow ↔ This Week. */
 export type FocusFeed = {
-  tomorrow: AssignmentSummary[];
-  thisWeek: AssignmentSummary[];
-  upcomingTests: AssignmentSummary[];
+  tomorrow: FocusBucket;
+  thisWeek: FocusBucket;
 };
 
 export type AssignmentSummary = {

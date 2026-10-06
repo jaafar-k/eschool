@@ -247,17 +247,19 @@ lib/
 
 ### Navigation pattern
 
-- **Bottom tabs** + **PageView** (swipe between tabs, `KeepAlivePage`)
-- **End drawer (hamburger)** for secondary features
-- **Settings** (push): language, theme, font scale
+- **Bottom floating glass tabs** + **PageView** (swipe between tabs, `KeepAlivePage`)
+- **Flat top bar** with ⋮ menu for language + theme
+- **More tab** (profile avatar) for secondary features (replaces hamburger drawer)
+- **Settings** (push from More): language, theme, font scale
+- Home shows a swipeable Due Tomorrow / This Week card (Homework + Tests sections) plus Tomorrow's Schedule; title + chevron → full screens
 
-**Student / parent tabs:** Dashboard · Homework · Courses · Timetable · Messages  
+**Student / parent tabs:** Home · Courses · Messages · More  
 
-**Student / parent drawer:** Settings · Grades · Attendance · Announcements · Sign out  
+**Student / parent More:** Profile · Set photo · Settings · Sign out · Announcements · Grades · Attendance · Homework · Timetable  
 
-**Teacher tabs:** Home · Homework · Courses · Timetable · Messages  
+**Teacher tabs:** Home · Courses · Messages · More  
 
-**Teacher drawer / actions:** My classes · Settings · Grades · Attendance (session list + take-roll FAB) · Announcements · Sign out; FAB on Homework to add assignments. Timetable defaults to the teacher’s own sessions across sections; a scope picker can switch to a section’s full timetable.
+**Teacher More / actions:** same as student plus My classes; circular FAB when opening Homework to add assignments. Timetable defaults to the teacher’s own sessions across sections; a scope picker can switch to a section’s full timetable.
 
 Teacher homework detail: edit, attachments, comments, per-student completion status. Class detail: enrolled students + upcoming sessions for courses they teach. Search on list pages (homework, courses, classes, timetable, messages, grades, attendance, announcements).
 
@@ -359,9 +361,9 @@ Authorization, tenant scoping, auth hardening, uploads, and HTTP defaults are de
 | file_picker / path_provider | Pick and cache attachment files locally |
 | shared_preferences | Tokens, locale, theme, font, branding cache |
 | flutter_localizations + ARB | Official i18n pipeline |
-| PageView + NavigationBar | Swipeable tabs with keep-alive |
-| End drawer | Secondary navigation without crowding tabs |
-| ChangeNotifier controllers | Locale / theme / branding / font without heavy state libs |
+| PageView + floating glass nav | Swipeable tabs with keep-alive |
+| More tab (avatar) | Secondary navigation without crowding tabs |
+| ChangeNotifier controllers | Locale / theme / branding / font / avatar without heavy state libs |
 
 ### Shared package
 

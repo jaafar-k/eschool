@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/list_search_bar.dart';
 import 'class_students_screen.dart';
 
@@ -67,105 +68,120 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final primary = Theme.of(context).colorScheme.primary;
+    final listPad = floatingListPadding(context, glassNav: false);
+    final items = loading || error != null ? <Map<String, dynamic>>[] : _flatSections;
 
-    if (loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (error != null) {
-      return Center(
-        child: Text(error!, style: const TextStyle(color: AppColors.coral)),
-      );
-    }
-
-    final items = _flatSections;
-    return Column(
-      children: [
-        ListSearchBar(
-          value: query,
-          onChanged: (v) => setState(() => query = v),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: RefreshIndicator(
-            color: primary,
-            onRefresh: _load,
-            child: items.isEmpty
+    return FloatingSearchLayer(
+      value: query,
+      onChanged: (v) => setState(() => query = v),
+      glassNav: false,
+      child: RefreshIndicator(
+        color: primary,
+        onRefresh: _load,
+        child: loading
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.sizeOf(context).height * 0.4,
+                    child: const Center(child: CircularProgressIndicator()),
+                  ),
+                ],
+              )
+            : error != null
                 ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      EmptyHint(
-                        l10n.nothingToShow,
-                        icon: Icons.class_outlined,
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height * 0.4,
+                        child: Center(
+                          child: Text(
+                            error!,
+                            style: const TextStyle(color: AppColors.coral),
+                          ),
+                        ),
                       ),
                     ],
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                    itemCount: items.length,
-                    itemBuilder: (context, i) {
-                      final c = items[i];
-                      final count =
-                          (c['_count']?['enrollments'] as int?) ?? 0;
-                      final groupName = c['_groupName'] as String? ?? '';
-                      final color = AppColors.forSubject(
-                        groupName.isNotEmpty
-                            ? groupName
-                            : c['name'] as String,
-                      );
-                      return DenseListRow(
-                        accent: color,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => TeacherClassDetailScreen(
-                                classId: c['id'] as String,
-                                className: groupName.isNotEmpty
-                                    ? '$groupName · ${c['name']}'
-                                    : c['name'] as String,
-                                teacherId: widget.userId,
-                              ),
+                : items.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: listPad,
+                        children: [
+                          EmptyHint(
+                            l10n.nothingToShow,
+                            icon: Icons.class_outlined,
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: listPad,
+                        itemCount: items.length,
+                        itemBuilder: (context, i) {
+                          final c = items[i];
+                          final count =
+                              (c['_count']?['enrollments'] as int?) ?? 0;
+                          final groupName = c['_groupName'] as String? ?? '';
+                          final color = AppColors.forSubject(
+                            groupName.isNotEmpty
+                                ? groupName
+                                : c['name'] as String,
+                          );
+                          return DenseListRow(
+                            accent: color,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => TeacherClassDetailScreen(
+                                    classId: c['id'] as String,
+                                    className: groupName.isNotEmpty
+                                        ? '$groupName · ${c['name']}'
+                                        : c['name'] as String,
+                                    teacherId: widget.userId,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        c['name'] as String,
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        [
+                                          if (groupName.isNotEmpty) groupName,
+                                          l10n.studentsCount(count),
+                                        ].join(' · '),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: context.mutedInk,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: context.mutedInk,
+                                ),
+                              ],
                             ),
                           );
                         },
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    c['name'] as String,
-                                    style: const TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    [
-                                      if (groupName.isNotEmpty) groupName,
-                                      l10n.studentsCount(count),
-                                    ].join(' · '),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: context.mutedInk,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                              color: context.mutedInk,
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ),
-      ],
+                      ),
+      ),
     );
   }
 }
@@ -253,115 +269,136 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final filtered = _filteredStudents;
+    final primary = Theme.of(context).colorScheme.primary;
+    final listPad = floatingListPadding(context, glassNav: false);
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(widget.className)),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : error != null
-              ? Center(child: Text(error!))
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                    children: [
-                      ListSearchBar(
-                        value: query,
-                        onChanged: (v) => setState(() => query = v),
-                        hint: l10n.searchStudents,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpace.page,
-                          AppSpace.md,
-                          AppSpace.page,
-                          0,
+      body: FloatingSearchLayer(
+        value: query,
+        onChanged: (v) => setState(() => query = v),
+        hint: l10n.searchStudents,
+        glassNav: false,
+        child: RefreshIndicator(
+          color: primary,
+          onRefresh: _load,
+          child: loading
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    SizedBox(
+                      height: MediaQuery.sizeOf(context).height * 0.4,
+                      child: const Center(child: CircularProgressIndicator()),
+                    ),
+                  ],
+                )
+              : error != null
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.4,
+                          child: Center(child: Text(error!)),
                         ),
-                        child: SectionHeader(
-                          l10n.upcomingSessions,
-                          count: sessions.isEmpty ? null : sessions.length,
+                      ],
+                    )
+                  : ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: listPad,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpace.page,
+                            AppSpace.md,
+                            AppSpace.page,
+                            0,
+                          ),
+                          child: SectionHeader(
+                            l10n.upcomingSessions,
+                            count: sessions.isEmpty ? null : sessions.length,
+                          ),
                         ),
-                      ),
-                      if (sessions.isEmpty)
-                        EmptyHint(
-                          l10n.noUpcomingSessions,
-                          icon: Icons.calendar_month_outlined,
-                        )
-                      else
-                        ...sessions.take(12).map((s) {
-                          final subject = s['subject'] as String? ??
-                              s['course']?['name'] as String? ??
-                              '';
-                          final color = AppColors.forSubject(subject);
-                          return DenseListRow(
-                            accent: color,
-                            child: Text(
-                              _sessionLabel(s),
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          );
-                        }),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpace.page,
-                          AppSpace.section,
-                          AppSpace.page,
-                          0,
-                        ),
-                        child: SectionHeader(
-                          l10n.students,
-                          count: filtered.length,
-                        ),
-                      ),
-                      if (filtered.isEmpty)
-                        EmptyHint(
-                          l10n.noStudents,
-                          icon: Icons.people_outline_rounded,
-                        )
-                      else
-                        ...filtered.map((s) {
-                          final name = '${s['firstName']} ${s['lastName']}';
-                          return DenseListRow(
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => StudentProgressScreen(
-                                    classId: widget.classId,
-                                    studentId: s['id'] as String,
-                                    studentName: name,
-                                  ),
+                        if (sessions.isEmpty)
+                          EmptyHint(
+                            l10n.noUpcomingSessions,
+                            icon: Icons.calendar_month_outlined,
+                          )
+                        else
+                          ...sessions.take(12).map((s) {
+                            final subject = s['subject'] as String? ??
+                                s['course']?['name'] as String? ??
+                                '';
+                            final color = AppColors.forSubject(subject);
+                            return DenseListRow(
+                              accent: color,
+                              child: Text(
+                                _sessionLabel(s),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                              );
-                            },
-                            child: Row(
-                              children: [
-                                InitialsAvatar(name: name),
-                                const SizedBox(width: AppSpace.md),
-                                Expanded(
-                                  child: Text(
-                                    name,
-                                    style: const TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w600,
+                              ),
+                            );
+                          }),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpace.page,
+                            AppSpace.section,
+                            AppSpace.page,
+                            0,
+                          ),
+                          child: SectionHeader(
+                            l10n.students,
+                            count: filtered.length,
+                          ),
+                        ),
+                        if (filtered.isEmpty)
+                          EmptyHint(
+                            l10n.noStudents,
+                            icon: Icons.people_outline_rounded,
+                          )
+                        else
+                          ...filtered.map((s) {
+                            final name = '${s['firstName']} ${s['lastName']}';
+                            return DenseListRow(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => StudentProgressScreen(
+                                      classId: widget.classId,
+                                      studentId: s['id'] as String,
+                                      studentName: name,
                                     ),
                                   ),
-                                ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 20,
-                                  color: context.mutedInk,
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                    ],
-                  ),
-                ),
+                                );
+                              },
+                              child: Row(
+                                children: [
+                                  InitialsAvatar(name: name),
+                                  const SizedBox(width: AppSpace.md),
+                                  Expanded(
+                                    child: Text(
+                                      name,
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                    color: context.mutedInk,
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+        ),
+      ),
     );
   }
 }

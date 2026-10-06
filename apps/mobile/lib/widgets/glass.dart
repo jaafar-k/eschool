@@ -3,15 +3,29 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../locale_branding.dart';
 import '../theme.dart';
+import 'shell_nav_scope.dart';
 
-/// Telegram-inspired floating frosted chrome for the school app shell.
+/// Telegram-inspired floating frosted chrome — tight insets, soft shadow.
 class AppGlass {
-  static const double inset = 12;
-  static const double radius = 26;
-  static const double pillRadius = 22;
-  static const double blurSigma = 28;
-  static const double shadowBlur = 24;
-  static const double shadowY = 10;
+  /// Edge gap for header / nav / FAB stack (Telegram-like, not airy).
+  static const double inset = 8;
+  static const double radius = 22;
+  static const double pillRadius = 18;
+  static const double blurSigma = 24;
+  static const double shadowBlur = 14;
+  static const double shadowY = 5;
+  /// Compact floating nav pill height (icon + label).
+  static const double navHeight = 48;
+  /// Width per nav destination (Telegram-style compact tabs).
+  static const double navItemWidth = 72;
+  /// Gap between nav icon and label.
+  static const double navIconLabelGap = 5;
+  /// Circular search / action button above the nav.
+  static const double actionSize = 48;
+  /// Gap between stacked circular FABs (compose above search) and nav.
+  static const double fabStackGap = 6;
+  /// Extra lift of chrome above the home indicator / bottom edge.
+  static const double fabAboveNav = 0;
 
   static Color fill(BuildContext context) {
     return context.isDark
@@ -28,7 +42,7 @@ class AppGlass {
   static List<BoxShadow> shadow(BuildContext context) {
     return [
       BoxShadow(
-        color: Colors.black.withValues(alpha: context.isDark ? 0.45 : 0.12),
+        color: Colors.black.withValues(alpha: context.isDark ? 0.40 : 0.10),
         blurRadius: shadowBlur,
         offset: const Offset(0, shadowY),
       ),
@@ -65,14 +79,13 @@ class GlassSurface extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppGlass.fill(context),
             borderRadius: radius,
-            border: Border.all(color: AppGlass.border(context), width: 0.8),
+            border: Border.all(color: AppGlass.border(context), width: 0.7),
           ),
           child: padding == null ? child : Padding(padding: padding!, child: child),
         ),
       ),
     );
 
-    // Outer shadow needs a non-clipped wrapper.
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -111,24 +124,24 @@ class FloatingSchoolHeader extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppGlass.inset,
-        topInset + AppGlass.inset * 0.6,
+        topInset + 4,
         AppGlass.inset,
         0,
       ),
       child: GlassSurface(
         borderRadius: BorderRadius.circular(AppGlass.pillRadius),
-        padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+        padding: const EdgeInsets.fromLTRB(10, 7, 2, 7),
         child: Row(
           children: [
             if (brandingController.logoUrl != null)
               Padding(
-                padding: const EdgeInsets.only(right: 10),
+                padding: const EdgeInsets.only(right: 8),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(9),
                   child: Image.network(
                     brandingController.logoUrl!,
-                    height: 34,
-                    width: 34,
+                    height: 30,
+                    width: 30,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const _GlassLogo(),
                   ),
@@ -136,7 +149,7 @@ class FloatingSchoolHeader extends StatelessWidget {
               )
             else
               const Padding(
-                padding: EdgeInsets.only(right: 10),
+                padding: EdgeInsets.only(right: 8),
                 child: _GlassLogo(),
               ),
             Expanded(
@@ -148,7 +161,7 @@ class FloatingSchoolHeader extends StatelessWidget {
                     school,
                     style: TextStyle(
                       color: ink,
-                      fontSize: 15,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -0.2,
                     ),
@@ -159,7 +172,7 @@ class FloatingSchoolHeader extends StatelessWidget {
                     greeting,
                     style: TextStyle(
                       color: muted,
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
                     maxLines: 1,
@@ -168,7 +181,7 @@ class FloatingSchoolHeader extends StatelessWidget {
                   if (subtitle != null)
                     Text(
                       subtitle!,
-                      style: TextStyle(color: muted, fontSize: 11.5),
+                      style: TextStyle(color: muted, fontSize: 11),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -198,30 +211,37 @@ class _GlassLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     return Container(
-      height: 34,
-      width: 34,
+      height: 30,
+      width: 30,
       decoration: BoxDecoration(
         color: primary.withValues(alpha: context.isDark ? 0.28 : 0.14),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
       ),
-      child: Icon(Icons.school_rounded, color: primary, size: 18),
+      child: Icon(Icons.school_rounded, color: primary, size: 16),
     );
   }
 }
 
 class GlassNavItem {
   const GlassNavItem({
-    required this.icon,
-    required this.selectedIcon,
     required this.label,
-  });
+    this.icon,
+    this.selectedIcon,
+    this.customIcon,
+    this.customSelectedIcon,
+  }) : assert(
+          (icon != null && selectedIcon != null) || customIcon != null,
+          'Provide icons or a customIcon',
+        );
 
-  final IconData icon;
-  final IconData selectedIcon;
+  final IconData? icon;
+  final IconData? selectedIcon;
+  final Widget? customIcon;
+  final Widget? customSelectedIcon;
   final String label;
 }
 
-/// Floating bottom tab capsule — content scrolls behind it.
+/// Floating bottom tab capsule — shrink-wrapped (~72px per tab), full stadium highlight.
 class FloatingGlassNav extends StatelessWidget {
   const FloatingGlassNav({
     super.key,
@@ -233,6 +253,10 @@ class FloatingGlassNav extends StatelessWidget {
   final List<GlassNavItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
+
+  /// Inner pill radius so selected highlight matches the outer capsule curve.
+  static double get _innerRadius =>
+      (AppGlass.navHeight - 4) / 2; // 2px padding top+bottom
 
   @override
   Widget build(BuildContext context) {
@@ -247,22 +271,31 @@ class FloatingGlassNav extends StatelessWidget {
         AppGlass.inset,
         bottom > 0 ? bottom : AppGlass.inset,
       ),
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(AppGlass.radius),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++)
-              Expanded(
-                child: _GlassNavButton(
-                  item: items[i],
-                  selected: i == selectedIndex,
-                  primary: primary,
-                  muted: muted,
-                  onTap: () => onSelect(i),
-                ),
-              ),
-          ],
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: SizedBox(
+          height: AppGlass.navHeight,
+          child: GlassSurface(
+            borderRadius: BorderRadius.circular(AppGlass.navHeight / 2),
+            padding: const EdgeInsets.all(2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  SizedBox(
+                    width: AppGlass.navItemWidth,
+                    child: _GlassNavButton(
+                      item: items[i],
+                      selected: i == selectedIndex,
+                      primary: primary,
+                      muted: muted,
+                      radius: _innerRadius,
+                      onTap: () => onSelect(i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -275,6 +308,7 @@ class _GlassNavButton extends StatelessWidget {
     required this.selected,
     required this.primary,
     required this.muted,
+    required this.radius,
     required this.onTap,
   });
 
@@ -282,6 +316,7 @@ class _GlassNavButton extends StatelessWidget {
   final bool selected;
   final Color primary;
   final Color muted;
+  final double radius;
   final VoidCallback onTap;
 
   @override
@@ -290,33 +325,45 @@ class _GlassNavButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(radius),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
                 ? primary.withValues(alpha: context.isDark ? 0.28 : 0.14)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(radius),
           ),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                selected ? item.selectedIcon : item.icon,
-                size: selected ? 22 : 21,
-                color: selected ? primary : muted,
-              ),
-              const SizedBox(height: 2),
+              if (item.customIcon != null)
+                SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: selected
+                      ? (item.customSelectedIcon ?? item.customIcon!)
+                      : item.customIcon!,
+                )
+              else
+                Icon(
+                  selected ? item.selectedIcon! : item.icon!,
+                  size: 20,
+                  color: selected ? primary : muted,
+                ),
+              const SizedBox(height: AppGlass.navIconLabelGap),
               Text(
                 item.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w600,
+                  height: 1.0,
                   color: selected ? primary : muted,
                 ),
               ),
@@ -330,15 +377,54 @@ class _GlassNavButton extends StatelessWidget {
 
 /// Approximate reserved height so list content clears floating chrome.
 double floatingHeaderClearance(BuildContext context) {
-  return MediaQuery.paddingOf(context).top + 72;
+  return MediaQuery.paddingOf(context).top + 60;
 }
 
 double floatingNavClearance(BuildContext context) {
   final bottom = MediaQuery.paddingOf(context).bottom;
-  return 76 + (bottom > 0 ? bottom : AppGlass.inset);
+  return AppGlass.navHeight + (bottom > 0 ? bottom : AppGlass.inset);
 }
 
-/// Bottom inset so FABs / primary actions sit above the floating glass nav.
-EdgeInsets floatingFabInset(BuildContext context) {
-  return EdgeInsets.only(bottom: floatingNavClearance(context) + 8);
+/// Vertical slot when compose FAB stacks above the search circle.
+const double kFloatingActionSlot = AppGlass.actionSize + AppGlass.fabStackGap;
+
+/// Bottom inset so FABs sit above the floating glass nav.
+EdgeInsets floatingFabInset(
+  BuildContext context, {
+  bool aboveSearch = false,
+  bool glassNav = true,
+}) {
+  final useNav = effectiveGlassNav(context, glassNav);
+  final bottomSafe = MediaQuery.paddingOf(context).bottom;
+  final base = useNav
+      ? floatingNavClearance(context) + AppGlass.fabStackGap
+      : (bottomSafe > 0 ? bottomSafe : AppGlass.inset) + AppGlass.fabStackGap;
+  final extra = aboveSearch ? kFloatingActionSlot : 0.0;
+  return EdgeInsets.only(
+    bottom: base + extra,
+    right: AppGlass.inset,
+  );
+}
+
+/// True when the floating shell nav is visible (tabs or pushed shell pages).
+bool effectiveGlassNav(BuildContext context, bool glassNav) =>
+    glassNav || ShellNavScope.maybeOf(context) != null;
+
+/// List padding so rows clear glass nav (+ search circle above nav when present).
+EdgeInsets floatingListPadding(
+  BuildContext context, {
+  bool glassNav = true,
+  bool hasSearchFab = true,
+  bool hasActionFab = false,
+}) {
+  final useNav = effectiveGlassNav(context, glassNav);
+  final bottomSafe = MediaQuery.paddingOf(context).bottom;
+  var bottom = useNav
+      ? floatingNavClearance(context) + AppGlass.fabStackGap
+      : (bottomSafe > 0 ? bottomSafe : AppGlass.inset) +
+          AppGlass.actionSize +
+          12;
+  if (useNav && hasSearchFab) bottom += kFloatingActionSlot;
+  if (hasActionFab) bottom += kFloatingActionSlot;
+  return EdgeInsets.only(bottom: bottom);
 }

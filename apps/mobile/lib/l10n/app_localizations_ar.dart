@@ -30,40 +30,40 @@ class AppLocalizationsAr extends AppLocalizations {
   String get signOut => 'تسجيل الخروج';
 
   @override
-  String get settings => 'Settings';
+  String get settings => 'الإعدادات';
 
   @override
-  String get settingsPreferences => 'Preferences';
+  String get settingsPreferences => 'التفضيلات';
 
   @override
   String get language => 'اللغة';
 
   @override
-  String get themeAppearance => 'Appearance';
+  String get themeAppearance => 'المظهر';
 
   @override
-  String get themeLight => 'Light';
+  String get themeLight => 'فاتح';
 
   @override
-  String get themeDark => 'Dark';
+  String get themeDark => 'داكن';
 
   @override
-  String get themeSystem => 'System';
+  String get themeSystem => 'حسب النظام';
 
   @override
-  String get fontSizeTitle => 'Text size';
+  String get fontSizeTitle => 'حجم النص';
 
   @override
-  String get fontSizeSmall => 'Small';
+  String get fontSizeSmall => 'صغير';
 
   @override
-  String get fontSizeMedium => 'Medium';
+  String get fontSizeMedium => 'متوسط';
 
   @override
-  String get fontSizeLarge => 'Large';
+  String get fontSizeLarge => 'كبير';
 
   @override
-  String get fontSizeVeryLarge => 'Very large';
+  String get fontSizeVeryLarge => 'كبير جداً';
 
   @override
   String hiUser(String name) {
@@ -89,13 +89,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tabTimetable => 'الجدول';
 
   @override
-  String get tabMessages => 'Messages';
+  String get tabMessages => 'الرسائل';
 
   @override
-  String get menu => 'Menu';
+  String get tabMore => 'المزيد';
 
   @override
-  String get uncategorizedGrades => 'Uncategorized';
+  String get viewAll => 'عرض الكل';
+
+  @override
+  String get setPhoto => 'تعيين صورة';
+
+  @override
+  String get menu => 'القائمة';
+
+  @override
+  String get uncategorizedGrades => 'غير مصنّفة';
 
   @override
   String get scheduleTitle => 'الجدول';
@@ -137,7 +146,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get grades => 'الدرجات';
 
   @override
-  String get semester => 'Semester';
+  String get semester => 'الفصل الدراسي';
 
   @override
   String get done => 'تم';
@@ -197,13 +206,38 @@ class AppLocalizationsAr extends AppLocalizations {
   String get thisWeek => 'هذا الأسبوع';
 
   @override
+  String get thisWeekTitle => 'هذا الأسبوع';
+
+  @override
   String get upcomingTests => 'الاختبارات القادمة';
+
+  @override
+  String dueTomorrowDated(String date) {
+    return 'مستحق غداً ($date)';
+  }
+
+  @override
+  String tomorrowsScheduleDated(String date) {
+    return 'جدول الغد ($date)';
+  }
 
   @override
   String get nothingToShow => 'لا يوجد شيء للعرض بعد';
 
   @override
   String get nothingDueTomorrow => 'لا شيء مستحق غداً';
+
+  @override
+  String get noTestsTomorrow => 'لا اختبارات غداً';
+
+  @override
+  String get noHomeworkThisWeek => 'لا واجبات هذا الأسبوع';
+
+  @override
+  String get noTestsThisWeek => 'لا اختبارات هذا الأسبوع';
+
+  @override
+  String get noSessionsTomorrow => 'لا حصص غداً';
 
   @override
   String get noOtherHomeworkThisWeek => 'لا واجبات أخرى هذا الأسبوع';
@@ -351,87 +385,87 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dueDate => 'الاستحقاق';
 
   @override
-  String get messages => 'Messages';
+  String get messages => 'الرسائل';
 
   @override
-  String get messagesSubtitle => 'Chat with classmates and teachers';
+  String get messagesSubtitle => 'الدردشة مع الزملاء والمعلمين';
 
   @override
-  String get newMessage => 'New message';
+  String get newMessage => 'رسالة جديدة';
 
   @override
-  String get noConversations => 'No conversations yet';
+  String get noConversations => 'لا محادثات بعد';
 
   @override
-  String get noMessagesYet => 'Say hello to start the chat';
+  String get noMessagesYet => 'قل مرحباً لبدء الدردشة';
 
   @override
-  String get noContacts => 'No contacts available';
+  String get noContacts => 'لا جهات اتصال متاحة';
 
   @override
-  String get searchContacts => 'Search contacts';
+  String get searchContacts => 'البحث عن جهات الاتصال';
 
   @override
-  String get messageHint => 'Type a message…';
+  String get messageHint => 'اكتب رسالة…';
 
   @override
-  String get contactClassmate => 'Classmate';
+  String get contactClassmate => 'زميل';
 
   @override
-  String get contactTeacher => 'Teacher';
+  String get contactTeacher => 'معلم';
 
   @override
-  String get contactHomeroom => 'Homeroom teacher';
+  String get contactHomeroom => 'معلم الفصل';
 
   @override
-  String get contactStudent => 'Student';
+  String get contactStudent => 'طالب';
 
   @override
-  String get attachments => 'Attachments';
+  String get attachments => 'المرفقات';
 
   @override
-  String get noAttachments => 'No attachments yet';
+  String get noAttachments => 'لا مرفقات بعد';
 
   @override
-  String get uploadAttachment => 'Upload';
+  String get uploadAttachment => 'رفع';
 
   @override
   String fileSaved(String path) {
-    return 'Saved to $path';
+    return 'تم الحفظ في $path';
   }
 
   @override
-  String get comments => 'Comments';
+  String get comments => 'التعليقات';
 
   @override
-  String get noComments => 'No comments yet';
+  String get noComments => 'لا تعليقات بعد';
 
   @override
-  String get commentHint => 'Add a comment…';
+  String get commentHint => 'أضف تعليقاً…';
 
   @override
-  String get editLesson => 'Edit lesson';
+  String get editLesson => 'تعديل الدرس';
 
   @override
-  String get editChapter => 'Edit chapter';
+  String get editChapter => 'تعديل الفصل';
 
   @override
-  String get editAssignment => 'Edit assignment';
+  String get editAssignment => 'تعديل الواجب';
 
   @override
-  String get lesson => 'Lesson';
+  String get lesson => 'الدرس';
 
   @override
-  String get assignment => 'Assignment';
+  String get assignment => 'الواجب';
 
   @override
-  String get descriptionLabel => 'Description';
+  String get descriptionLabel => 'الوصف';
 
   @override
-  String get noDescription => 'No description';
+  String get noDescription => 'لا وصف';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'إلغاء';
 
   @override
   String get markDone => 'تعليم كمنجز';

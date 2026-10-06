@@ -1203,10 +1203,18 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                   style: TextStyle(fontSize: 12, color: context.mutedInk),
                 ),
               ),
-            ListSearchBar(
-              value: studentQuery,
-              onChanged: (v) => setState(() => studentQuery = v),
-              hint: l10n.searchStudents,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.page,
+                AppSpace.md,
+                AppSpace.page,
+                AppSpace.sm,
+              ),
+              child: ListSearchBar(
+                value: studentQuery,
+                onChanged: (v) => setState(() => studentQuery = v),
+                hint: l10n.searchStudents,
+              ),
             ),
             if (filteredStatuses.isEmpty)
               EmptyHint(l10n.noStudents, icon: Icons.people_outline)

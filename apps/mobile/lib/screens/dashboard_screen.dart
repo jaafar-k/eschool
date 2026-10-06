@@ -1,8 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
+import '../main.dart' show formatTime;
 import '../theme.dart';
 import '../widgets/assignment_due_meta.dart';
+import '../widgets/glass.dart';
 import 'assignment_detail_screen.dart';
+
+List<Map<String, dynamic>> _focusList(
+  Map<String, dynamic>? focus,
+  String bucket,
+  String field,
+) {
+  if (focus == null) return const [];
+  final raw = focus[bucket];
+  if (raw is Map) {
+    return ((raw[field] as List?) ?? const []).cast<Map<String, dynamic>>();
+  }
+  return const [];
+}
+
+DateTime _localTomorrow() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+}
+
+String _shortDated(DateTime d) => DateFormat('EEE, d/M').format(d);
 
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({
@@ -10,17 +33,23 @@ class StudentDashboard extends StatelessWidget {
     required this.focus,
     required this.onToggle,
     required this.onRefresh,
+    this.tomorrowSessions = const [],
     this.userId,
     this.childId,
     this.role = 'STUDENT',
+    this.onViewHomework,
+    this.onViewTimetable,
   });
 
   final Map<String, dynamic>? focus;
+  final List<Map<String, dynamic>> tomorrowSessions;
   final Future<void> Function(Map<String, dynamic>) onToggle;
   final Future<void> Function() onRefresh;
   final String? userId;
   final String? childId;
   final String role;
+  final VoidCallback? onViewHomework;
+  final VoidCallback? onViewTimetable;
 
   Future<void> _open(BuildContext context, Map<String, dynamic> item) async {
     await Navigator.of(context).push(
@@ -40,86 +69,15 @@ class StudentDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    if (focus == null) {
-      return Center(
-        child: EmptyHint(l10n.nothingToShow, icon: Icons.inbox_outlined),
-      );
-    }
-    final tomorrow =
-        (focus!['tomorrow'] as List).cast<Map<String, dynamic>>();
-    final thisWeek =
-        (focus!['thisWeek'] as List).cast<Map<String, dynamic>>();
-    final tests =
-        (focus!['upcomingTests'] as List).cast<Map<String, dynamic>>();
-
-    return RefreshIndicator(
-      color: Theme.of(context).colorScheme.primary,
+    return _HomeDashboardBody(
+      focus: focus,
+      tomorrowSessions: tomorrowSessions,
       onRefresh: onRefresh,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(0, AppSpace.md, 0, AppSpace.lg),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
-            child: SectionHeader(
-              l10n.tomorrowHighlight,
-              count: tomorrow.isEmpty ? null : tomorrow.length,
-            ),
-          ),
-          if (tomorrow.isEmpty)
-            EmptyHint(
-              l10n.nothingDueTomorrow,
-              icon: Icons.event_available_outlined,
-            )
-          else
-            ...tomorrow.map(
-              (item) => _AssignmentTile(
-                item: item,
-                onToggle: onToggle,
-                onOpen: () => _open(context, item),
-                showDone: true,
-              ),
-            ),
-          if (thisWeek.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.page,
-                AppSpace.section,
-                AppSpace.page,
-                0,
-              ),
-              child: SectionHeader(l10n.thisWeek, count: thisWeek.length),
-            ),
-            ...thisWeek.take(5).map(
-                  (item) => _AssignmentTile(
-                    item: item,
-                    onToggle: onToggle,
-                    onOpen: () => _open(context, item),
-                    showDone: true,
-                  ),
-                ),
-          ],
-          if (tests.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.page,
-                AppSpace.section,
-                AppSpace.page,
-                0,
-              ),
-              child: SectionHeader(l10n.upcomingTests, count: tests.length),
-            ),
-            ...tests.take(4).map(
-                  (item) => _AssignmentTile(
-                    item: item,
-                    onToggle: onToggle,
-                    onOpen: () => _open(context, item),
-                    showDone: true,
-                  ),
-                ),
-          ],
-        ],
-      ),
+      onViewHomework: onViewHomework,
+      onViewTimetable: onViewTimetable,
+      showDone: true,
+      onToggle: onToggle,
+      onOpenAssignment: (item) => _open(context, item),
     );
   }
 }
@@ -129,12 +87,18 @@ class TeacherDashboard extends StatelessWidget {
     super.key,
     required this.focus,
     required this.onRefresh,
+    this.tomorrowSessions = const [],
     this.userId,
+    this.onViewHomework,
+    this.onViewTimetable,
   });
 
   final Map<String, dynamic>? focus;
+  final List<Map<String, dynamic>> tomorrowSessions;
   final Future<void> Function() onRefresh;
   final String? userId;
+  final VoidCallback? onViewHomework;
+  final VoidCallback? onViewTimetable;
 
   Future<void> _open(BuildContext context, Map<String, dynamic> item) async {
     await Navigator.of(context).push(
@@ -153,79 +117,481 @@ class TeacherDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _HomeDashboardBody(
+      focus: focus,
+      tomorrowSessions: tomorrowSessions,
+      onRefresh: onRefresh,
+      onViewHomework: onViewHomework,
+      onViewTimetable: onViewTimetable,
+      showDone: false,
+      onOpenAssignment: (item) => _open(context, item),
+    );
+  }
+}
+
+class _HomeDashboardBody extends StatelessWidget {
+  const _HomeDashboardBody({
+    required this.focus,
+    required this.tomorrowSessions,
+    required this.onRefresh,
+    required this.showDone,
+    required this.onOpenAssignment,
+    this.onToggle,
+    this.onViewHomework,
+    this.onViewTimetable,
+  });
+
+  final Map<String, dynamic>? focus;
+  final List<Map<String, dynamic>> tomorrowSessions;
+  final Future<void> Function() onRefresh;
+  final bool showDone;
+  final void Function(Map<String, dynamic>) onOpenAssignment;
+  final Future<void> Function(Map<String, dynamic>)? onToggle;
+  final VoidCallback? onViewHomework;
+  final VoidCallback? onViewTimetable;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final tomorrow = focus == null
-        ? <Map<String, dynamic>>[]
-        : (focus!['tomorrow'] as List).cast<Map<String, dynamic>>();
-    final thisWeek = focus == null
-        ? <Map<String, dynamic>>[]
-        : (focus!['thisWeek'] as List).cast<Map<String, dynamic>>();
-    final tests = focus == null
-        ? <Map<String, dynamic>>[]
-        : (focus!['upcomingTests'] as List).cast<Map<String, dynamic>>();
+    final tomorrowDate = _localTomorrow();
+    final dated = _shortDated(tomorrowDate);
+    final bottomPad = floatingListPadding(
+      context,
+      glassNav: true,
+      hasSearchFab: false,
+    ).bottom;
 
     return RefreshIndicator(
       color: Theme.of(context).colorScheme.primary,
       onRefresh: onRefresh,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(0, AppSpace.md, 0, AppSpace.lg),
+      // Nested card ListViews drive pull-to-refresh.
+      notificationPredicate: (n) => n.depth <= 2,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpace.page,
+          AppSpace.md,
+          AppSpace.page,
+          bottomPad,
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: _SwipeableDueCard(
+                dueTomorrowTitle: l10n.dueTomorrowDated(dated),
+                thisWeekTitle: l10n.thisWeekTitle,
+                tomorrowHomework: _focusList(focus, 'tomorrow', 'homework'),
+                tomorrowTests: _focusList(focus, 'tomorrow', 'tests'),
+                weekHomework: _focusList(focus, 'thisWeek', 'homework'),
+                weekTests: _focusList(focus, 'thisWeek', 'tests'),
+                showDone: showDone,
+                onToggle: onToggle,
+                onOpen: onOpenAssignment,
+                onViewAll: onViewHomework,
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Expanded(
+              child: HomeSectionCard(
+                title: l10n.tomorrowsScheduleDated(dated),
+                onOpen: onViewTimetable,
+                expand: true,
+                child: tomorrowSessions.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          EmptyHint(
+                            l10n.noSessionsTomorrow,
+                            icon: Icons.calendar_today_outlined,
+                            compact: true,
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                        itemCount: tomorrowSessions.length,
+                        itemBuilder: (context, i) => _ScheduleTile(
+                          session: tomorrowSessions[i],
+                          onTap: onViewTimetable,
+                          showDivider: i < tomorrowSessions.length - 1,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Swipe Due Tomorrow ↔ This Week; fills half the Home column.
+class _SwipeableDueCard extends StatefulWidget {
+  const _SwipeableDueCard({
+    required this.dueTomorrowTitle,
+    required this.thisWeekTitle,
+    required this.tomorrowHomework,
+    required this.tomorrowTests,
+    required this.weekHomework,
+    required this.weekTests,
+    required this.showDone,
+    required this.onOpen,
+    this.onToggle,
+    this.onViewAll,
+  });
+
+  final String dueTomorrowTitle;
+  final String thisWeekTitle;
+  final List<Map<String, dynamic>> tomorrowHomework;
+  final List<Map<String, dynamic>> tomorrowTests;
+  final List<Map<String, dynamic>> weekHomework;
+  final List<Map<String, dynamic>> weekTests;
+  final bool showDone;
+  final void Function(Map<String, dynamic>) onOpen;
+  final Future<void> Function(Map<String, dynamic>)? onToggle;
+  final VoidCallback? onViewAll;
+
+  @override
+  State<_SwipeableDueCard> createState() => _SwipeableDueCardState();
+}
+
+class _SwipeableDueCardState extends State<_SwipeableDueCard> {
+  late final PageController _pageController;
+  double _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(viewportFraction: 0.94);
+    _pageController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_pageController.hasClients) return;
+    final p = _pageController.page;
+    if (p == null) return;
+    if ((p - _page).abs() > 0.01) setState(() => _page = p);
+  }
+
+  @override
+  void dispose() {
+    _pageController.removeListener(_onScroll);
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  int get _pageIndex => _page.round().clamp(0, 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final title =
+        _pageIndex == 0 ? widget.dueTomorrowTitle : widget.thisWeekTitle;
+    final ink = context.ink;
+
+    return HomeSectionCard(
+      title: title,
+      onOpen: widget.onViewAll,
+      expand: true,
+      titleWidget: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 280),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) {
+          final offset = Tween<Offset>(
+            begin: const Offset(0.12, 0),
+            end: Offset.zero,
+          ).animate(anim);
+          return FadeTransition(
+            opacity: anim,
+            child: SlideTransition(position: offset, child: child),
+          );
+        },
+        child: Text(
+          title,
+          key: ValueKey(title),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: ink,
+            height: 1.2,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
-            child: SectionHeader(
-              l10n.tomorrowHighlight,
-              count: tomorrow.isEmpty ? null : tomorrow.length,
+          Expanded(
+            child: PageView(
+              controller: _pageController,
+              onPageChanged: (i) => setState(() => _page = i.toDouble()),
+              children: [
+                _animatedPage(
+                  index: 0,
+                  child: _DueSectionsPage(
+                    homework: widget.tomorrowHomework,
+                    tests: widget.tomorrowTests,
+                    homeworkEmpty: l10n.nothingDueTomorrow,
+                    testsEmpty: l10n.noTestsTomorrow,
+                    showDone: widget.showDone,
+                    onToggle: widget.onToggle,
+                    onOpen: widget.onOpen,
+                  ),
+                ),
+                _animatedPage(
+                  index: 1,
+                  child: _DueSectionsPage(
+                    homework: widget.weekHomework,
+                    tests: widget.weekTests,
+                    homeworkEmpty: l10n.noHomeworkThisWeek,
+                    testsEmpty: l10n.noTestsThisWeek,
+                    showDone: widget.showDone,
+                    onToggle: widget.onToggle,
+                    onOpen: widget.onOpen,
+                  ),
+                ),
+              ],
             ),
           ),
-          if (tomorrow.isEmpty)
-            EmptyHint(
-              l10n.nothingDueTomorrow,
-              icon: Icons.event_available_outlined,
-            )
-          else
-            ...tomorrow.map(
-              (item) => _AssignmentTile(
-                item: item,
-                showDone: false,
-                onOpen: () => _open(context, item),
-              ),
-            ),
-          if (thisWeek.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.page,
-                AppSpace.section,
-                AppSpace.page,
-                0,
-              ),
-              child: SectionHeader(l10n.thisWeek, count: thisWeek.length),
-            ),
-            ...thisWeek.take(5).map(
-                  (item) => _AssignmentTile(
-                    item: item,
-                    showDone: false,
-                    onOpen: () => _open(context, item),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.md, top: AppSpace.sm),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(2, (i) {
+                final active = i == _pageIndex;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: active ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: active
+                        ? Theme.of(context).colorScheme.primary
+                        : context.mutedInk.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(3),
                   ),
-                ),
-          ],
-          if (tests.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.page,
-                AppSpace.section,
-                AppSpace.page,
-                0,
-              ),
-              child: SectionHeader(l10n.upcomingTests, count: tests.length),
+                );
+              }),
             ),
-            ...tests.take(4).map(
-                  (item) => _AssignmentTile(
-                    item: item,
-                    showDone: false,
-                    onOpen: () => _open(context, item),
-                  ),
-                ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _animatedPage({required int index, required Widget child}) {
+    return AnimatedBuilder(
+      animation: _pageController,
+      builder: (context, child) {
+        double page = _page;
+        if (_pageController.hasClients &&
+            _pageController.position.haveDimensions) {
+          page = _pageController.page ?? page;
+        }
+        final delta = (page - index).abs().clamp(0.0, 1.0);
+        return Opacity(
+          opacity: (1 - delta * 0.45).clamp(0.4, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, 10 * delta),
+            child: Transform.scale(
+              scale: 1 - delta * 0.05,
+              alignment: Alignment.center,
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+class _DueSectionsPage extends StatelessWidget {
+  const _DueSectionsPage({
+    required this.homework,
+    required this.tests,
+    required this.homeworkEmpty,
+    required this.testsEmpty,
+    required this.showDone,
+    required this.onOpen,
+    this.onToggle,
+  });
+
+  final List<Map<String, dynamic>> homework;
+  final List<Map<String, dynamic>> tests;
+  final String homeworkEmpty;
+  final String testsEmpty;
+  final bool showDone;
+  final void Function(Map<String, dynamic>) onOpen;
+  final Future<void> Function(Map<String, dynamic>)? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.page,
+        AppSpace.md,
+        AppSpace.page,
+        AppSpace.sm,
+      ),
+      children: [
+        _SectionLabel(
+          l10n.summaryHomework,
+          accent: AppColors.coral,
+          icon: Icons.assignment_outlined,
+        ),
+        if (homework.isEmpty)
+          EmptyHint(
+            homeworkEmpty,
+            icon: Icons.assignment_outlined,
+            compact: true,
+          )
+        else
+          _AssignmentList(
+            items: homework,
+            showDone: showDone,
+            onToggle: onToggle,
+            onOpen: onOpen,
+          ),
+        const SizedBox(height: AppSpace.md),
+        _SectionLabel(
+          l10n.summaryTests,
+          accent: AppColors.dusk,
+          icon: Icons.quiz_outlined,
+        ),
+        if (tests.isEmpty)
+          EmptyHint(
+            testsEmpty,
+            icon: Icons.quiz_outlined,
+            compact: true,
+          )
+        else
+          _AssignmentList(
+            items: tests,
+            showDone: showDone,
+            onToggle: onToggle,
+            onOpen: onOpen,
+          ),
+      ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text, {required this.accent, required this.icon});
+
+  final String text;
+  final Color accent;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.sm, top: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: accent),
+          const SizedBox(width: 6),
+          Text(
+            text.toUpperCase(),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: accent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AssignmentList extends StatelessWidget {
+  const _AssignmentList({
+    required this.items,
+    required this.onOpen,
+    this.onToggle,
+    this.showDone = false,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final void Function(Map<String, dynamic>) onOpen;
+  final Future<void> Function(Map<String, dynamic>)? onToggle;
+  final bool showDone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < items.length; i++)
+          _AssignmentTile(
+            item: items[i],
+            onToggle: onToggle,
+            onOpen: () => onOpen(items[i]),
+            showDone: showDone,
+            showDivider: i < items.length - 1,
+          ),
+      ],
+    );
+  }
+}
+
+class _ScheduleTile extends StatelessWidget {
+  const _ScheduleTile({
+    required this.session,
+    this.onTap,
+    this.showDivider = true,
+  });
+
+  final Map<String, dynamic> session;
+  final VoidCallback? onTap;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final subject =
+        (session['subject'] as String?)?.trim().isNotEmpty == true
+            ? session['subject'] as String
+            : (session['title'] as String? ?? '');
+    final color = AppColors.forSubject(subject);
+    final title = session['title'] as String? ?? subject;
+    final startsAt = session['startsAt'] as String?;
+    final time = startsAt != null ? formatTime(startsAt) : '';
+
+    return DenseListRow(
+      accent: color,
+      onTap: onTap,
+      showDivider: showDivider,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (time.isNotEmpty)
+            Text(
+              time,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
         ],
       ),
     );
@@ -238,23 +604,25 @@ class _AssignmentTile extends StatelessWidget {
     this.onToggle,
     this.onOpen,
     this.showDone = false,
+    this.showDivider = true,
   });
 
   final Map<String, dynamic> item;
   final Future<void> Function(Map<String, dynamic>)? onToggle;
   final VoidCallback? onOpen;
   final bool showDone;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
     final done = item['done'] == true;
     final subject = item['subject'] as String? ?? '';
     final color = AppColors.forSubject(subject);
-    final isTest = (item['type'] as String?) == 'TEST';
 
     return DenseListRow(
       accent: color,
       onTap: onOpen,
+      showDivider: showDivider,
       child: Row(
         children: [
           if (showDone)
@@ -269,42 +637,27 @@ class _AssignmentTile extends StatelessWidget {
                       ? Icons.check_circle_rounded
                       : Icons.radio_button_unchecked,
                   size: 22,
-                  color: done ? AppColors.leaf : context.mutedInk,
+                  color: done
+                      ? Theme.of(context).colorScheme.primary
+                      : context.mutedInk,
                 ),
-                onPressed:
-                    onToggle == null ? null : () => onToggle!(item),
+                onPressed: onToggle == null ? null : () => onToggle!(item),
               ),
             ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item['title'] as String,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          decoration:
-                              done ? TextDecoration.lineThrough : null,
-                          color: done ? context.mutedInk : context.ink,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isTest)
-                      Padding(
-                        padding: const EdgeInsets.only(left: AppSpace.sm),
-                        child: Icon(
-                          Icons.quiz_outlined,
-                          size: 16,
-                          color: context.mutedInk,
-                        ),
-                      ),
-                  ],
+                Text(
+                  item['title'] as String,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    color: done ? context.mutedInk : context.ink,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 AssignmentDueMeta(
@@ -319,8 +672,6 @@ class _AssignmentTile extends StatelessWidget {
               ],
             ),
           ),
-          if (onOpen != null)
-            Icon(Icons.chevron_right_rounded, size: 20, color: context.mutedInk),
         ],
       ),
     );

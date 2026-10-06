@@ -32,6 +32,9 @@
   "tabCourses": "Courses",
   "tabTimetable": "Timetable",
   "tabMessages": "Messages",
+  "tabMore": "More",
+  "viewAll": "View all",
+  "setPhoto": "Set photo",
   "menu": "Menu",
   "uncategorizedGrades": "Uncategorized",
   "scheduleTitle": "Timetable",
@@ -71,9 +74,26 @@
   "today": "Today",
   "tomorrow": "Tomorrow",
   "thisWeek": "This week",
+  "thisWeekTitle": "This Week",
   "upcomingTests": "Upcoming tests",
+  "dueTomorrowDated": "Due Tomorrow ({date})",
+  "@dueTomorrowDated": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "tomorrowsScheduleDated": "Tomorrow's Schedule ({date})",
+  "@tomorrowsScheduleDated": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
   "nothingToShow": "Nothing to show yet",
   "nothingDueTomorrow": "Nothing due tomorrow",
+  "noTestsTomorrow": "No tests tomorrow",
+  "noHomeworkThisWeek": "No homework this week",
+  "noTestsThisWeek": "No tests this week",
+  "noSessionsTomorrow": "No classes tomorrow",
   "noOtherHomeworkThisWeek": "No other homework this week",
   "noUpcomingTests": "No upcoming tests",
   "dueLabel": "Due {date}",

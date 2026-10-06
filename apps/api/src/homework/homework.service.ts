@@ -876,8 +876,6 @@ export class HomeworkService {
     tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
     const tomorrow = this.dayBounds(tomorrowDate);
     const week = this.weekBounds(now);
-    const testsEnd = new Date(today);
-    testsEnd.setUTCDate(testsEnd.getUTCDate() + 30);
 
     let classIds: string[] | undefined;
     let studentId: string | null = null;
@@ -886,7 +884,10 @@ export class HomeworkService {
       studentId = await this.resolveStudentId(actor, query.childId);
       classIds = await this.classIdsForStudent(studentId!);
       if (!classIds.length) {
-        return { tomorrow: [], thisWeek: [], upcomingTests: [] };
+        return {
+          tomorrow: { homework: [], tests: [] },
+          thisWeek: { homework: [], tests: [] },
+        };
       }
     } else if (actor.role === Role.TEACHER) {
       const classes = await this.prisma.classRoom.findMany({
@@ -911,7 +912,7 @@ export class HomeworkService {
         : false,
     } as const;
 
-    const [tomorrowHw, thisWeekHw, upcomingTests] = await Promise.all([
+    const [tomorrowHw, tomorrowTests, weekHw, weekTests] = await Promise.all([
       this.prisma.assignment.findMany({
         where: {
           ...classFilter,
@@ -924,9 +925,18 @@ export class HomeworkService {
       this.prisma.assignment.findMany({
         where: {
           ...classFilter,
+          type: AssignmentType.TEST,
+          dueAt: { gte: tomorrow.start, lt: tomorrow.end },
+        },
+        include,
+        orderBy: { dueAt: 'asc' },
+      }),
+      // Full week (incl. tomorrow) for the swipeable "This Week" page
+      this.prisma.assignment.findMany({
+        where: {
+          ...classFilter,
           type: AssignmentType.HOMEWORK,
           dueAt: { gte: today, lt: week.end },
-          NOT: { dueAt: { gte: tomorrow.start, lt: tomorrow.end } },
         },
         include,
         orderBy: { dueAt: 'asc' },
@@ -935,7 +945,7 @@ export class HomeworkService {
         where: {
           ...classFilter,
           type: AssignmentType.TEST,
-          dueAt: { gte: today, lt: testsEnd },
+          dueAt: { gte: today, lt: week.end },
         },
         include,
         orderBy: { dueAt: 'asc' },
@@ -956,9 +966,14 @@ export class HomeworkService {
       });
 
     return {
-      tomorrow: mapDone(tomorrowHw),
-      thisWeek: mapDone(thisWeekHw),
-      upcomingTests: mapDone(upcomingTests),
+      tomorrow: {
+        homework: mapDone(tomorrowHw),
+        tests: mapDone(tomorrowTests),
+      },
+      thisWeek: {
+        homework: mapDone(weekHw),
+        tests: mapDone(weekTests),
+      },
     };
   }
 

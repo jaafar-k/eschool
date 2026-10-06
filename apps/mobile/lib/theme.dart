@@ -54,6 +54,8 @@ class AppSpace {
   static const double accentBar = 3;
   static const double rowV = 12;
   static const double radius = 10;
+  /// Home dashboard cards (reference-style charcoal modules).
+  static const double homeCardRadius = 20;
 }
 
 /// Theme-aware ink / muted / surfaces (prefer over hardcoded AppColors.ink).
@@ -304,6 +306,9 @@ ThemeData _finishTheme({
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: primary,
       foregroundColor: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 3,
+      highlightElevation: 4,
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: navBg,
@@ -414,35 +419,41 @@ class SoftCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(12),
     this.color,
     this.accent,
+    this.bordered = true,
+    this.radius,
+    /// Stretch to fill parent (Home half-height cards).
+    this.fill = false,
   });
 
   final Widget child;
   final EdgeInsets padding;
   final Color? color;
   final Color? accent;
+  final bool bordered;
+  final double? radius;
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
     final bg = color ?? context.cardBg;
-    final border = context.lineColor;
-    final radius = BorderRadius.circular(AppSpace.radius);
+    final r = BorderRadius.circular(radius ?? AppSpace.radius);
+    final body = Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (accent != null) Container(width: AppSpace.accentBar, color: accent),
+        Expanded(child: Padding(padding: padding, child: child)),
+      ],
+    );
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: border),
+        borderRadius: r,
+        side: bordered
+            ? BorderSide(color: context.lineColor)
+            : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (accent != null)
-              Container(width: AppSpace.accentBar, color: accent),
-            Expanded(child: Padding(padding: padding, child: child)),
-          ],
-        ),
-      ),
+      child: fill ? body : IntrinsicHeight(child: body),
     );
   }
 }
@@ -505,16 +516,21 @@ class SectionHeader extends StatelessWidget {
     this.icon,
     this.accent,
     this.count,
+    this.onViewAll,
+    this.viewAllLabel,
   });
   final String title;
   final String? subtitle;
   final IconData? icon;
   final Color? accent;
   final int? count;
+  final VoidCallback? onViewAll;
+  final String? viewAllLabel;
 
   @override
   Widget build(BuildContext context) {
     final muted = context.mutedInk;
+    final primary = Theme.of(context).colorScheme.primary;
     final label = count != null ? '$title · $count' : title;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.md, top: AppSpace.sm),
@@ -538,6 +554,35 @@ class SectionHeader extends StatelessWidget {
                       ),
                 ),
               ),
+              if (onViewAll != null)
+                InkWell(
+                  onTap: onViewAll,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          viewAllLabel ?? 'View all',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: primary,
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 12,
+                          color: primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
           if (subtitle != null) ...[
@@ -557,25 +602,38 @@ class EmptyHint extends StatelessWidget {
     super.key,
     this.icon = Icons.inbox_outlined,
     this.color,
+    this.compact = false,
   });
   final String text;
   final IconData icon;
   final Color? color;
+  /// Tighter padding/icon for empties inside [HomeSectionCard].
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final muted = color ?? context.mutedInk;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.lg, horizontal: AppSpace.section),
+      padding: EdgeInsets.symmetric(
+        vertical: compact ? AppSpace.md : AppSpace.lg,
+        horizontal: AppSpace.section,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 28, color: muted.withValues(alpha: 0.7)),
-          const SizedBox(height: AppSpace.md),
+          Icon(
+            icon,
+            size: compact ? 22 : 28,
+            color: muted.withValues(alpha: 0.7),
+          ),
+          SizedBox(height: compact ? AppSpace.sm : AppSpace.md),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: muted),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: muted,
+                  fontSize: compact ? 13 : null,
+                ),
           ),
         ],
       ),
@@ -583,7 +641,127 @@ class EmptyHint extends StatelessWidget {
   }
 }
 
-/// Flat WhatsApp-like header — same bg as body, no gradient chrome.
+/// Home dashboard block: **Title ›** + borderless rounded SoftCard (reference style).
+class HomeSectionCard extends StatelessWidget {
+  const HomeSectionCard({
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
+    this.count,
+    this.onOpen,
+    this.footer,
+    /// Fill half the Home column; [child] should scroll inside.
+    this.expand = false,
+    this.titleWidget,
+  });
+
+  final String title;
+  final String? subtitle;
+  final int? count;
+  final VoidCallback? onOpen;
+  final Widget child;
+  /// Optional content below the card (e.g. page dots). Prefer inside [child] when [expand].
+  final Widget? footer;
+  final bool expand;
+  /// When set, replaces the default title text (e.g. AnimatedSwitcher).
+  final Widget? titleWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = context.ink;
+    final muted = context.mutedInk;
+    final label = count != null ? '$title · $count' : title;
+
+    final header = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(AppSpace.homeCardRadius),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xs,
+            AppSpace.sm,
+            AppSpace.xs,
+            AppSpace.md,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: titleWidget ??
+                              Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: ink,
+                                  height: 1.2,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        ),
+                        if (onOpen != null) ...[
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 22,
+                            color: muted,
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: muted, fontSize: 13),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final card = SoftCard(
+      padding: EdgeInsets.zero,
+      bordered: false,
+      radius: AppSpace.homeCardRadius,
+      fill: expand,
+      child: child,
+    );
+
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        if (expand) Expanded(child: card) else card,
+        if (footer != null) footer!,
+      ],
+    );
+
+    if (expand) return column;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.section),
+      child: column,
+    );
+  }
+}
+
+/// Transparent in-flow header — logo / school / user / actions on the page backdrop.
 class SchoolHomeHeader extends StatelessWidget {
   const SchoolHomeHeader({
     super.key,
@@ -608,88 +786,80 @@ class SchoolHomeHeader extends StatelessWidget {
     final ink = context.ink;
     final muted = context.mutedInk;
 
-    return Material(
-      color: context.pageBg,
-      child: Column(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.page,
+        topInset + AppSpace.md,
+        AppSpace.sm,
+        AppSpace.md,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpace.page,
-              topInset + AppSpace.md,
-              AppSpace.sm,
-              AppSpace.md,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (brandingController.logoUrl != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpace.md),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        brandingController.logoUrl!,
-                        height: 36,
-                        width: 36,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _LogoFallback(ink: muted),
-                      ),
-                    ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpace.md),
-                    child: _LogoFallback(ink: muted),
-                  ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        school,
-                        style: TextStyle(
-                          color: ink,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        greeting,
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          style: TextStyle(color: muted, fontSize: 12),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
+          if (brandingController.logoUrl != null)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpace.md),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  brandingController.logoUrl!,
+                  height: 36,
+                  width: 36,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _LogoFallback(ink: muted),
                 ),
-                ...actions.map((a) {
-                  if (a is IconButton) {
-                    return IconTheme(
-                      data: IconThemeData(color: ink, size: 24),
-                      child: a,
-                    );
-                  }
-                  return a;
-                }),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpace.md),
+              child: _LogoFallback(ink: muted),
+            ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  school,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  greeting,
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: TextStyle(color: muted, fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
               ],
             ),
           ),
-          Divider(height: 1, color: context.lineColor),
+          ...actions.map((a) {
+            if (a is IconButton) {
+              return IconTheme(
+                data: IconThemeData(color: ink, size: 24),
+                child: a,
+              );
+            }
+            return a;
+          }),
         ],
       ),
     );

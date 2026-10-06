@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/list_search_bar.dart';
 
 /// Grades grouped by school semester (custom names from admin).
@@ -99,94 +100,106 @@ class _GradesScreenState extends State<GradesScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final primary = Theme.of(context).colorScheme.primary;
+    final listPad = floatingListPadding(context, glassNav: false);
+    final groups = loading || error != null ? <_GradeGroup>[] : _groups(l10n);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(l10n.grades)),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : error != null
-              ? Center(
-                  child: Text(
-                    error!,
-                    style: const TextStyle(color: AppColors.coral),
-                  ),
-                )
-              : Column(
+      body: FloatingSearchLayer(
+        value: query,
+        onChanged: (v) => setState(() => query = v),
+        glassNav: false,
+        child: RefreshIndicator(
+          color: primary,
+          onRefresh: _load,
+          child: loading
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    ListSearchBar(
-                      value: query,
-                      onChanged: (v) => setState(() => query = v),
-                    ),
-                    const Divider(height: 1),
-                    Expanded(
-                      child: RefreshIndicator(
-                        onRefresh: _load,
-                        child: grades.isEmpty
-                            ? ListView(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                children: [
-                                  EmptyHint(
-                                    l10n.noGrades,
-                                    icon: Icons.grade_outlined,
-                                  ),
-                                ],
-                              )
-                            : ListView(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                padding: const EdgeInsets.only(
-                                    bottom: AppSpace.lg),
-                                children: [
-                                  for (final group in _groups(l10n)) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        AppSpace.page,
-                                        AppSpace.md,
-                                        AppSpace.page,
-                                        0,
-                                      ),
-                                      child: SectionHeader(
-                                        group.title,
-                                        count: group.items.length,
-                                      ),
-                                    ),
-                                    ...group.items.map((g) {
-                                      final subject = '${g['subject']}';
-                                      final color =
-                                          AppColors.forSubject(subject);
-                                      return DenseListRow(
-                                        accent: color,
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                subject,
-                                                style: const TextStyle(
-                                                  fontSize: 14.5,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                            Text(
-                                              '${g['score'] ?? g['letter'] ?? '—'}',
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
-                                                color: color,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ],
-                              ),
-                      ),
+                    SizedBox(
+                      height: MediaQuery.sizeOf(context).height * 0.4,
+                      child: const Center(child: CircularProgressIndicator()),
                     ),
                   ],
-                ),
+                )
+              : error != null
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.4,
+                          child: Center(
+                            child: Text(
+                              error!,
+                              style: const TextStyle(color: AppColors.coral),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : grades.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: listPad,
+                          children: [
+                            EmptyHint(
+                              l10n.noGrades,
+                              icon: Icons.grade_outlined,
+                            ),
+                          ],
+                        )
+                      : ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: listPad,
+                          children: [
+                            for (final group in groups) ...[
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpace.page,
+                                  AppSpace.md,
+                                  AppSpace.page,
+                                  0,
+                                ),
+                                child: SectionHeader(
+                                  group.title,
+                                  count: group.items.length,
+                                ),
+                              ),
+                              ...group.items.map((g) {
+                                final subject = '${g['subject']}';
+                                final color = AppColors.forSubject(subject);
+                                return DenseListRow(
+                                  accent: color,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          subject,
+                                          style: const TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '${g['score'] ?? g['letter'] ?? '—'}',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: color,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ],
+                          ],
+                        ),
+        ),
+      ),
     );
   }
 }

@@ -6,25 +6,46 @@ import { randomUUID } from 'crypto';
 
 const prisma = new PrismaClient();
 
-function utcDay(offsetDays: number) {
+/** UTC midnight today (seed run time). All seed dates are relative to this. */
+function utcToday(): Date {
   const d = new Date();
-  const start = new Date(
-    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()),
-  );
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
+/** Noon UTC on today + offsetDays (assignments). */
+function utcDay(offsetDays: number) {
+  const start = utcToday();
   start.setUTCDate(start.getUTCDate() + offsetDays);
   start.setUTCHours(12, 0, 0, 0);
   return start;
 }
 
-function sessionAt(dayOffset: number, hour: number, minutes = 0) {
-  const d = utcDay(dayOffset);
-  d.setUTCHours(hour, minutes, 0, 0);
-  return d;
+/**
+ * Session start for a weekday in weekIndex weeks from the current week.
+ * weekday: 0=Sun … 6=Sat (UTC). Skips if that occurrence is before today.
+ */
+function sessionOnWeekday(
+  weekday: number,
+  hour: number,
+  weekIndex: number,
+  minutes = 0,
+): Date | null {
+  const today = utcToday();
+  const current = today.getUTCDay();
+  let delta = (weekday - current + 7) % 7;
+  const start = new Date(today);
+  start.setUTCDate(start.getUTCDate() + delta + weekIndex * 7);
+  if (start < today) return null;
+  start.setUTCHours(hour, minutes, 0, 0);
+  return start;
 }
 
 function endAt(start: Date, durationMins: number) {
   return new Date(start.getTime() + durationMins * 60_000);
 }
+
+/** Cover ~one calendar month of weekly timetable. */
+const TIMETABLE_WEEKS = 5;
 
 const FIRST_NAMES = [
   'Ali', 'Sara', 'Omar', 'Lina', 'Youssef', 'Maya', 'Karim', 'Nora',
@@ -363,10 +384,11 @@ async function main() {
     },
   });
 
+  const year = new Date().getUTCFullYear();
   const fallSemester = await prisma.semester.create({
     data: {
       schoolId: school.id,
-      name: 'Fall 2025',
+      name: `Fall ${year - 1}`,
       sortOrder: 0,
       startsAt: utcDay(-90),
       endsAt: utcDay(0),
@@ -375,7 +397,7 @@ async function main() {
   const springSemester = await prisma.semester.create({
     data: {
       schoolId: school.id,
-      name: 'Spring 2026',
+      name: `Spring ${year}`,
       sortOrder: 1,
       startsAt: utcDay(1),
       endsAt: utcDay(120),
@@ -422,30 +444,62 @@ async function main() {
     classId: string;
     subject: string;
     title: string;
+    /** Days from seed run (0 = today). Spread across ~next month. */
     day: number;
     createdBy: string;
     type?: AssignmentType;
   };
 
   const hw: HwSpec[] = [
-    // Math across all 4 classes (multi-class load)
+    // --- This week (home focus: tomorrow + this week) ---
     { classId: g5a.id, subject: 'Math (G5)', title: 'Fractions worksheet', day: 0, createdBy: teachers.math.id },
     { classId: g5b.id, subject: 'Math (G5)', title: 'Fractions worksheet', day: 0, createdBy: teachers.math.id },
+    { classId: g5a.id, subject: 'Physics (G5)', title: 'Forces worksheet', day: 0, createdBy: teachers.physics.id },
+    // Tomorrow (dashboard "Homework" / focus)
+    { classId: g5a.id, subject: 'English (G5)', title: 'Read pages 20–25', day: 1, createdBy: teachers.english.id },
+    { classId: g5a.id, subject: 'Biology (G5)', title: 'Plant cell diagram', day: 1, createdBy: teachers.science.id },
+    { classId: g5a.id, subject: 'Math (G5)', title: 'Quick check — fractions', day: 1, createdBy: teachers.math.id, type: AssignmentType.TEST },
     { classId: g6a.id, subject: 'Math (G6)', title: 'Linear equations set A', day: 1, createdBy: teachers.math.id },
     { classId: g6b.id, subject: 'Math (G6)', title: 'Linear equations set B', day: 1, createdBy: teachers.math.id },
-    { classId: g5a.id, subject: 'Math (G5)', title: 'Geometry quiz', day: 4, createdBy: teachers.math.id, type: AssignmentType.TEST },
-    { classId: g6a.id, subject: 'Math (G6)', title: 'Algebra mid-unit test', day: 5, createdBy: teachers.math.id, type: AssignmentType.TEST },
-    // Physics / science / languages
-    { classId: g5a.id, subject: 'Physics (G5)', title: 'Forces worksheet', day: 0, createdBy: teachers.physics.id },
-    { classId: g5b.id, subject: 'Physics (G5)', title: 'Motion lab notes', day: 2, createdBy: teachers.physics.id },
     { classId: g6a.id, subject: 'Physics (G6)', title: 'Circuits homework', day: 1, createdBy: teachers.physics.id },
-    { classId: g5a.id, subject: 'Chemistry (G5)', title: 'States of matter lab notes', day: 1, createdBy: teachers.science.id },
-    { classId: g5a.id, subject: 'Biology (G5)', title: 'Plant cell diagram', day: 1, createdBy: teachers.science.id },
-    { classId: g5a.id, subject: 'English (G5)', title: 'Read pages 20–25', day: 2, createdBy: teachers.english.id },
+    { classId: g5a.id, subject: 'Chemistry (G5)', title: 'States of matter lab notes', day: 2, createdBy: teachers.science.id },
+    { classId: g5b.id, subject: 'Physics (G5)', title: 'Motion lab notes', day: 2, createdBy: teachers.physics.id },
     { classId: g5a.id, subject: 'Arabic (G5)', title: 'Vocabulary list 4', day: 2, createdBy: teachers.arabic.id },
     { classId: g6a.id, subject: 'Geography (G6)', title: 'Map labeling Africa', day: 2, createdBy: teachers.history.id },
     { classId: g6a.id, subject: 'History (G6)', title: 'Egypt timeline', day: 3, createdBy: teachers.history.id },
     { classId: g6b.id, subject: 'Arabic (G6)', title: 'Composition draft', day: 3, createdBy: teachers.arabic.id },
+    { classId: g5a.id, subject: 'Math (G5)', title: 'Geometry quiz', day: 4, createdBy: teachers.math.id, type: AssignmentType.TEST },
+    { classId: g6a.id, subject: 'Math (G6)', title: 'Algebra mid-unit test', day: 5, createdBy: teachers.math.id, type: AssignmentType.TEST },
+    { classId: g5a.id, subject: 'Physics (G5)', title: 'Energy transfer questions', day: 5, createdBy: teachers.physics.id },
+    { classId: g5a.id, subject: 'Math (G5)', title: 'Decimals practice set', day: 6, createdBy: teachers.math.id },
+
+    // --- Week 2 ---
+    { classId: g5a.id, subject: 'English (G5)', title: 'Book report outline', day: 8, createdBy: teachers.english.id },
+    { classId: g5a.id, subject: 'Chemistry (G5)', title: 'Periodic table worksheet', day: 9, createdBy: teachers.science.id },
+    { classId: g5b.id, subject: 'Math (G5)', title: 'Word problems set B', day: 9, createdBy: teachers.math.id },
+    { classId: g6a.id, subject: 'Physics (G6)', title: "Ohm's law problems", day: 10, createdBy: teachers.physics.id },
+    { classId: g5a.id, subject: 'Arabic (G5)', title: 'Reading comprehension 5', day: 11, createdBy: teachers.arabic.id },
+    { classId: g5a.id, subject: 'Biology (G5)', title: 'Photosynthesis quiz', day: 12, createdBy: teachers.science.id, type: AssignmentType.TEST },
+    { classId: g6a.id, subject: 'History (G6)', title: 'Ancient trade routes essay', day: 13, createdBy: teachers.history.id },
+    { classId: g6b.id, subject: 'Math (G6)', title: 'Inequalities practice', day: 13, createdBy: teachers.math.id },
+
+    // --- Week 3 ---
+    { classId: g5a.id, subject: 'Math (G5)', title: 'Area & perimeter review', day: 15, createdBy: teachers.math.id },
+    { classId: g5a.id, subject: 'Physics (G5)', title: 'Simple machines notes', day: 16, createdBy: teachers.physics.id },
+    { classId: g5b.id, subject: 'Physics (G5)', title: 'Forces revision sheet', day: 16, createdBy: teachers.physics.id },
+    { classId: g6a.id, subject: 'Geography (G6)', title: 'Climate zones poster', day: 17, createdBy: teachers.history.id },
+    { classId: g5a.id, subject: 'English (G5)', title: 'Grammar worksheet 8', day: 18, createdBy: teachers.english.id },
+    { classId: g6a.id, subject: 'Math (G6)', title: 'Unit quiz — equations', day: 19, createdBy: teachers.math.id, type: AssignmentType.TEST },
+    { classId: g5a.id, subject: 'Arabic (G5)', title: 'Dictation practice', day: 20, createdBy: teachers.arabic.id },
+
+    // --- Week 4 (~end of month) ---
+    { classId: g5a.id, subject: 'Chemistry (G5)', title: 'Lab safety review', day: 22, createdBy: teachers.science.id },
+    { classId: g6a.id, subject: 'Physics (G6)', title: 'Series & parallel circuits', day: 23, createdBy: teachers.physics.id },
+    { classId: g5a.id, subject: 'Math (G5)', title: 'End-of-month review pack', day: 24, createdBy: teachers.math.id },
+    { classId: g5a.id, subject: 'Biology (G5)', title: 'Ecosystems reading', day: 25, createdBy: teachers.science.id },
+    { classId: g6b.id, subject: 'Arabic (G6)', title: 'Poetry analysis', day: 26, createdBy: teachers.arabic.id },
+    { classId: g5a.id, subject: 'Physics (G5)', title: 'Unit test — forces & energy', day: 27, createdBy: teachers.physics.id, type: AssignmentType.TEST },
+    { classId: g6a.id, subject: 'History (G6)', title: 'Month review quiz', day: 28, createdBy: teachers.history.id, type: AssignmentType.TEST },
   ];
 
   for (const h of hw) {
@@ -573,9 +627,10 @@ async function main() {
     });
   }
 
-  type Slot = {
+  type WeeklySlot = {
     classId: string;
-    day: number;
+    /** 0=Sun … 6=Sat (UTC), school week Mon–Fri. */
+    weekday: number;
     hour: number;
     title: string;
     subject: string;
@@ -583,47 +638,62 @@ async function main() {
     room: string;
   };
 
-  const slots: Slot[] = [
-    // Math multi-class weekly load
-    { classId: g5a.id, day: 0, hour: 8, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 10' },
-    { classId: g5b.id, day: 0, hour: 10, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 11' },
-    { classId: g6a.id, day: 0, hour: 12, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 20' },
-    { classId: g6b.id, day: 1, hour: 8, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 21' },
-    { classId: g5a.id, day: 2, hour: 8, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 10' },
-    { classId: g5b.id, day: 2, hour: 10, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 11' },
-    { classId: g6a.id, day: 3, hour: 9, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 20' },
-    { classId: g6b.id, day: 3, hour: 11, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 21' },
-    // Other subjects
-    { classId: g5a.id, day: 0, hour: 9, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
-    { classId: g5a.id, day: 0, hour: 11, title: 'English', subject: 'English (G5)', courseKey: 'English (G5)', room: 'Room 12' },
-    { classId: g5a.id, day: 0, hour: 13, title: 'Arabic', subject: 'Arabic (G5)', courseKey: 'Arabic (G5)', room: 'Room 14' },
-    { classId: g5a.id, day: -1, hour: 10, title: 'Biology', subject: 'Biology (G5)', courseKey: 'Biology (G5)', room: 'Lab B' },
-    { classId: g5a.id, day: 1, hour: 9, title: 'Chemistry', subject: 'Chemistry (G5)', courseKey: 'Chemistry (G5)', room: 'Lab A' },
-    { classId: g5a.id, day: 1, hour: 11, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
-    { classId: g5b.id, day: 1, hour: 13, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
-    { classId: g5a.id, day: 2, hour: 9, title: 'English', subject: 'English (G5)', courseKey: 'English (G5)', room: 'Room 12' },
-    { classId: g5a.id, day: 2, hour: 13, title: 'Biology', subject: 'Biology (G5)', courseKey: 'Biology (G5)', room: 'Lab B' },
-    { classId: g5a.id, day: 3, hour: 10, title: 'Arabic', subject: 'Arabic (G5)', courseKey: 'Arabic (G5)', room: 'Room 14' },
-    { classId: g6a.id, day: 0, hour: 10, title: 'Physics G6', subject: 'Physics (G6)', courseKey: 'Physics (G6)', room: 'Lab C' },
-    { classId: g6a.id, day: 0, hour: 14, title: 'History', subject: 'History (G6)', courseKey: 'History (G6)', room: 'Room 20' },
-    { classId: g6a.id, day: 1, hour: 9, title: 'Geography', subject: 'Geography (G6)', courseKey: 'Geography (G6)', room: 'Room 21' },
-    { classId: g6a.id, day: 2, hour: 11, title: 'Chemistry', subject: 'Chemistry (G6)', courseKey: 'Chemistry (G6)', room: 'Lab C' },
-    { classId: g6b.id, day: 2, hour: 13, title: 'Arabic', subject: 'Arabic (G6)', courseKey: 'Arabic (G6)', room: 'Room 14' },
+  // Weekly template — expanded for TIMETABLE_WEEKS from seed run time.
+  const weeklySlots: WeeklySlot[] = [
+    // Monday
+    { classId: g5a.id, weekday: 1, hour: 8, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 10' },
+    { classId: g5b.id, weekday: 1, hour: 10, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 11' },
+    { classId: g6a.id, weekday: 1, hour: 12, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 20' },
+    { classId: g5a.id, weekday: 1, hour: 9, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
+    { classId: g5a.id, weekday: 1, hour: 11, title: 'English', subject: 'English (G5)', courseKey: 'English (G5)', room: 'Room 12' },
+    { classId: g5a.id, weekday: 1, hour: 13, title: 'Arabic', subject: 'Arabic (G5)', courseKey: 'Arabic (G5)', room: 'Room 14' },
+    { classId: g6a.id, weekday: 1, hour: 10, title: 'Physics G6', subject: 'Physics (G6)', courseKey: 'Physics (G6)', room: 'Lab C' },
+    { classId: g6a.id, weekday: 1, hour: 14, title: 'History', subject: 'History (G6)', courseKey: 'History (G6)', room: 'Room 20' },
+    // Tuesday
+    { classId: g6b.id, weekday: 2, hour: 8, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 21' },
+    { classId: g5a.id, weekday: 2, hour: 9, title: 'Chemistry', subject: 'Chemistry (G5)', courseKey: 'Chemistry (G5)', room: 'Lab A' },
+    { classId: g5a.id, weekday: 2, hour: 11, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
+    { classId: g5b.id, weekday: 2, hour: 13, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
+    { classId: g6a.id, weekday: 2, hour: 9, title: 'Geography', subject: 'Geography (G6)', courseKey: 'Geography (G6)', room: 'Room 21' },
+    // Wednesday
+    { classId: g5a.id, weekday: 3, hour: 8, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 10' },
+    { classId: g5b.id, weekday: 3, hour: 10, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 11' },
+    { classId: g5a.id, weekday: 3, hour: 9, title: 'English', subject: 'English (G5)', courseKey: 'English (G5)', room: 'Room 12' },
+    { classId: g5a.id, weekday: 3, hour: 13, title: 'Biology', subject: 'Biology (G5)', courseKey: 'Biology (G5)', room: 'Lab B' },
+    { classId: g6a.id, weekday: 3, hour: 11, title: 'Chemistry', subject: 'Chemistry (G6)', courseKey: 'Chemistry (G6)', room: 'Lab C' },
+    { classId: g6b.id, weekday: 3, hour: 13, title: 'Arabic', subject: 'Arabic (G6)', courseKey: 'Arabic (G6)', room: 'Room 14' },
+    // Thursday
+    { classId: g6a.id, weekday: 4, hour: 9, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 20' },
+    { classId: g6b.id, weekday: 4, hour: 11, title: 'Math', subject: 'Math (G6)', courseKey: 'Math (G6)', room: 'Room 21' },
+    { classId: g5a.id, weekday: 4, hour: 10, title: 'Arabic', subject: 'Arabic (G5)', courseKey: 'Arabic (G5)', room: 'Room 14' },
+    { classId: g5a.id, weekday: 4, hour: 12, title: 'Biology', subject: 'Biology (G5)', courseKey: 'Biology (G5)', room: 'Lab B' },
+    // Friday
+    { classId: g5a.id, weekday: 5, hour: 8, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 10' },
+    { classId: g5a.id, weekday: 5, hour: 10, title: 'Physics', subject: 'Physics (G5)', courseKey: 'Physics (G5)', room: 'Lab A' },
+    { classId: g5b.id, weekday: 5, hour: 9, title: 'English', subject: 'English (G5)', courseKey: 'English (G5)', room: 'Room 12' },
+    { classId: g6a.id, weekday: 5, hour: 11, title: 'History', subject: 'History (G6)', courseKey: 'History (G6)', room: 'Room 20' },
+    { classId: g6b.id, weekday: 5, hour: 13, title: 'Arabic', subject: 'Arabic (G6)', courseKey: 'Arabic (G6)', room: 'Room 14' },
   ];
 
-  for (const s of slots) {
-    const startsAt = sessionAt(s.day, s.hour);
-    await prisma.scheduleSession.create({
-      data: {
-        classId: s.classId,
-        courseId: courseMaps[s.classId][s.courseKey],
-        title: s.title,
-        subject: s.subject,
-        room: s.room,
-        startsAt,
-        endsAt: endAt(startsAt, 45),
-      },
-    });
+  const monthEnd = utcToday();
+  monthEnd.setUTCDate(monthEnd.getUTCDate() + 30);
+
+  for (let week = 0; week < TIMETABLE_WEEKS; week++) {
+    for (const s of weeklySlots) {
+      const startsAt = sessionOnWeekday(s.weekday, s.hour, week);
+      if (!startsAt || startsAt >= monthEnd) continue;
+      await prisma.scheduleSession.create({
+        data: {
+          classId: s.classId,
+          courseId: courseMaps[s.classId][s.courseKey],
+          title: s.title,
+          subject: s.subject,
+          room: s.room,
+          startsAt,
+          endsAt: endAt(startsAt, 45),
+        },
+      });
+    }
   }
 
   // Sample DMs so Messages UI isn't empty for demo student

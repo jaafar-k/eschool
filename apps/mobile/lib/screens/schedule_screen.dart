@@ -4,6 +4,7 @@ import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/week_timetable.dart';
 
 /// Sentinel for "my sessions across all sections" in the teacher scope picker.
@@ -374,58 +375,46 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpace.page,
-            AppSpace.md,
-            AppSpace.page,
-            0,
+            AppSpace.sm,
+            AppSpace.sm,
+            AppSpace.sm,
           ),
           child: Row(
             children: [
-              Expanded(
-                child: SegmentedButton<_TimetableView>(
-                  segments: [
-                    ButtonSegment(
-                      value: _TimetableView.day,
-                      label: Text(l10n.viewDay),
-                      icon: const Icon(Icons.view_day_outlined, size: 18),
-                    ),
-                    ButtonSegment(
-                      value: _TimetableView.week,
-                      label: Text(l10n.viewWeek),
-                      icon: const Icon(Icons.view_week_outlined, size: 18),
-                    ),
-                  ],
-                  selected: {view},
-                  onSelectionChanged: (s) => _setView(s.first),
-                  style: ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.selected)) {
-                        return primary;
-                      }
-                      return muted;
-                    }),
-                  ),
+              FilterChip(
+                label: Text(l10n.week),
+                selected: view == _TimetableView.week,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                selectedColor: primary.withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? 0.28
+                      : 0.14,
+                ),
+                labelStyle: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: view == _TimetableView.week ? primary : muted,
+                ),
+                side: BorderSide(
+                  color: view == _TimetableView.week
+                      ? primary.withValues(alpha: 0.35)
+                      : Theme.of(context).dividerColor,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                onSelected: (on) => _setView(
+                  on ? _TimetableView.week : _TimetableView.day,
                 ),
               ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.sm,
-            AppSpace.sm,
-            AppSpace.sm,
-            AppSpace.sm,
-          ),
-          child: Row(
-            children: [
+              const SizedBox(width: AppSpace.sm),
               IconButton(
                 onPressed: () => _shift(-1),
                 icon: const Icon(Icons.chevron_left_rounded),
                 color: muted,
-                tooltip: view == _TimetableView.day
-                    ? null
-                    : l10n.prevWeek,
+                tooltip: view == _TimetableView.day ? null : l10n.prevWeek,
               ),
               Expanded(
                 child: InkWell(
@@ -455,9 +444,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 onPressed: () => _shift(1),
                 icon: const Icon(Icons.chevron_right_rounded),
                 color: muted,
-                tooltip: view == _TimetableView.day
-                    ? null
-                    : l10n.nextWeek,
+                tooltip: view == _TimetableView.day ? null : l10n.nextWeek,
               ),
               TextButton(
                 onPressed: (view == _TimetableView.day ? _isToday : _isThisWeek)
@@ -477,52 +464,73 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         ),
         const Divider(height: 1),
         Expanded(
-          child: loading
-              ? const Center(child: CircularProgressIndicator())
-              : error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpace.page),
-                        child: Text(
-                          error!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppColors.coral),
-                        ),
+          child: RefreshIndicator(
+            onRefresh: () async {
+              if (_isTeacher) await _loadSections();
+              await _load();
+            },
+            child: loading
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height * 0.4,
+                        child: const Center(child: CircularProgressIndicator()),
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () async {
-                        if (_isTeacher) await _loadSections();
-                        await _load();
-                      },
-                      child: sessions.isEmpty && holidays.isEmpty
-                          ? ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              children: [
-                                EmptyHint(
-                                  view == _TimetableView.day
-                                      ? l10n.noSessionsToday
-                                      : l10n.noSessionsThisWeek,
-                                  icon: Icons.event_busy_rounded,
+                    ],
+                  )
+                : error != null
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: MediaQuery.sizeOf(context).height * 0.4,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpace.page),
+                                child: Text(
+                                  error!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: AppColors.coral),
                                 ),
-                              ],
-                            )
-                          : view == _TimetableView.day
-                              ? DayTimetable(
-                                  day: selected,
-                                  sessions: sessions,
-                                  holidays: holidays,
-                                  showClassOnBlock: showClass,
-                                  onSessionTap: _showSession,
-                                )
-                              : WeekTimetable(
-                                  weekStart: weekStart,
-                                  sessions: sessions,
-                                  holidays: holidays,
-                                  showClassOnBlock: showClass,
-                                  onSessionTap: _showSession,
-                                ),
-                    ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : sessions.isEmpty && holidays.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: floatingListPadding(
+                              context,
+                              glassNav: true,
+                              hasSearchFab: false,
+                            ),
+                            children: [
+                              EmptyHint(
+                                view == _TimetableView.day
+                                    ? l10n.noSessionsToday
+                                    : l10n.noSessionsThisWeek,
+                                icon: Icons.event_busy_rounded,
+                              ),
+                            ],
+                          )
+                        : view == _TimetableView.day
+                            ? DayTimetable(
+                                day: selected,
+                                sessions: sessions,
+                                holidays: holidays,
+                                showClassOnBlock: showClass,
+                                onSessionTap: _showSession,
+                              )
+                            : WeekTimetable(
+                                weekStart: weekStart,
+                                sessions: sessions,
+                                holidays: holidays,
+                                showClassOnBlock: showClass,
+                                onSessionTap: _showSession,
+                              ),
+          ),
         ),
       ],
     );

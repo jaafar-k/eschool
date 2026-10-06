@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/assignment_due_meta.dart';
+import '../widgets/glass.dart';
 import '../widgets/list_search_bar.dart';
 import 'assignment_detail_screen.dart';
 
@@ -213,162 +214,185 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
     final l10n = AppLocalizations.of(context)!;
     final primary = Theme.of(context).colorScheme.primary;
     final filtered = _filtered;
-    final body = Column(
-      children: [
-        ListSearchBar(
-          value: query,
-          onChanged: (v) => setState(() => query = v),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.page,
-            0,
-            AppSpace.page,
-            AppSpace.sm,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!isTeacher)
-                Wrap(
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.sm,
+    final body = FloatingSearchLayer(
+      value: query,
+      onChanged: (v) => setState(() => query = v),
+      glassNav: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.page,
+              AppSpace.md,
+              AppSpace.page,
+              AppSpace.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!isTeacher)
+                  Wrap(
+                    spacing: AppSpace.sm,
+                    runSpacing: AppSpace.sm,
+                    children: [
+                      FilterChip(
+                        label: Text(l10n.filterAll),
+                        selected: status == 'all',
+                        onSelected: (_) {
+                          setState(() => status = 'all');
+                          _load();
+                        },
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      FilterChip(
+                        label: Text(l10n.filterUnfinished),
+                        selected: status == 'undone',
+                        onSelected: (_) {
+                          setState(() => status = 'undone');
+                          _load();
+                        },
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      FilterChip(
+                        label: Text(l10n.filterFinished),
+                        selected: status == 'done',
+                        onSelected: (_) {
+                          setState(() => status = 'done');
+                          _load();
+                        },
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                if (!isTeacher) const SizedBox(height: AppSpace.md),
+                Row(
                   children: [
-                    FilterChip(
-                      label: Text(l10n.filterAll),
-                      selected: status == 'all',
-                      onSelected: (_) {
-                        setState(() => status = 'all');
-                        _load();
-                      },
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    FilterChip(
-                      label: Text(l10n.filterUnfinished),
-                      selected: status == 'undone',
-                      onSelected: (_) {
-                        setState(() => status = 'undone');
-                        _load();
-                      },
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    FilterChip(
-                      label: Text(l10n.filterFinished),
-                      selected: status == 'done',
-                      onSelected: (_) {
-                        setState(() => status = 'done');
-                        _load();
-                      },
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ],
-                ),
-              if (!isTeacher) const SizedBox(height: AppSpace.md),
-              Row(
-                children: [
-                  if (!courseLocked)
-                    Expanded(
-                      child: isTeacher
-                          ? DropdownButtonFormField<String?>(
-                              key: ValueKey(classFilter),
-                              initialValue: classFilter,
-                              isExpanded: true,
-                              isDense: true,
-                              decoration: InputDecoration(
-                                labelText: l10n.filterClass,
+                    if (!courseLocked)
+                      Expanded(
+                        child: isTeacher
+                            ? DropdownButtonFormField<String?>(
+                                key: ValueKey(classFilter),
+                                initialValue: classFilter,
+                                isExpanded: true,
                                 isDense: true,
-                              ),
-                              items: _classFilterItems(l10n),
-                              onChanged: (v) {
-                                setState(() => classFilter = v);
-                                _load();
-                              },
-                            )
-                          : DropdownButtonFormField<String?>(
-                              initialValue: courseId,
-                              isExpanded: true,
-                              isDense: true,
-                              decoration: InputDecoration(
-                                labelText: l10n.filterCourse,
-                                isDense: true,
-                              ),
-                              items: [
-                                DropdownMenuItem(
-                                  value: null,
-                                  child: Text(
-                                    l10n.filterAll,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                decoration: InputDecoration(
+                                  labelText: l10n.filterClass,
+                                  isDense: true,
                                 ),
-                                ...courses.map(
-                                  (c) => DropdownMenuItem(
-                                    value: c['id'] as String,
+                                items: _classFilterItems(l10n),
+                                onChanged: (v) {
+                                  setState(() => classFilter = v);
+                                  _load();
+                                },
+                              )
+                            : DropdownButtonFormField<String?>(
+                                initialValue: courseId,
+                                isExpanded: true,
+                                isDense: true,
+                                decoration: InputDecoration(
+                                  labelText: l10n.filterCourse,
+                                  isDense: true,
+                                ),
+                                items: [
+                                  DropdownMenuItem(
+                                    value: null,
                                     child: Text(
-                                      c['name'] as String,
+                                      l10n.filterAll,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                ),
-                              ],
-                              onChanged: (v) {
-                                setState(() => courseId = v);
-                                _load();
-                              },
-                            ),
-                    ),
-                  if (!courseLocked) const SizedBox(width: AppSpace.sm),
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.event_outlined,
-                      size: 16,
-                      color: fromDate != null ? primary : context.mutedInk,
-                    ),
-                    label: Text(
-                      fromDate == null
-                          ? l10n.filterDate
-                          : formatDue(fromDate!.toIso8601String()),
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        firstDate: DateTime.now().subtract(
-                          Duration(days: courseLocked ? 365 : 30),
-                        ),
-                        lastDate:
-                            DateTime.now().add(const Duration(days: 180)),
-                        initialDate: fromDate ?? DateTime.now(),
-                      );
-                      if (picked != null) {
-                        setState(() => fromDate = picked);
-                        await _load();
-                      }
-                    },
-                  ),
-                  if (fromDate != null)
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        setState(() => fromDate = null);
-                        _load();
+                                  ...courses.map(
+                                    (c) => DropdownMenuItem(
+                                      value: c['id'] as String,
+                                      child: Text(
+                                        c['name'] as String,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (v) {
+                                  setState(() => courseId = v);
+                                  _load();
+                                },
+                              ),
+                      ),
+                    if (!courseLocked) const SizedBox(width: AppSpace.sm),
+                    ActionChip(
+                      avatar: Icon(
+                        Icons.event_outlined,
+                        size: 16,
+                        color: fromDate != null ? primary : context.mutedInk,
+                      ),
+                      label: Text(
+                        fromDate == null
+                            ? l10n.filterDate
+                            : formatDue(fromDate!.toIso8601String()),
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          firstDate: DateTime.now().subtract(
+                            Duration(days: courseLocked ? 365 : 30),
+                          ),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 180)),
+                          initialDate: fromDate ?? DateTime.now(),
+                        );
+                        if (picked != null) {
+                          setState(() => fromDate = picked);
+                          await _load();
+                        }
                       },
                     ),
-                ],
-              ),
-            ],
+                    if (fromDate != null)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          setState(() => fromDate = null);
+                          _load();
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: loading
-              ? const Center(child: CircularProgressIndicator())
-              : error != null
-                  ? Center(child: Text(error!))
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: filtered.isEmpty
+          const Divider(height: 1),
+          Expanded(
+            child: RefreshIndicator(
+              color: primary,
+              onRefresh: _load,
+              child: loading
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.35,
+                          child:
+                              const Center(child: CircularProgressIndicator()),
+                        ),
+                      ],
+                    )
+                  : error != null
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            SizedBox(
+                              height: MediaQuery.sizeOf(context).height * 0.35,
+                              child: Center(child: Text(error!)),
+                            ),
+                          ],
+                        )
+                      : filtered.isEmpty
                           ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: floatingListPadding(
+                                context,
+                                glassNav: false,
+                              ),
                               children: [
                                 EmptyHint(
                                   l10n.noAssignments,
@@ -377,7 +401,11 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                               ],
                             )
                           : ListView.builder(
-                              padding: const EdgeInsets.only(bottom: 88),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: floatingListPadding(
+                                context,
+                                glassNav: false,
+                              ),
                               itemCount: filtered.length,
                               itemBuilder: (context, i) {
                                 final item = filtered[i];
@@ -469,9 +497,10 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                                 );
                               },
                             ),
-                    ),
-        ),
-      ],
+            ),
+          ),
+        ],
+      ),
     );
 
     if (!courseLocked) return body;

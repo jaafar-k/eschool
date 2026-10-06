@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../locale_branding.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/list_search_bar.dart';
 import 'take_attendance_screen.dart';
 
@@ -120,6 +121,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final l10n = AppLocalizations.of(context)!;
     final primary = brandingController.primary;
     final muted = context.mutedInk;
+    final listPad = floatingListPadding(
+      context,
+      glassNav: false,
+      hasActionFab: widget.isStaff,
+    );
 
     final filtered = widget.isStaff
         ? attendance.where((s) {
@@ -140,69 +146,77 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(l10n.attendance)),
-      floatingActionButton: widget.isStaff
-          ? FloatingActionButton.extended(
-              onPressed: () => _openTake(),
-              backgroundColor: primary,
-              icon: const Icon(Icons.fact_check_outlined),
-              label: Text(l10n.takeAttendance),
-            )
-          : null,
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : error != null
-              ? Center(
-                  child: Text(
-                    error!,
-                    style: const TextStyle(color: AppColors.coral),
-                  ),
-                )
-              : Column(
+      body: FloatingSearchLayer(
+        value: query,
+        onChanged: (v) => setState(() => query = v),
+        glassNav: false,
+        actionButton: widget.isStaff
+            ? FloatingActionButton(
+                onPressed: () => _openTake(),
+                backgroundColor: primary,
+                tooltip: l10n.takeAttendance,
+                child: const Icon(Icons.fact_check_outlined),
+              )
+            : null,
+        child: RefreshIndicator(
+          color: primary,
+          onRefresh: _load,
+          child: loading
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    ListSearchBar(
-                      value: query,
-                      onChanged: (v) => setState(() => query = v),
-                    ),
-                    const Divider(height: 1),
-                    Expanded(
-                      child: RefreshIndicator(
-                        onRefresh: _load,
-                        child: filtered.isEmpty
-                            ? ListView(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                children: [
-                                  EmptyHint(
-                                    l10n.noAttendance,
-                                    icon: Icons.fact_check_outlined,
-                                  ),
-                                ],
-                              )
-                            : ListView.builder(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                padding: EdgeInsets.only(
-                                  bottom: widget.isStaff ? 88 : AppSpace.lg,
-                                ),
-                                itemCount: filtered.length,
-                                itemBuilder: (context, i) {
-                                  if (widget.isStaff) {
-                                    return _sessionRow(
-                                      l10n,
-                                      muted,
-                                      filtered[i] as Map<String, dynamic>,
-                                    );
-                                  }
-                                  return _recordRow(
-                                    l10n,
-                                    filtered[i] as Map<String, dynamic>,
-                                  );
-                                },
-                              ),
-                      ),
+                    SizedBox(
+                      height: MediaQuery.sizeOf(context).height * 0.4,
+                      child: const Center(child: CircularProgressIndicator()),
                     ),
                   ],
-                ),
+                )
+              : error != null
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.4,
+                          child: Center(
+                            child: Text(
+                              error!,
+                              style: const TextStyle(color: AppColors.coral),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : filtered.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: listPad,
+                          children: [
+                            EmptyHint(
+                              l10n.noAttendance,
+                              icon: Icons.fact_check_outlined,
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: listPad,
+                          itemCount: filtered.length,
+                          itemBuilder: (context, i) {
+                            if (widget.isStaff) {
+                              return _sessionRow(
+                                l10n,
+                                muted,
+                                filtered[i] as Map<String, dynamic>,
+                              );
+                            }
+                            return _recordRow(
+                              l10n,
+                              filtered[i] as Map<String, dynamic>,
+                            );
+                          },
+                        ),
+        ),
+      ),
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../theme.dart';
+import 'glass.dart';
 
 const kSlotMinutes = 30;
 const kDefaultStartHour = 7;
@@ -209,7 +210,11 @@ class DayTimetable extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: floatingListPadding(
+              context,
+              glassNav: true,
+              hasSearchFab: false,
+            ),
             child: SizedBox(
               height: gridHeight,
               child: Row(
@@ -661,6 +666,11 @@ class WeekTimetable extends StatelessWidget {
         return SingleChildScrollView(
           scrollDirection: Axis.vertical,
           physics: const AlwaysScrollableScrollPhysics(),
+          padding: floatingListPadding(
+            context,
+            glassNav: true,
+            hasSearchFab: false,
+          ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Column(

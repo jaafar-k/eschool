@@ -3,18 +3,22 @@ import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'glass.dart';
 
-/// Compact search field for list pages (student + teacher).
+/// Compact search field (used when expanded from [FloatingSearchLayer]).
 class ListSearchBar extends StatefulWidget {
   const ListSearchBar({
     super.key,
     required this.value,
     required this.onChanged,
     this.hint,
+    this.autofocus = false,
+    this.onClose,
   });
 
   final String value;
   final ValueChanged<String> onChanged;
   final String? hint;
+  final bool autofocus;
+  final VoidCallback? onClose;
 
   @override
   State<ListSearchBar> createState() => _ListSearchBarState();
@@ -22,11 +26,18 @@ class ListSearchBar extends StatefulWidget {
 
 class _ListSearchBarState extends State<ListSearchBar> {
   late final TextEditingController _ctrl;
+  late final FocusNode _focus;
 
   @override
   void initState() {
     super.initState();
     _ctrl = TextEditingController(text: widget.value);
+    _focus = FocusNode();
+    if (widget.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
   }
 
   @override
@@ -41,6 +52,7 @@ class _ListSearchBarState extends State<ListSearchBar> {
   @override
   void dispose() {
     _ctrl.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -48,41 +60,153 @@ class _ListSearchBarState extends State<ListSearchBar> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final muted = context.mutedInk;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppGlass.inset,
-        AppSpace.md,
-        AppGlass.inset,
-        AppSpace.sm,
-      ),
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(AppGlass.pillRadius),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: TextField(
-          controller: _ctrl,
-          onChanged: widget.onChanged,
-          textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 15),
-          decoration: InputDecoration(
-            hintText: widget.hint ?? l10n.searchHint,
-            isDense: true,
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            prefixIcon: Icon(Icons.search_rounded, size: 20, color: muted),
-            suffixIcon: widget.value.isEmpty
-                ? null
-                : IconButton(
-                    icon: Icon(Icons.clear_rounded, size: 18, color: muted),
-                    onPressed: () {
-                      _ctrl.clear();
-                      widget.onChanged('');
-                    },
-                  ),
+    return GlassSurface(
+      borderRadius: BorderRadius.circular(AppGlass.pillRadius),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+      child: TextField(
+        controller: _ctrl,
+        focusNode: _focus,
+        onChanged: widget.onChanged,
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(fontSize: 15),
+        decoration: InputDecoration(
+          hintText: widget.hint ?? l10n.searchHint,
+          isDense: true,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          prefixIcon: Icon(Icons.search_rounded, size: 20, color: muted),
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.value.isNotEmpty)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.clear_rounded, size: 18, color: muted),
+                  onPressed: () {
+                    _ctrl.clear();
+                    widget.onChanged('');
+                  },
+                ),
+              if (widget.onClose != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.close_rounded, size: 20, color: muted),
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: widget.onClose,
+                ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// List body + search control.
+///
+/// Search circle sits **above** the floating glass nav (bottom-right). Expanded
+/// field floats above the chrome. Optional [actionButton] stacks above the
+/// search circle.
+class FloatingSearchLayer extends StatefulWidget {
+  const FloatingSearchLayer({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    required this.child,
+    this.hint,
+    this.actionButton,
+    this.glassNav = true,
+    /// When false, hide the search circle (inactive PageView tab).
+    this.chromeActive = true,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+  final Widget child;
+  final String? hint;
+  final Widget? actionButton;
+  final bool glassNav;
+  final bool chromeActive;
+
+  @override
+  State<FloatingSearchLayer> createState() => _FloatingSearchLayerState();
+}
+
+class _FloatingSearchLayerState extends State<FloatingSearchLayer> {
+  bool _open = false;
+
+  void _close() {
+    setState(() => _open = false);
+    FocusScope.of(context).unfocus();
+  }
+
+  Widget _searchCircle(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final ink = context.ink;
+    final primary = Theme.of(context).colorScheme.primary;
+    return Tooltip(
+      message: widget.hint ?? l10n.searchHint,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => _open = true),
+          customBorder: const CircleBorder(),
+          child: GlassSurface(
+            borderRadius: BorderRadius.circular(AppGlass.actionSize / 2),
+            padding: const EdgeInsets.all(12),
+            child: Icon(
+              Icons.search_rounded,
+              size: 22,
+              color: widget.value.isEmpty ? ink : primary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context).bottom;
+    // Shell keeps the nav on pushed pages — always clear it when present.
+    final aboveNav = effectiveGlassNav(context, widget.glassNav);
+    final bottom = aboveNav
+        ? floatingNavClearance(context) + AppGlass.fabStackGap
+        : (safe > 0 ? safe : AppGlass.inset) + AppGlass.fabStackGap;
+
+    return Stack(
+      children: [
+        widget.child,
+        if (widget.chromeActive)
+          Positioned(
+            left: AppGlass.inset,
+            right: AppGlass.inset,
+            bottom: bottom,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (widget.actionButton != null && !_open) ...[
+                  widget.actionButton!,
+                  const SizedBox(height: AppGlass.fabStackGap),
+                ],
+                if (_open)
+                  ListSearchBar(
+                    value: widget.value,
+                    onChanged: widget.onChanged,
+                    hint: widget.hint,
+                    autofocus: true,
+                    onClose: _close,
+                  )
+                else
+                  _searchCircle(context),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

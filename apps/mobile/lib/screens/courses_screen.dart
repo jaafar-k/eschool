@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../theme.dart';
 import '../widgets/assignment_due_meta.dart';
 import '../widgets/comments_panel.dart';
+import '../widgets/glass.dart';
 import '../widgets/list_search_bar.dart';
 import 'assignment_detail_screen.dart';
 import 'homework_list_screen.dart';
@@ -15,11 +16,14 @@ class CoursesScreen extends StatefulWidget {
     this.childId,
     this.role = 'STUDENT',
     this.userId,
+    this.searchActive = true,
   });
 
   final String? childId;
   final String role;
   final String? userId;
+  /// Show search FAB above shell nav only when this tab is visible.
+  final bool searchActive;
 
   @override
   State<CoursesScreen> createState() => _CoursesScreenState();
@@ -97,114 +101,135 @@ class _CoursesScreenState extends State<CoursesScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    if (loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (error != null) {
-      return Center(
-        child: Text(error!, style: const TextStyle(color: AppColors.coral)),
-      );
-    }
-
+    final primary = Theme.of(context).colorScheme.primary;
     final filtered = _filtered;
-    return Column(
-      children: [
-        ListSearchBar(
-          value: query,
-          onChanged: (v) => setState(() => query = v),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: RefreshIndicator(
-            color: Theme.of(context).colorScheme.primary,
-            onRefresh: _load,
-            child: filtered.isEmpty
+    final listPad = floatingListPadding(context, glassNav: true);
+
+    return FloatingSearchLayer(
+      value: query,
+      onChanged: (v) => setState(() => query = v),
+      chromeActive: widget.searchActive,
+      child: RefreshIndicator(
+        color: primary,
+        onRefresh: _load,
+        child: loading
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.sizeOf(context).height * 0.4,
+                    child: const Center(child: CircularProgressIndicator()),
+                  ),
+                ],
+              )
+            : error != null
                 ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      EmptyHint(
-                        l10n.noCourses,
-                        icon: Icons.menu_book_outlined,
+                      SizedBox(
+                        height: MediaQuery.sizeOf(context).height * 0.4,
+                        child: Center(
+                          child: Text(
+                            error!,
+                            style: const TextStyle(color: AppColors.coral),
+                          ),
+                        ),
                       ),
                     ],
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 28),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, i) {
-                      final c = filtered[i] as Map<String, dynamic>;
-                      final color = AppColors.forSubject(c['name'] as String);
-                      final teacher = c['teacher'];
-                      final teacherName = teacher != null
-                          ? '${teacher['firstName']} ${teacher['lastName']}'
-                          : l10n.teacherLabel;
-                      final chapters = c['_count']?['chapters'] ?? 0;
-                      final unfinished = c['unfinishedCount'] as int? ?? 0;
-                      final cls = c['class'] as Map?;
-                      final groupName = cls?['group']?['name'] as String?;
-                      final sectionName = cls?['name'] as String?;
-                      final sectionLabel = [
-                        if (groupName != null && groupName.isNotEmpty)
-                          groupName,
-                        if (sectionName != null && sectionName.isNotEmpty)
-                          sectionName,
-                      ].join(' · ');
-                      return DenseListRow(
-                        accent: color,
-                        onTap: () => _openCourse(c),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    c['name'] as String,
-                                    style: const TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    [
-                                      if (sectionLabel.isNotEmpty) sectionLabel,
-                                      teacherName,
-                                      l10n.chaptersCount(chapters as int),
-                                    ].join(' · '),
-                                    style: TextStyle(
-                                      color: context.mutedInk,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (unfinished > 0)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.only(right: AppSpace.sm),
-                                child: Text(
-                                  '$unfinished',
-                                  style: const TextStyle(
-                                    color: AppColors.coral,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
+                : filtered.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: listPad,
+                        children: [
+                          EmptyHint(
+                            l10n.noCourses,
+                            icon: Icons.menu_book_outlined,
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: listPad,
+                        itemCount: filtered.length,
+                        itemBuilder: (context, i) {
+                          final c = filtered[i] as Map<String, dynamic>;
+                          final color =
+                              AppColors.forSubject(c['name'] as String);
+                          final teacher = c['teacher'];
+                          final teacherName = teacher != null
+                              ? '${teacher['firstName']} ${teacher['lastName']}'
+                              : l10n.teacherLabel;
+                          final chapters = c['_count']?['chapters'] ?? 0;
+                          final unfinished =
+                              c['unfinishedCount'] as int? ?? 0;
+                          final cls = c['class'] as Map?;
+                          final groupName = cls?['group']?['name'] as String?;
+                          final sectionName = cls?['name'] as String?;
+                          final sectionLabel = [
+                            if (groupName != null && groupName.isNotEmpty)
+                              groupName,
+                            if (sectionName != null && sectionName.isNotEmpty)
+                              sectionName,
+                          ].join(' · ');
+                          return DenseListRow(
+                            accent: color,
+                            onTap: () => _openCourse(c),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        c['name'] as String,
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        [
+                                          if (sectionLabel.isNotEmpty)
+                                            sectionLabel,
+                                          teacherName,
+                                          l10n.chaptersCount(chapters as int),
+                                        ].join(' · '),
+                                        style: TextStyle(
+                                          color: context.mutedInk,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                              color: context.mutedInk,
+                                if (unfinished > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      right: AppSpace.sm,
+                                    ),
+                                    child: Text(
+                                      '$unfinished',
+                                      style: const TextStyle(
+                                        color: AppColors.coral,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: context.mutedInk,
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ),
-      ],
+                          );
+                        },
+                      ),
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import '../api.dart';
 import '../l10n/app_localizations.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/glass.dart';
 import '../widgets/list_search_bar.dart';
 import 'assignment_detail_screen.dart';
 
@@ -455,99 +456,118 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     final l10n = AppLocalizations.of(context)!;
     final muted = context.mutedInk;
     final visible = _visible;
+    final primary = Theme.of(context).colorScheme.primary;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.sm,
-            AppSpace.md,
-            AppSpace.sm,
-            AppSpace.sm,
-          ),
-          child: Row(
-            children: [
-              IconButton(
-                onPressed: _openFilters,
-                icon: Badge(
-                  isLabelVisible: _filtersActive,
-                  smallSize: 8,
-                  child: Icon(
-                    _filtersActive
-                        ? Icons.filter_alt_rounded
-                        : Icons.filter_alt_outlined,
-                    size: 22,
+    return FloatingSearchLayer(
+      value: query,
+      onChanged: (v) => setState(() => query = v),
+      glassNav: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.sm,
+              AppSpace.md,
+              AppSpace.sm,
+              AppSpace.sm,
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: _openFilters,
+                  icon: Badge(
+                    isLabelVisible: _filtersActive,
+                    smallSize: 8,
+                    child: Icon(
+                      _filtersActive
+                          ? Icons.filter_alt_rounded
+                          : Icons.filter_alt_outlined,
+                      size: 22,
+                    ),
                   ),
+                  color: _filtersActive
+                      ? Theme.of(context).colorScheme.primary
+                      : muted,
+                  tooltip: l10n.filters,
                 ),
-                color: _filtersActive
-                    ? Theme.of(context).colorScheme.primary
-                    : muted,
-                tooltip: l10n.filters,
-              ),
-              IconButton(
-                onPressed: () => _shift(-1),
-                icon: const Icon(Icons.chevron_left_rounded),
-                color: muted,
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: _pickDate,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Column(
-                    children: [
-                      Text(
-                        _headerTitle,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
+                IconButton(
+                  onPressed: () => _shift(-1),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                  color: muted,
+                ),
+                Expanded(
+                  child: InkWell(
+                    onTap: _pickDate,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Column(
+                      children: [
+                        Text(
+                          _headerTitle,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      Text(
-                        _headerSubtitle,
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                    ],
+                        Text(
+                          _headerSubtitle,
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                onPressed: () => _shift(1),
-                icon: const Icon(Icons.chevron_right_rounded),
-                color: muted,
-              ),
-              IconButton(
-                onPressed: _pickDate,
-                icon: const Icon(Icons.calendar_month_outlined, size: 22),
-                color: muted,
-                tooltip: l10n.pickDate,
-              ),
-            ],
+                IconButton(
+                  onPressed: () => _shift(1),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                  color: muted,
+                ),
+                IconButton(
+                  onPressed: _pickDate,
+                  icon: const Icon(Icons.calendar_month_outlined, size: 22),
+                  color: muted,
+                  tooltip: l10n.pickDate,
+                ),
+              ],
+            ),
           ),
-        ),
-        ListSearchBar(
-          value: query,
-          onChanged: (v) => setState(() => query = v),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: loading
-              ? const Center(child: CircularProgressIndicator())
-              : error != null
-                  ? Center(
-                      child: Text(
-                        error!,
-                        style: const TextStyle(color: AppColors.coral),
-                      ),
+          const Divider(height: 1),
+          Expanded(
+            child: RefreshIndicator(
+              color: primary,
+              onRefresh: _load,
+              child: loading
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.35,
+                          child: const Center(child: CircularProgressIndicator()),
+                        ),
+                      ],
                     )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: isTeacher
+                  : error != null
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            SizedBox(
+                              height: MediaQuery.sizeOf(context).height * 0.35,
+                              child: Center(
+                                child: Text(
+                                  error!,
+                                  style: const TextStyle(color: AppColors.coral),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : isTeacher
                           ? _buildTeacherBody(l10n, visible)
                           : _buildStudentBody(l10n, visible),
-                    ),
-        ),
-      ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -562,6 +582,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     if (homework.isEmpty && tests.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: floatingListPadding(context, glassNav: false),
         children: [
           EmptyHint(
             l10n.noAssignmentsInRange,
@@ -573,7 +594,11 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: isTeacher ? 88 : AppSpace.lg),
+      padding: floatingListPadding(
+        context,
+        glassNav: false,
+        hasActionFab: isTeacher,
+      ),
       children: [
         if (range == HwRange.day) _totalTimeBanner(l10n, _totalMinutes(visible)),
         ..._typeSection(
@@ -598,6 +623,11 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     if (visible.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: floatingListPadding(
+          context,
+          glassNav: false,
+          hasActionFab: true,
+        ),
         children: [
           EmptyHint(
             l10n.noAssignmentsInRange,
@@ -664,7 +694,11 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 88),
+      padding: floatingListPadding(
+        context,
+        glassNav: false,
+        hasActionFab: true,
+      ),
       children: children,
     );
   }
