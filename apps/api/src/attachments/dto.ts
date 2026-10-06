@@ -1,5 +1,5 @@
 import { IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
-import { AttachmentTargetType } from '@prisma/client';
+import { AttachmentTargetType } from '../prisma/enums.js';
 
 export class ListAttachmentsDto {
   @IsEnum(AttachmentTargetType)

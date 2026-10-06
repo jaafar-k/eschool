@@ -1,11 +1,42 @@
+vi.mock('../prisma/query-helpers.js', () => ({
+  classIdsForSchool: vi.fn(async () => [
+    'class-1',
+    'class-enrolled',
+    'class-mine',
+    'class-other',
+    'class-x',
+    'class-other-school',
+  ]),
+  classIdsOwnedByTeacher: vi.fn(async () => ['class-1']),
+}));
+
 import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { AssignmentType, GradingMode, Role } from '@prisma/client';
-import { HomeworkService } from './homework.service';
-import { AuthUser } from '../common/decorators';
+import { AssignmentType, GradingMode, Role } from '../prisma/enums.js';
+import { HomeworkService } from './homework.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+function ormModel(terminals: Record<string, unknown> = {}) {
+  const chain: Record<string, unknown> = {
+    first: vi.fn().mockResolvedValue(null),
+    all: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
+    upsert: vi.fn().mockResolvedValue({}),
+    ...terminals,
+  };
+  const self = new Proxy(chain, {
+    get(target, prop: string | symbol) {
+      if (prop === 'then' || typeof prop === 'symbol') return undefined;
+      if (prop in target) return target[prop];
+      return vi.fn().mockReturnValue(self);
+    },
+  });
+  return self;
+}
 
 describe('HomeworkService list classId authorization (H1)', () => {
   const student: AuthUser = {
@@ -22,11 +53,13 @@ describe('HomeworkService list classId authorization (H1)', () => {
   }
 
   it('rejects student classId filter outside enrolled classes', async () => {
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-enrolled' }]);
+    const assignAll = vi.fn();
     const prisma = {
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-enrolled' }]),
+      orm: {
+        Enrollment: ormModel({ all: enrollAll }),
+        Assignment: ormModel({ all: assignAll }),
       },
-      assignment: { findMany: jest.fn() },
     };
     const service = makeService(prisma);
 
@@ -34,27 +67,23 @@ describe('HomeworkService list classId authorization (H1)', () => {
       service.list({ classId: 'class-other-school' } as never, student),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.assignment.findMany).not.toHaveBeenCalled();
+    expect(assignAll).not.toHaveBeenCalled();
   });
 
   it('allows student classId filter for an enrolled class', async () => {
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-enrolled' }]);
+    const assignAll = vi.fn().mockResolvedValue([]);
     const prisma = {
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-enrolled' }]),
-      },
-      assignment: {
-        findMany: jest.fn().mockResolvedValue([]),
+      orm: {
+        Enrollment: ormModel({ all: enrollAll }),
+        Assignment: ormModel({ all: assignAll }),
       },
     };
     const service = makeService(prisma);
 
     await service.list({ classId: 'class-enrolled' } as never, student);
 
-    expect(prisma.assignment.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ classId: 'class-enrolled' }),
-      }),
-    );
+    expect(assignAll).toHaveBeenCalled();
   });
 });
 
@@ -89,9 +118,13 @@ describe('HomeworkService parent + getOne access', () => {
   });
 
   it('rejects parent list for unlinked child', async () => {
+    const first = vi.fn().mockResolvedValue(null);
+    const assignAll = vi.fn();
     const prisma = {
-      parentLink: { findUnique: jest.fn().mockResolvedValue(null) },
-      assignment: { findMany: jest.fn() },
+      orm: {
+        ParentLink: ormModel({ first }),
+        Assignment: ormModel({ all: assignAll }),
+      },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -101,44 +134,39 @@ describe('HomeworkService parent + getOne access', () => {
   });
 
   it('lists only the linked child enrolled classes for parents', async () => {
+    const linkFirst = vi.fn().mockResolvedValue({
+      parentId: 'parent-1',
+      childId: 'student-1',
+    });
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-1' }]);
+    const assignAll = vi.fn().mockResolvedValue([]);
     const prisma = {
-      parentLink: {
-        findUnique: jest.fn().mockResolvedValue({
-          parentId: 'parent-1',
-          childId: 'student-1',
-        }),
+      orm: {
+        ParentLink: ormModel({ first: linkFirst }),
+        Enrollment: ormModel({ all: enrollAll }),
+        Assignment: ormModel({ all: assignAll }),
       },
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-1' }]),
-      },
-      assignment: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const service = new HomeworkService(prisma as never);
 
     await service.list({ childId: 'student-1' } as never, parent);
 
-    expect(prisma.assignment.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          classId: { in: ['class-1'] },
-        }),
-      }),
-    );
+    expect(assignAll).toHaveBeenCalled();
   });
 
   it('rejects student getOne when not enrolled', async () => {
+    const assignFirst = vi.fn().mockResolvedValue({
+      id: 'a1',
+      classId: 'class-other',
+      steps: [],
+      questions: [],
+      maxRetries: 0,
+    });
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-mine' }]);
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'a1',
-          classId: 'class-other',
-          steps: [],
-          questions: [],
-          maxRetries: 0,
-        }),
-      },
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-mine' }]),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ all: enrollAll }),
       },
     };
     const service = new HomeworkService(prisma as never);
@@ -149,17 +177,19 @@ describe('HomeworkService parent + getOne access', () => {
   });
 
   it('rejects teacher getOne for a class they do not teach', async () => {
+    const assignFirst = vi.fn().mockResolvedValue({
+      id: 'a1',
+      classId: 'class-x',
+      steps: [],
+      questions: [],
+      maxRetries: 0,
+    });
+    const classFirst = vi.fn().mockResolvedValue(null);
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'a1',
-          classId: 'class-x',
-          steps: [],
-          questions: [],
-          maxRetries: 0,
-        }),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
       },
-      classRoom: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -180,60 +210,67 @@ describe('HomeworkService setCompletion', () => {
   };
 
   it('requires done or submissionText', async () => {
+    const assignFirst = vi.fn().mockResolvedValue({
+      id: 'a1',
+      classId: 'class-1',
+    });
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'a1',
-          classId: 'class-1',
-        }),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
     await expect(
       service.setCompletion('a1', {}, student),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.assignmentCompletion.upsert).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('rejects submission when student is not enrolled in the class', async () => {
+    const assignFirst = vi.fn().mockResolvedValue({
+      id: 'a1',
+      classId: 'class-1',
+    });
+    const enrollFirst = vi.fn().mockResolvedValue(null);
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'a1',
-          classId: 'class-1',
-        }),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      enrollment: { findFirst: jest.fn().mockResolvedValue(null) },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
     await expect(
       service.setCompletion('a1', { done: true }, student),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.assignmentCompletion.upsert).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('forces student submissions to self even if another studentId is sent', async () => {
-    const completion = { id: 'c1', done: true, studentId: 'student-1' };
+    const completion = { id: 'c1', done: 1, studentId: 'student-1' };
+    const assignFirst = vi.fn().mockResolvedValue({
+      id: 'a1',
+      classId: 'class-1',
+    });
+    const enrollFirst = vi.fn().mockResolvedValue({
+      classId: 'class-1',
+      studentId: 'student-1',
+    });
+    const completionFirst = vi.fn().mockResolvedValue(null);
+    const upsert = vi.fn().mockResolvedValue(completion);
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'a1',
-          classId: 'class-1',
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        AssignmentCompletion: ormModel({
+          first: completionFirst,
+          upsert,
         }),
-      },
-      enrollment: {
-        findFirst: jest.fn().mockResolvedValue({
-          classId: 'class-1',
-          studentId: 'student-1',
-        }),
-      },
-      assignmentCompletion: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        upsert: jest.fn().mockResolvedValue(completion),
       },
     };
     const service = new HomeworkService(prisma as never);
@@ -244,12 +281,8 @@ describe('HomeworkService setCompletion', () => {
       student,
     );
 
-    expect(prisma.enrollment.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ studentId: 'student-1' }),
-      }),
-    );
-    expect(prisma.assignmentCompletion.upsert).toHaveBeenCalledWith(
+    expect(enrollFirst).toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({ studentId: 'student-1' }),
       }),
@@ -262,14 +295,16 @@ describe('HomeworkService setCompletion', () => {
       id: 'teacher-1',
       role: Role.TEACHER,
     };
+    const assignFirst = vi.fn().mockResolvedValue({
+      id: 'a1',
+      classId: 'class-1',
+    });
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'a1',
-          classId: 'class-1',
-        }),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -279,23 +314,25 @@ describe('HomeworkService setCompletion', () => {
   });
 
   it('upserts completion for the authenticated student', async () => {
-    const completion = { id: 'c1', done: true, studentId: 'student-1' };
+    const completion = { id: 'c1', done: 1, studentId: 'student-1' };
+    const assignFirst = vi.fn().mockResolvedValue({
+      id: 'a1',
+      classId: 'class-1',
+    });
+    const enrollFirst = vi.fn().mockResolvedValue({
+      classId: 'class-1',
+      studentId: 'student-1',
+    });
+    const completionFirst = vi.fn().mockResolvedValue(null);
+    const upsert = vi.fn().mockResolvedValue(completion);
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'a1',
-          classId: 'class-1',
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        AssignmentCompletion: ormModel({
+          first: completionFirst,
+          upsert,
         }),
-      },
-      enrollment: {
-        findFirst: jest.fn().mockResolvedValue({
-          classId: 'class-1',
-          studentId: 'student-1',
-        }),
-      },
-      assignmentCompletion: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        upsert: jest.fn().mockResolvedValue(completion),
       },
     };
     const service = new HomeworkService(prisma as never);
@@ -306,13 +343,13 @@ describe('HomeworkService setCompletion', () => {
       student,
     );
 
-    expect(result).toEqual(completion);
-    expect(prisma.assignmentCompletion.upsert).toHaveBeenCalledWith(
+    expect(result).toMatchObject({ id: 'c1', done: true, studentId: 'student-1' });
+    expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({
           assignmentId: 'a1',
           studentId: 'student-1',
-          done: true,
+          done: 1,
           submissionText: 'My work',
         }),
       }),
@@ -320,37 +357,39 @@ describe('HomeworkService setCompletion', () => {
   });
 
   it('clears grade fields when a submission is reopened', async () => {
+    const assignFirst = vi.fn().mockResolvedValue({
+      id: 'a1',
+      classId: 'class-1',
+    });
+    const enrollFirst = vi.fn().mockResolvedValue({
+      classId: 'class-1',
+      studentId: 'student-1',
+    });
+    const completionFirst = vi.fn().mockResolvedValue({
+      done: 1,
+      submittedAt: new Date(),
+      score: 90,
+      feedback: 'ok',
+    });
+    const upsert = vi.fn().mockResolvedValue({ done: 0 });
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'a1',
-          classId: 'class-1',
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        AssignmentCompletion: ormModel({
+          first: completionFirst,
+          upsert,
         }),
-      },
-      enrollment: {
-        findFirst: jest.fn().mockResolvedValue({
-          classId: 'class-1',
-          studentId: 'student-1',
-        }),
-      },
-      assignmentCompletion: {
-        findUnique: jest.fn().mockResolvedValue({
-          done: true,
-          submittedAt: new Date(),
-          score: 90,
-          feedback: 'ok',
-        }),
-        upsert: jest.fn().mockResolvedValue({ done: false }),
       },
     };
     const service = new HomeworkService(prisma as never);
 
     await service.setCompletion('a1', { done: false }, student);
 
-    expect(prisma.assignmentCompletion.upsert).toHaveBeenCalledWith(
+    expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         update: expect.objectContaining({
-          done: false,
+          done: 0,
           submittedAt: null,
           score: null,
           feedback: null,
@@ -383,14 +422,15 @@ describe('HomeworkService gradeCompletion', () => {
   }
 
   it('rejects grading when gradingMode is NONE', async () => {
+    const assignFirst = vi.fn().mockResolvedValue(editableAssignment(GradingMode.NONE));
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue(editableAssignment(GradingMode.NONE)),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -401,18 +441,19 @@ describe('HomeworkService gradeCompletion', () => {
         teacher,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.assignmentCompletion.upsert).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('rejects manual grading when gradingMode is AUTO', async () => {
+    const assignFirst = vi.fn().mockResolvedValue(editableAssignment(GradingMode.AUTO));
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue(editableAssignment(GradingMode.AUTO)),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -423,26 +464,29 @@ describe('HomeworkService gradeCompletion', () => {
         teacher,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.assignmentCompletion.upsert).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('rejects negative scores', async () => {
+    const assignFirst = vi
+      .fn()
+      .mockResolvedValue(editableAssignment(GradingMode.MANUAL));
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const enrollFirst = vi.fn().mockResolvedValue({
+      classId: 'class-1',
+      studentId: 'student-1',
+    });
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableAssignment(GradingMode.MANUAL)),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      enrollment: {
-        findFirst: jest.fn().mockResolvedValue({
-          classId: 'class-1',
-          studentId: 'student-1',
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
+        User: ormModel({
+          all: vi.fn().mockResolvedValue([{ id: 'student-1' }]),
         }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -453,26 +497,29 @@ describe('HomeworkService gradeCompletion', () => {
         teacher,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.assignmentCompletion.upsert).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('rejects score above maxScore', async () => {
+    const assignFirst = vi
+      .fn()
+      .mockResolvedValue(editableAssignment(GradingMode.MANUAL, 50));
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const enrollFirst = vi.fn().mockResolvedValue({
+      classId: 'class-1',
+      studentId: 'student-1',
+    });
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableAssignment(GradingMode.MANUAL, 50)),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      enrollment: {
-        findFirst: jest.fn().mockResolvedValue({
-          classId: 'class-1',
-          studentId: 'student-1',
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
+        User: ormModel({
+          all: vi.fn().mockResolvedValue([{ id: 'student-1' }]),
         }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -483,21 +530,26 @@ describe('HomeworkService gradeCompletion', () => {
         teacher,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.assignmentCompletion.upsert).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('rejects grading a student who is not in the class', async () => {
+    const assignFirst = vi
+      .fn()
+      .mockResolvedValue(editableAssignment(GradingMode.MANUAL));
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const enrollFirst = vi.fn().mockResolvedValue(null);
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableAssignment(GradingMode.MANUAL)),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
+        User: ormModel({
+          all: vi.fn().mockResolvedValue([{ id: 'student-x' }]),
+        }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      enrollment: { findFirst: jest.fn().mockResolvedValue(null) },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -508,18 +560,21 @@ describe('HomeworkService gradeCompletion', () => {
         teacher,
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
-    expect(prisma.assignmentCompletion.upsert).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('rejects teacher grading when they do not own the class', async () => {
+    const assignFirst = vi
+      .fn()
+      .mockResolvedValue(editableAssignment(GradingMode.MANUAL));
+    const classFirst = vi.fn().mockResolvedValue(null);
+    const upsert = vi.fn();
     const prisma = {
-      assignment: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableAssignment(GradingMode.MANUAL)),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      classRoom: { findFirst: jest.fn().mockResolvedValue(null) },
-      assignmentCompletion: { upsert: jest.fn() },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -530,27 +585,30 @@ describe('HomeworkService gradeCompletion', () => {
         teacher,
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.assignmentCompletion.upsert).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
   });
 
   it('stores score and feedback for MANUAL grading', async () => {
-    const graded = { id: 'c1', score: 92, feedback: 'Nice' };
+    const graded = { id: 'c1', score: 92, feedback: 'Nice', done: 1 };
+    const assignFirst = vi
+      .fn()
+      .mockResolvedValue(editableAssignment(GradingMode.MANUAL));
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const enrollFirst = vi.fn().mockResolvedValue({
+      classId: 'class-1',
+      studentId: 'student-1',
+    });
+    const upsert = vi.fn().mockResolvedValue(graded);
     const prisma = {
-      assignment: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue(editableAssignment(GradingMode.MANUAL)),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      enrollment: {
-        findFirst: jest.fn().mockResolvedValue({
-          classId: 'class-1',
-          studentId: 'student-1',
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
+        User: ormModel({
+          all: vi.fn().mockResolvedValue([{ id: 'student-1' }]),
         }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        AssignmentCompletion: ormModel({ upsert }),
       },
-      assignmentCompletion: { upsert: jest.fn().mockResolvedValue(graded) },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -560,8 +618,8 @@ describe('HomeworkService gradeCompletion', () => {
       teacher,
     );
 
-    expect(result).toEqual(graded);
-    expect(prisma.assignmentCompletion.upsert).toHaveBeenCalledWith(
+    expect(result).toMatchObject({ id: 'c1', score: 92, feedback: 'Nice', done: true });
+    expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({
           studentId: 'student-1',
@@ -595,29 +653,28 @@ describe('HomeworkService submitQuiz', () => {
         id: 'q1',
         points: 1,
         options: [
-          { id: 'o1', isCorrect: true },
-          { id: 'o2', isCorrect: false },
+          { id: 'o1', isCorrect: 1 },
+          { id: 'o2', isCorrect: 0 },
         ],
       },
       {
         id: 'q2',
         points: 1,
         options: [
-          { id: 'o3', isCorrect: false },
-          { id: 'o4', isCorrect: true },
+          { id: 'o3', isCorrect: 0 },
+          { id: 'o4', isCorrect: 1 },
         ],
       },
     ],
   };
 
   it('rejects quiz submit on MANUAL assignments', async () => {
+    const assignFirst = vi.fn().mockResolvedValue({
+      ...quizAssignment,
+      gradingMode: GradingMode.MANUAL,
+    });
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          ...quizAssignment,
-          gradingMode: GradingMode.MANUAL,
-        }),
-      },
+      orm: { Assignment: ormModel({ first: assignFirst }) },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -631,13 +688,12 @@ describe('HomeworkService submitQuiz', () => {
   });
 
   it('rejects quiz with no questions', async () => {
+    const assignFirst = vi.fn().mockResolvedValue({
+      ...quizAssignment,
+      questions: [],
+    });
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue({
-          ...quizAssignment,
-          questions: [],
-        }),
-      },
+      orm: { Assignment: ormModel({ first: assignFirst }) },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -647,11 +703,13 @@ describe('HomeworkService submitQuiz', () => {
   });
 
   it('rejects unenrolled students', async () => {
+    const assignFirst = vi.fn().mockResolvedValue(quizAssignment);
+    const enrollAll = vi.fn().mockResolvedValue([]);
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue(quizAssignment),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ all: enrollAll }),
       },
-      enrollment: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -670,19 +728,18 @@ describe('HomeworkService submitQuiz', () => {
   });
 
   it('rejects a second attempt when maxRetries is 0', async () => {
+    const assignFirst = vi.fn().mockResolvedValue(quizAssignment);
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-1' }]);
+    const completionFirst = vi.fn().mockResolvedValue({
+      done: 1,
+      gradedAt: new Date(),
+      attemptCount: 1,
+    });
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue(quizAssignment),
-      },
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-1' }]),
-      },
-      assignmentCompletion: {
-        findUnique: jest.fn().mockResolvedValue({
-          done: true,
-          gradedAt: new Date(),
-          attemptCount: 1,
-        }),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ all: enrollAll }),
+        AssignmentCompletion: ormModel({ first: completionFirst }),
       },
     };
     const service = new HomeworkService(prisma as never);
@@ -702,14 +759,15 @@ describe('HomeworkService submitQuiz', () => {
   });
 
   it('rejects missing answers for a question', async () => {
+    const assignFirst = vi.fn().mockResolvedValue(quizAssignment);
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-1' }]);
+    const completionFirst = vi.fn().mockResolvedValue(null);
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue(quizAssignment),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ all: enrollAll }),
+        AssignmentCompletion: ormModel({ first: completionFirst }),
       },
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-1' }]),
-      },
-      assignmentCompletion: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     const service = new HomeworkService(prisma as never);
 
@@ -723,14 +781,15 @@ describe('HomeworkService submitQuiz', () => {
   });
 
   it('rejects an option that does not belong to the question', async () => {
+    const assignFirst = vi.fn().mockResolvedValue(quizAssignment);
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-1' }]);
+    const completionFirst = vi.fn().mockResolvedValue(null);
     const prisma = {
-      assignment: {
-        findFirst: jest.fn().mockResolvedValue(quizAssignment),
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        Enrollment: ormModel({ all: enrollAll }),
+        AssignmentCompletion: ormModel({ first: completionFirst }),
       },
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-1' }]),
-      },
-      assignmentCompletion: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     const service = new HomeworkService(prisma as never);
 

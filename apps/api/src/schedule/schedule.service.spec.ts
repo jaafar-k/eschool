@@ -1,11 +1,38 @@
+vi.mock('../prisma/query-helpers.js', () => ({
+  classIdsForSchool: vi.fn(async () => ['class-1', 'class-mine', 'class-x', 'class-other']),
+  classIdsOwnedByTeacher: vi.fn(async () => ['class-1']),
+}));
+
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { Role, ScheduleSessionKind } from '@prisma/client';
-import { ScheduleService } from './schedule.service';
-import { AuthUser } from '../common/decorators';
+import { Role, ScheduleSessionKind } from '../prisma/enums.js';
+import { ScheduleService } from './schedule.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+function makeChain(terminals: Record<string, unknown> = {}) {
+  const chain: Record<string, unknown> = {};
+  const self = () => chain;
+  for (const m of [
+    'where',
+    'include',
+    'select',
+    'orderBy',
+    'limit',
+    'groupBy',
+  ]) {
+    chain[m] = vi.fn(self);
+  }
+  chain.first = vi.fn().mockResolvedValue(null);
+  chain.all = vi.fn().mockResolvedValue([]);
+  chain.create = vi.fn().mockResolvedValue({});
+  chain.update = vi.fn().mockResolvedValue({});
+  chain.updateAndCount = vi.fn().mockResolvedValue(0);
+  Object.assign(chain, terminals);
+  return chain;
+}
 
 describe('ScheduleService create validation', () => {
   const admin: AuthUser = {
@@ -22,12 +49,11 @@ describe('ScheduleService create validation', () => {
   }
 
   it('rejects sessions where end is not after start', async () => {
-    const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      scheduleSession: { create: jest.fn() },
-    };
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'class-1' }),
+    });
+    const scheduleSession = makeChain({ create: vi.fn() });
+    const prisma = { orm: { ClassRoom: classRoom, ScheduleSession: scheduleSession } };
     const service = makeService(prisma);
 
     await expect(
@@ -43,15 +69,16 @@ describe('ScheduleService create validation', () => {
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
 
-    expect(prisma.scheduleSession.create).not.toHaveBeenCalled();
+    expect(scheduleSession.create).not.toHaveBeenCalled();
   });
 
   it('rejects teacher creating a session on a class they do not own', async () => {
     const teacher: AuthUser = { ...admin, id: 't1', role: Role.TEACHER };
-    const prisma = {
-      classRoom: { findFirst: jest.fn().mockResolvedValue(null) },
-      scheduleSession: { create: jest.fn() },
-    };
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue(null),
+    });
+    const scheduleSession = makeChain({ create: vi.fn() });
+    const prisma = { orm: { ClassRoom: classRoom, ScheduleSession: scheduleSession } };
     const service = makeService(prisma);
 
     await expect(
@@ -67,19 +94,19 @@ describe('ScheduleService create validation', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.scheduleSession.create).not.toHaveBeenCalled();
+    expect(scheduleSession.create).not.toHaveBeenCalled();
   });
 
   it('creates a lesson when class is editable and range is valid', async () => {
     const created = { id: 'sess-1', title: 'Math' };
-    const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      scheduleSession: {
-        create: jest.fn().mockResolvedValue(created),
-      },
-    };
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'class-1' }),
+    });
+    const scheduleSession = makeChain({
+      create: vi.fn().mockResolvedValue(created),
+      first: vi.fn().mockResolvedValue(created),
+    });
+    const prisma = { orm: { ClassRoom: classRoom, ScheduleSession: scheduleSession } };
     const service = makeService(prisma);
 
     const result = await service.create(
@@ -95,25 +122,22 @@ describe('ScheduleService create validation', () => {
     );
 
     expect(result).toEqual(created);
-    expect(prisma.scheduleSession.create).toHaveBeenCalledWith(
+    expect(scheduleSession.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          classId: 'class-1',
-          kind: ScheduleSessionKind.LESSON,
-          title: 'Math',
-          subject: 'Math',
-        }),
+        classId: 'class-1',
+        kind: ScheduleSessionKind.LESSON,
+        title: 'Math',
+        subject: 'Math',
       }),
     );
   });
 
   it('rejects lesson create with empty subject', async () => {
-    const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      scheduleSession: { create: jest.fn() },
-    };
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'class-1' }),
+    });
+    const scheduleSession = makeChain({ create: vi.fn() });
+    const prisma = { orm: { ClassRoom: classRoom, ScheduleSession: scheduleSession } };
     const service = makeService(prisma);
 
     await expect(
@@ -128,16 +152,21 @@ describe('ScheduleService create validation', () => {
         admin,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.scheduleSession.create).not.toHaveBeenCalled();
+    expect(scheduleSession.create).not.toHaveBeenCalled();
   });
 
   it('rejects linking a course that is not on the class', async () => {
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'class-1' }),
+    });
+    const course = makeChain({ first: vi.fn().mockResolvedValue(null) });
+    const scheduleSession = makeChain({ create: vi.fn() });
     const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
+      orm: {
+        ClassRoom: classRoom,
+        Course: course,
+        ScheduleSession: scheduleSession,
       },
-      course: { findFirst: jest.fn().mockResolvedValue(null) },
-      scheduleSession: { create: jest.fn() },
     };
     const service = makeService(prisma);
 
@@ -154,17 +183,19 @@ describe('ScheduleService create validation', () => {
         admin,
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.scheduleSession.create).not.toHaveBeenCalled();
+    expect(scheduleSession.create).not.toHaveBeenCalled();
   });
 
   it('allows breaks without a subject', async () => {
     const created = { id: 'break-1', kind: ScheduleSessionKind.BREAK };
-    const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      scheduleSession: { create: jest.fn().mockResolvedValue(created) },
-    };
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'class-1' }),
+    });
+    const scheduleSession = makeChain({
+      create: vi.fn().mockResolvedValue(created),
+      first: vi.fn().mockResolvedValue(created),
+    });
+    const prisma = { orm: { ClassRoom: classRoom, ScheduleSession: scheduleSession } };
     const service = makeService(prisma);
 
     await service.create(
@@ -178,40 +209,39 @@ describe('ScheduleService create validation', () => {
       admin,
     );
 
-    expect(prisma.scheduleSession.create).toHaveBeenCalledWith(
+    expect(scheduleSession.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          kind: ScheduleSessionKind.BREAK,
-          subject: '',
-          courseId: null,
-        }),
+        kind: ScheduleSessionKind.BREAK,
+        subject: '',
+        courseId: null,
       }),
     );
   });
 
   it('rejects clearing subject when updating a lesson', async () => {
+    const scheduleSession = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'sess-1',
+        classId: 'class-1',
+        kind: ScheduleSessionKind.LESSON,
+        subject: 'Math',
+        startsAt: new Date('2026-10-06T10:00:00.000Z'),
+        endsAt: new Date('2026-10-06T11:00:00.000Z'),
+      }),
+      update: vi.fn(),
+    });
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'class-1' }),
+    });
     const prisma = {
-      scheduleSession: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'sess-1',
-          classId: 'class-1',
-          kind: ScheduleSessionKind.LESSON,
-          subject: 'Math',
-          startsAt: new Date('2026-10-06T10:00:00.000Z'),
-          endsAt: new Date('2026-10-06T11:00:00.000Z'),
-        }),
-        update: jest.fn(),
-      },
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
+      orm: { ScheduleSession: scheduleSession, ClassRoom: classRoom },
     };
     const service = makeService(prisma);
 
     await expect(
       service.update('sess-1', { subject: '  ' }, admin),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.scheduleSession.update).not.toHaveBeenCalled();
+    expect(scheduleSession.update).not.toHaveBeenCalled();
   });
 });
 
@@ -226,12 +256,13 @@ describe('ScheduleService holiday scoping', () => {
   };
 
   it('blocks teachers from creating school-wide holidays', async () => {
+    const classRoom = makeChain();
+    const scheduleHoliday = makeChain({
+      first: vi.fn(),
+      create: vi.fn(),
+    });
     const prisma = {
-      classRoom: { findFirst: jest.fn() },
-      scheduleHoliday: {
-        findFirst: jest.fn(),
-        create: jest.fn(),
-      },
+      orm: { ClassRoom: classRoom, ScheduleHoliday: scheduleHoliday },
     };
     const service = new ScheduleService(prisma as never);
 
@@ -242,19 +273,23 @@ describe('ScheduleService holiday scoping', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.scheduleHoliday.create).not.toHaveBeenCalled();
+    expect(scheduleHoliday.create).not.toHaveBeenCalled();
   });
 
   it('allows teachers to create a holiday for a class they own', async () => {
     const created = { id: 'hol-1', name: 'Field trip' };
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'class-1' }),
+    });
+    const scheduleHoliday = makeChain({
+      first: vi
+        .fn()
+        .mockResolvedValueOnce(null) // duplicate check
+        .mockResolvedValue(created), // requireHoliday refetch
+      create: vi.fn().mockResolvedValue(created),
+    });
     const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'class-1' }),
-      },
-      scheduleHoliday: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue(created),
-      },
+      orm: { ClassRoom: classRoom, ScheduleHoliday: scheduleHoliday },
     };
     const service = new ScheduleService(prisma as never);
 
@@ -264,13 +299,11 @@ describe('ScheduleService holiday scoping', () => {
     );
 
     expect(result).toEqual(created);
-    expect(prisma.scheduleHoliday.create).toHaveBeenCalledWith(
+    expect(scheduleHoliday.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          schoolId: 'school-a',
-          classId: 'class-1',
-          name: 'Field trip',
-        }),
+        schoolId: 'school-a',
+        classId: 'class-1',
+        name: 'Field trip',
       }),
     );
   });
@@ -281,18 +314,17 @@ describe('ScheduleService holiday scoping', () => {
       id: 'admin-1',
       role: Role.ADMIN,
     };
-    const prisma = {
-      scheduleHoliday: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'existing' }),
-        create: jest.fn(),
-      },
-    };
+    const scheduleHoliday = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'existing' }),
+      create: vi.fn(),
+    });
+    const prisma = { orm: { ScheduleHoliday: scheduleHoliday } };
     const service = new ScheduleService(prisma as never);
 
     await expect(
       service.createHoliday({ date: '2026-12-25', name: 'Holiday' }, admin),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(prisma.scheduleHoliday.create).not.toHaveBeenCalled();
+    expect(scheduleHoliday.create).not.toHaveBeenCalled();
   });
 
   it('rejects invalid holiday dates', async () => {
@@ -301,9 +333,11 @@ describe('ScheduleService holiday scoping', () => {
       id: 'admin-1',
       role: Role.ADMIN,
     };
-    const prisma = {
-      scheduleHoliday: { findFirst: jest.fn(), create: jest.fn() },
-    };
+    const scheduleHoliday = makeChain({
+      first: vi.fn(),
+      create: vi.fn(),
+    });
+    const prisma = { orm: { ScheduleHoliday: scheduleHoliday } };
     const service = new ScheduleService(prisma as never);
 
     await expect(
@@ -333,36 +367,40 @@ describe('ScheduleService read scoping', () => {
   };
 
   it('requires childId for parent schedule list', async () => {
-    const service = new ScheduleService({} as never);
+    const service = new ScheduleService({ orm: {} } as never);
     await expect(service.list({} as never, parent)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });
 
   it('rejects student list filter for a foreign classId', async () => {
+    const enrollment = makeChain({
+      all: vi.fn().mockResolvedValue([{ classId: 'class-mine' }]),
+    });
+    const scheduleSession = makeChain({ all: vi.fn() });
     const prisma = {
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-mine' }]),
-      },
-      scheduleSession: { findMany: jest.fn() },
+      orm: { Enrollment: enrollment, ScheduleSession: scheduleSession },
     };
     const service = new ScheduleService(prisma as never);
 
     await expect(
       service.list({ classId: 'class-other' } as never, student),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.scheduleSession.findMany).not.toHaveBeenCalled();
+    expect(scheduleSession.all).not.toHaveBeenCalled();
   });
 
   it('rejects student getOne when not enrolled', async () => {
+    const scheduleSession = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'sess-1',
+        classId: 'class-x',
+      }),
+    });
+    const enrollment = makeChain({
+      first: vi.fn().mockResolvedValue(null),
+    });
     const prisma = {
-      scheduleSession: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'sess-1',
-          classId: 'class-x',
-        }),
-      },
-      enrollment: { findUnique: jest.fn().mockResolvedValue(null) },
+      orm: { ScheduleSession: scheduleSession, Enrollment: enrollment },
     };
     const service = new ScheduleService(prisma as never);
 
@@ -372,14 +410,17 @@ describe('ScheduleService read scoping', () => {
   });
 
   it('rejects teacher getOne for a class they do not own', async () => {
+    const scheduleSession = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'sess-1',
+        classId: 'class-x',
+      }),
+    });
+    const classRoom = makeChain({
+      first: vi.fn().mockResolvedValue(null),
+    });
     const prisma = {
-      scheduleSession: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'sess-1',
-          classId: 'class-x',
-        }),
-      },
-      classRoom: { findFirst: jest.fn().mockResolvedValue(null) },
+      orm: { ScheduleSession: scheduleSession, ClassRoom: classRoom },
     };
     const service = new ScheduleService(prisma as never);
 
@@ -389,9 +430,12 @@ describe('ScheduleService read scoping', () => {
   });
 
   it('rejects holiday list classId for unenrolled students', async () => {
+    const enrollment = makeChain({
+      first: vi.fn().mockResolvedValue(null),
+    });
+    const scheduleHoliday = makeChain({ all: vi.fn() });
     const prisma = {
-      enrollment: { findUnique: jest.fn().mockResolvedValue(null) },
-      scheduleHoliday: { findMany: jest.fn() },
+      orm: { Enrollment: enrollment, ScheduleHoliday: scheduleHoliday },
     };
     const service = new ScheduleService(prisma as never);
 
@@ -401,6 +445,6 @@ describe('ScheduleService read scoping', () => {
         student,
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.scheduleHoliday.findMany).not.toHaveBeenCalled();
+    expect(scheduleHoliday.all).not.toHaveBeenCalled();
   });
 });

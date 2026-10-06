@@ -14,10 +14,10 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Role } from '@prisma/client';
+import { Role } from '../prisma/enums.js';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
-import { ClassesService } from './classes.service';
+import { ClassesService } from './classes.service.js';
 import {
   CreateClassDto,
   CreateClassGroupDto,
@@ -25,11 +25,11 @@ import {
   ParentLinkDto,
   UpdateClassDto,
   UpdateClassGroupDto,
-} from './dto';
-import { BulkIdsDto } from '../common/bulk-ids.dto';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+} from './dto.js';
+import { BulkIdsDto } from '../common/bulk-ids.dto.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 
 @Controller('classes')
 @UseGuards(JwtAuthGuard, RolesGuard)

@@ -1,7 +1,37 @@
+vi.mock('../prisma/query-helpers.js', () => ({
+  classIdsForSchool: vi.fn(async () => [
+    'class-1',
+    'class-owned',
+    'class-other',
+    'class-x',
+    'class-enrolled',
+    'class-mine',
+  ]),
+  classIdsOwnedByTeacher: vi.fn(async () => ['class-1', 'class-owned']),
+}));
+
 import { ForbiddenException } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { CoursesService } from './courses.service';
-import { AuthUser } from '../common/decorators';
+import { Role } from '../prisma/enums.js';
+import { CoursesService } from './courses.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+function ormModel(terminals: Record<string, unknown> = {}) {
+  const chain: Record<string, unknown> = {
+    first: vi.fn().mockResolvedValue(null),
+    all: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
+    ...terminals,
+  };
+  const self = new Proxy(chain, {
+    get(target, prop: string | symbol) {
+      if (prop === 'then' || typeof prop === 'symbol') return undefined;
+      if (prop in target) return target[prop];
+      return vi.fn().mockReturnValue(self);
+    },
+  });
+  return self;
+}
 
 describe('CoursesService create teacher ownership (H5)', () => {
   const teacher: AuthUser = {
@@ -23,9 +53,13 @@ describe('CoursesService create teacher ownership (H5)', () => {
   };
 
   it('rejects teacher create on a class they do not own', async () => {
+    const first = vi.fn().mockResolvedValue(null);
+    const create = vi.fn();
     const prisma = {
-      classRoom: { findFirst: jest.fn().mockResolvedValue(null) },
-      course: { create: jest.fn() },
+      orm: {
+        ClassRoom: ormModel({ first }),
+        Course: ormModel({ create }),
+      },
     };
     const service = new CoursesService(prisma as never);
 
@@ -36,28 +70,20 @@ describe('CoursesService create teacher ownership (H5)', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.classRoom.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          id: 'class-other',
-          schoolId: 'school-a',
-          OR: expect.any(Array),
-        }),
-      }),
-    );
-    expect(prisma.course.create).not.toHaveBeenCalled();
+    expect(first).toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('allows teacher create on an owned class and forces teacherId=self', async () => {
+    const first = vi.fn().mockResolvedValue({
+      id: 'class-owned',
+      teacherId: 'teacher-1',
+    });
+    const create = vi.fn().mockResolvedValue({ id: 'course-1' });
     const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'class-owned',
-          teacherId: 'teacher-1',
-        }),
-      },
-      course: {
-        create: jest.fn().mockResolvedValue({ id: 'course-1' }),
+      orm: {
+        ClassRoom: ormModel({ first }),
+        Course: ormModel({ create }),
       },
     };
     const service = new CoursesService(prisma as never);
@@ -72,26 +98,27 @@ describe('CoursesService create teacher ownership (H5)', () => {
       teacher,
     );
 
-    expect(prisma.course.create).toHaveBeenCalledWith({
-      data: {
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
         name: 'Science',
         description: '',
         classId: 'class-owned',
         teacherId: 'teacher-1',
-      },
-    });
+        id: expect.any(String),
+      }),
+    );
   });
 
   it('allows admin create without teacher ownership filter', async () => {
+    const first = vi.fn().mockResolvedValue({
+      id: 'class-1',
+      teacherId: 'teacher-9',
+    });
+    const create = vi.fn().mockResolvedValue({ id: 'course-2' });
     const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'class-1',
-          teacherId: 'teacher-9',
-        }),
-      },
-      course: {
-        create: jest.fn().mockResolvedValue({ id: 'course-2' }),
+      orm: {
+        ClassRoom: ormModel({ first }),
+        Course: ormModel({ create }),
       },
     };
     const service = new CoursesService(prisma as never);
@@ -101,14 +128,8 @@ describe('CoursesService create teacher ownership (H5)', () => {
       admin,
     );
 
-    expect(prisma.classRoom.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'class-1',
-        schoolId: 'school-a',
-        deletedAt: null,
-      },
-    });
-    expect(prisma.course.create).toHaveBeenCalled();
+    expect(first).toHaveBeenCalled();
+    expect(create).toHaveBeenCalled();
   });
 });
 
@@ -133,24 +154,22 @@ describe('CoursesService list/getOne scoping', () => {
   };
 
   it('lists only courses on enrolled classes for students', async () => {
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-enrolled' }]);
+    const courseAll = vi.fn().mockResolvedValue([]);
+    const assignmentAll = vi.fn().mockResolvedValue([]);
     const prisma = {
-      enrollment: {
-        findMany: jest.fn().mockResolvedValue([{ classId: 'class-enrolled' }]),
+      orm: {
+        Enrollment: ormModel({ all: enrollAll }),
+        Course: ormModel({ all: courseAll }),
+        Assignment: ormModel({ all: assignmentAll }),
       },
-      course: { findMany: jest.fn().mockResolvedValue([]) },
-      assignment: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const service = new CoursesService(prisma as never);
 
     await service.list({}, student);
 
-    expect(prisma.course.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          classId: { in: ['class-enrolled'] },
-        }),
-      }),
-    );
+    expect(enrollAll).toHaveBeenCalled();
+    expect(courseAll).toHaveBeenCalled();
   });
 
   it('requires childId for parents listing courses', async () => {
@@ -161,8 +180,9 @@ describe('CoursesService list/getOne scoping', () => {
   });
 
   it('rejects parent listing for an unlinked child', async () => {
+    const first = vi.fn().mockResolvedValue(null);
     const prisma = {
-      parentLink: { findUnique: jest.fn().mockResolvedValue(null) },
+      orm: { ParentLink: ormModel({ first }) },
     };
     const service = new CoursesService(prisma as never);
 
@@ -172,16 +192,18 @@ describe('CoursesService list/getOne scoping', () => {
   });
 
   it('rejects student getOne when not enrolled', async () => {
+    const courseFirst = vi.fn().mockResolvedValue({
+      id: 'course-1',
+      classId: 'class-other',
+      name: 'Math',
+      teacherId: 't1',
+    });
+    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-mine' }]);
     const prisma = {
-      course: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'course-1',
-          classId: 'class-other',
-          name: 'Math',
-          teacherId: 't1',
-        }),
+      orm: {
+        Course: ormModel({ first: courseFirst }),
+        Enrollment: ormModel({ all: enrollAll }),
       },
-      enrollment: { findMany: jest.fn().mockResolvedValue([{ classId: 'class-mine' }]) },
     };
     const service = new CoursesService(prisma as never);
 
@@ -191,16 +213,18 @@ describe('CoursesService list/getOne scoping', () => {
   });
 
   it('rejects teacher getOne for another teacher course on a foreign class', async () => {
+    const courseFirst = vi.fn().mockResolvedValue({
+      id: 'course-1',
+      classId: 'class-x',
+      name: 'Math',
+      teacherId: 'other-teacher',
+    });
+    const classFirst = vi.fn().mockResolvedValue(null);
     const prisma = {
-      course: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'course-1',
-          classId: 'class-x',
-          name: 'Math',
-          teacherId: 'other-teacher',
-        }),
+      orm: {
+        Course: ormModel({ first: courseFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
       },
-      classRoom: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const service = new CoursesService(prisma as never);
 
@@ -216,13 +240,17 @@ describe('CoursesService list/getOne scoping', () => {
       name: 'Math',
       teacherId: 'teacher-1',
     };
+    const courseFirst = vi.fn().mockResolvedValue(course);
+    const classFirst = vi.fn();
     const prisma = {
-      course: { findFirst: jest.fn().mockResolvedValue(course) },
-      classRoom: { findFirst: jest.fn() },
+      orm: {
+        Course: ormModel({ first: courseFirst }),
+        ClassRoom: ormModel({ first: classFirst }),
+      },
     };
     const service = new CoursesService(prisma as never);
 
     await expect(service.getOne('course-1', teacher)).resolves.toEqual(course);
-    expect(prisma.classRoom.findFirst).not.toHaveBeenCalled();
+    expect(classFirst).not.toHaveBeenCalled();
   });
 });

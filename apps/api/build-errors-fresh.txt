@@ -1,0 +1,278 @@
+﻿src/announcements/announcements.service.ts(63,39): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/announcements/announcements.service.ts(190,43): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/attachments/attachments.service.ts(161,8): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "Attachment", { id: string; createdAt: Date; deletedAt: Date | null; uploaderId: string; filename: string; mimeType: string; size: number; storedName: string; targetId: string; targetType: string; uploader: { ...; } | null; }, WithWhereState<...>>'.
+src/attachments/attachments.service.ts(169,30): error TS2345: Argument of type 'string' is not assignable to parameter of type 'AttachmentTargetType'.
+src/attachments/attachments.service.ts(182,32): error TS2345: Argument of type 'DefaultModelRow<Contract, "Attachment", "__unbound__">' is not assignable to parameter of type '{ uploaderId: string; targetType: AttachmentTargetType; targetId: string; }'.
+  Types of property 'targetType' are incompatible.
+    Type 'string' is not assignable to type 'AttachmentTargetType'.
+src/attachments/attachments.service.ts(207,14): error TS18047: 'lesson.chapter' is possibly 'null'.
+src/attachments/attachments.service.ts(251,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/attachments/attachments.service.ts(347,26): error TS18047: 'completion.assignment' is possibly 'null'.
+src/attachments/attachments.service.ts(366,15): error TS18047: 'completion.assignment' is possibly 'null'.
+src/attachments/attachments.service.ts(430,31): error TS2551: Property 'course' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Chapter">'. Did you mean 'courseId'?
+src/attachments/attachments.service.ts(436,7): error TS18047: 'lesson.chapter' is possibly 'null'.
+src/attachments/attachments.service.ts(444,42): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/attendance/attendance.service.ts(119,29): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/attendance/attendance.service.ts(121,51): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/attendance/attendance.service.ts(122,63): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/attendance/attendance.service.ts(132,38): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/attendance/attendance.service.ts(141,43): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/attendance/attendance.service.ts(189,43): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/audit/audit.service.ts(33,9): error TS2769: No overload matches this call.
+  Overload 1 of 2, '(data: CreateInput<Contract, "AuditLog", "__unbound__">, configure?: ((meta: MetaBuilder<"write">) => void) | undefined): Promise<DefaultModelRow<Contract, "AuditLog", "__unbound__">>', gave the following error.
+    Type 'Record<string, unknown> | null' is not assignable to type 'JsonValue | undefined'.
+      Type 'Record<string, unknown>' is not assignable to type 'JsonValue | undefined'.
+        Type 'Record<string, unknown>' is missing the following properties from type 'readonly JsonValue[]': length, concat, join, slice, and 26 more.
+  Overload 2 of 2, '(data: MutationCreateInputWithRelations<Contract, "AuditLog", "__unbound__">, configure?: ((meta: MetaBuilder<"write">) => void) | undefined): Promise<...>', gave the following error.
+    Type 'Record<string, unknown> | null' is not assignable to type 'JsonValue | undefined'.
+      Type 'Record<string, unknown>' is not assignable to type 'JsonValue | undefined'.
+        Type 'Record<string, unknown>' is missing the following properties from type 'readonly JsonValue[]': length, concat, join, slice, and 26 more.
+src/audit/audit.service.ts(60,29): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/audit/audit.service.ts(61,28): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/audit/audit.service.ts(62,25): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/classes/classes.service.ts(170,47): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/classes/classes.service.ts(356,26): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/classes/classes.service.ts(357,27): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/classes/classes.service.ts(358,29): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/classes/classes.service.ts(384,9): error TS18047: 'r.student' is possibly 'null'.
+src/classes/classes.service.ts(385,9): error TS18047: 'r.student' is possibly 'null'.
+src/classes/classes.service.ts(386,9): error TS18047: 'r.student' is possibly 'null'.
+src/classes/classes.service.ts(387,9): error TS18047: 'r.class' is possibly 'null'.
+src/classes/classes.service.ts(388,9): error TS18047: 'r.class' is possibly 'null'.
+src/classes/classes.service.ts(388,32): error TS18047: 'r.class' is possibly 'null'.
+src/classes/classes.service.ts(389,9): error TS18047: 'r.class' is possibly 'null'.
+src/classes/classes.service.ts(469,30): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/classes/classes.service.ts(470,34): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/classes/classes.service.ts(559,39): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/comments/comments.service.ts(71,8): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "Comment", { authorId: string; id: string; body: string; createdAt: Date; updatedAt: Date; targetId: string; targetType: string; hiddenById: string | null; hiddenAt: Date | null; author: { ...; } | null; }, WithWhereState<...>>'.
+src/comments/comments.service.ts(82,32): error TS2345: Argument of type 'string' is not assignable to parameter of type 'CommentTargetType'.
+src/comments/comments.service.ts(88,8): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "Comment", { authorId: string; id: string; body: string; createdAt: Date; updatedAt: Date; targetId: string; targetType: string; hiddenById: string | null; hiddenAt: Date | null; author: { ...; } | null; }, WithWhereState<...>>'.
+src/comments/comments.service.ts(106,34): error TS2345: Argument of type 'string' is not assignable to parameter of type 'CommentTargetType'.
+src/comments/comments.service.ts(127,8): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "Comment", { authorId: string; id: string; body: string; createdAt: Date; updatedAt: Date; targetId: string; targetType: string; hiddenById: string | null; hiddenAt: Date | null; author: { ...; } | null; hiddenBy: { ...; } | null; }, WithWhereState<...>>'.
+src/comments/comments.service.ts(138,25): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/comments/comments.service.ts(165,30): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/comments/comments.service.ts(166,29): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/comments/comments.service.ts(167,26): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/comments/comments.service.ts(183,11): error TS2345: Argument of type 'string' is not assignable to parameter of type 'CommentTargetType'.
+src/comments/comments.service.ts(205,39): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/comments/comments.service.ts(230,17): error TS18047: 'lesson.chapter' is possibly 'null'.
+src/comments/comments.service.ts(230,17): error TS18047: 'lesson.chapter.course' is possibly 'null'.
+src/comments/comments.service.ts(230,49): error TS18047: 'lesson.chapter' is possibly 'null'.
+src/comments/comments.service.ts(238,17): error TS18047: 'ch.course' is possibly 'null'.
+src/comments/comments.service.ts(309,14): error TS18047: 'lesson.chapter' is possibly 'null'.
+src/courses/courses.service.ts(67,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(68,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(70,58): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(74,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(75,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(142,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(283,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(307,42): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(308,32): error TS2551: Property 'class' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Course">'. Did you mean 'classId'?
+src/courses/courses.service.ts(320,42): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/courses/courses.service.ts(321,32): error TS2551: Property 'class' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Course">'. Did you mean 'classId'?
+src/courses/courses.service.ts(340,31): error TS2551: Property 'course' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Chapter">'. Did you mean 'courseId'?
+src/courses/courses.service.ts(341,31): error TS2551: Property 'course' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Chapter">'. Did you mean 'courseId'?
+src/courses/courses.service.ts(358,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(48,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(54,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(60,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(105,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(111,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(115,29): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(117,38): error TS2339: Property 'gte' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(118,38): error TS2339: Property 'lt' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(119,33): error TS2551: Property 'class' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "AttendanceSession">'. Did you mean 'classId'?
+src/dashboard/dashboard.service.ts(125,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(130,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(135,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(140,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(145,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(149,46): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(150,41): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(151,36): error TS2551: Property 'class' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Assignment">'. Did you mean 'classId'?
+src/dashboard/dashboard.service.ts(154,46): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(155,41): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(156,36): error TS2551: Property 'class' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Assignment">'. Did you mean 'classId'?
+src/dashboard/dashboard.service.ts(161,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/dashboard/dashboard.service.ts(211,26): error TS18047: 'r.session' is possibly 'null'.
+src/grades/grades.service.ts(74,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(75,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(137,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(138,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(203,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(204,39): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(208,19): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'void' is not assignable to parameter of type 'Partial<{ classId: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; createdAt: Date | Expression<{ codecId: "sqlite/datetime@1"; nullable: boolean; many?: undefined; }> | null | undefined; ... 8 more ...; semesterId: string | ... 2 more ... | undefined; }>'.
+src/grades/grades.service.ts(236,30): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(237,31): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(239,33): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(240,23): error TS2339: Property 'courses' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "ClassRoom">'.
+src/grades/grades.service.ts(240,37): error TS7006: Parameter 'c' implicitly has an 'any' type.
+src/grades/grades.service.ts(249,30): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(250,31): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(261,30): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(262,31): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(268,33): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(269,23): error TS2339: Property 'courses' does not exist on type 'ToOneRelationAccessor<Contract, never, "ClassRoom">'.
+src/grades/grades.service.ts(269,37): error TS7006: Parameter 'c' implicitly has an 'any' type.
+src/grades/grades.service.ts(284,42): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(285,43): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(287,25): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'void' is not assignable to parameter of type 'Partial<{ classId: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; createdAt: Date | Expression<{ codecId: "sqlite/datetime@1"; nullable: boolean; many?: undefined; }> | null | undefined; ... 8 more ...; semesterId: string | ... 2 more ... | undefined; }>'.
+src/grades/grades.service.ts(326,26): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(327,27): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(333,29): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(334,19): error TS2339: Property 'courses' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "ClassRoom">'.
+src/grades/grades.service.ts(334,33): error TS7006: Parameter 'c' implicitly has an 'any' type.
+src/grades/grades.service.ts(353,39): error TS18047: 'c' is possibly 'null'.
+src/grades/grades.service.ts(356,47): error TS18047: 'selected' is possibly 'null'.
+src/grades/grades.service.ts(369,18): error TS18047: 'selected' is possibly 'null'.
+src/grades/grades.service.ts(529,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(530,39): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(540,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(541,39): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(578,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(580,19): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'void' is not assignable to parameter of type 'Partial<{ classId: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; createdAt: Date | Expression<{ codecId: "sqlite/datetime@1"; nullable: boolean; many?: undefined; }> | null | undefined; ... 8 more ...; semesterId: string | ... 2 more ... | undefined; }>'.
+src/grades/grades.service.ts(599,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(600,39): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(627,9): error TS18047: 'r.student' is possibly 'null'.
+src/grades/grades.service.ts(628,9): error TS18047: 'r.class' is possibly 'null'.
+src/grades/grades.service.ts(629,9): error TS18047: 'r.class' is possibly 'null'.
+src/grades/grades.service.ts(629,32): error TS18047: 'r.class' is possibly 'null'.
+src/grades/grades.service.ts(630,9): error TS18047: 'r.class' is possibly 'null'.
+src/grades/grades.service.ts(732,30): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/grades/grades.service.ts(733,34): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(129,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(180,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(183,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(184,16): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'void' is not assignable to parameter of type 'Partial<{ classId: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; createdAt: Date | Expression<{ codecId: "sqlite/datetime@1"; nullable: boolean; many?: undefined; }> | null | undefined; ... 11 more ...; type: string | ... 2 more ... | undefined; }>'.
+src/homework/homework.service.ts(193,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(423,51): error TS2345: Argument of type 'string' is not assignable to parameter of type 'QuizQuestionType'.
+src/homework/homework.service.ts(482,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(614,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(673,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(693,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(750,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(751,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(752,16): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'void' is not assignable to parameter of type 'Partial<{ classId: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; createdAt: Date | Expression<{ codecId: "sqlite/datetime@1"; nullable: boolean; many?: undefined; }> | null | undefined; ... 11 more ...; type: string | ... 2 more ... | undefined; }>'.
+src/homework/homework.service.ts(755,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(756,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(787,42): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(800,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(895,42): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(896,43): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(969,27): error TS2345: Argument of type '{ classId: string; createdAt: Date; deletedAt: Date | null; id: string; title: string; createdById: string; description: string; dueAt: Date; expectedMinutes: number | null; ... 5 more ...; class: { ...; }; }[]' is not assignable to parameter of type '{ completions?: { done: number; }[] | undefined; }[]'.
+  Type '{ classId: string; createdAt: Date; deletedAt: Date | null; id: string; title: string; createdById: string; description: string; dueAt: Date; expectedMinutes: number | null; ... 5 more ...; class: { ...; }; }' has no properties in common with type '{ completions?: { done: number; }[] | undefined; }'.
+src/homework/homework.service.ts(970,24): error TS2345: Argument of type '{ classId: string; createdAt: Date; deletedAt: Date | null; id: string; title: string; createdById: string; description: string; dueAt: Date; expectedMinutes: number | null; ... 5 more ...; class: { ...; }; }[]' is not assignable to parameter of type '{ completions?: { done: number; }[] | undefined; }[]'.
+  Type '{ classId: string; createdAt: Date; deletedAt: Date | null; id: string; title: string; createdById: string; description: string; dueAt: Date; expectedMinutes: number | null; ... 5 more ...; class: { ...; }; }' has no properties in common with type '{ completions?: { done: number; }[] | undefined; }'.
+src/homework/homework.service.ts(973,27): error TS2345: Argument of type '{ classId: string; createdAt: Date; deletedAt: Date | null; id: string; title: string; createdById: string; description: string; dueAt: Date; expectedMinutes: number | null; ... 5 more ...; class: { ...; }; }[]' is not assignable to parameter of type '{ completions?: { done: number; }[] | undefined; }[]'.
+  Type '{ classId: string; createdAt: Date; deletedAt: Date | null; id: string; title: string; createdById: string; description: string; dueAt: Date; expectedMinutes: number | null; ... 5 more ...; class: { ...; }; }' has no properties in common with type '{ completions?: { done: number; }[] | undefined; }'.
+src/homework/homework.service.ts(974,24): error TS2345: Argument of type '{ classId: string; createdAt: Date; deletedAt: Date | null; id: string; title: string; createdById: string; description: string; dueAt: Date; expectedMinutes: number | null; ... 5 more ...; class: { ...; }; }[]' is not assignable to parameter of type '{ completions?: { done: number; }[] | undefined; }[]'.
+  Type '{ classId: string; createdAt: Date; deletedAt: Date | null; id: string; title: string; createdById: string; description: string; dueAt: Date; expectedMinutes: number | null; ... 5 more ...; class: { ...; }; }' has no properties in common with type '{ completions?: { done: number; }[] | undefined; }'.
+src/homework/homework.service.ts(1023,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(1041,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/homework/homework.service.ts(1116,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/messages/messages.service.ts(102,16): error TS18047: 'e.student' is possibly 'null'.
+src/messages/messages.service.ts(102,30): error TS2345: Argument of type '{ reason: string; id?: string | undefined; email?: string | undefined; firstName?: string | undefined; lastName?: string | undefined; role?: string | undefined; }' is not assignable to parameter of type 'ContactUser'.
+  Types of property 'id' are incompatible.
+    Type 'string | undefined' is not assignable to type 'string'.
+      Type 'undefined' is not assignable to type 'string'.
+src/messages/messages.service.ts(106,34): error TS2345: Argument of type '{ reason: string; id: string; email: string; firstName: string; lastName: string; role: string; }' is not assignable to parameter of type 'ContactUser'.
+  Types of property 'role' are incompatible.
+    Type 'string' is not assignable to type 'Role'.
+src/messages/messages.service.ts(109,35): error TS18047: 'course.teacher' is possibly 'null'.
+src/messages/messages.service.ts(110,18): error TS18047: 'course.teacher' is possibly 'null'.
+src/messages/messages.service.ts(110,37): error TS2345: Argument of type '{ reason: string; id?: string | undefined; email?: string | undefined; firstName?: string | undefined; lastName?: string | undefined; role?: string | undefined; }' is not assignable to parameter of type 'ContactUser'.
+  Types of property 'id' are incompatible.
+    Type 'string | undefined' is not assignable to type 'string'.
+      Type 'undefined' is not assignable to type 'string'.
+src/messages/messages.service.ts(143,18): error TS18047: 'e.student' is possibly 'null'.
+src/messages/messages.service.ts(143,32): error TS2345: Argument of type '{ reason: string; id?: string | undefined; email?: string | undefined; firstName?: string | undefined; lastName?: string | undefined; role?: string | undefined; }' is not assignable to parameter of type 'ContactUser'.
+  Types of property 'id' are incompatible.
+    Type 'string | undefined' is not assignable to type 'string'.
+      Type 'undefined' is not assignable to type 'string'.
+src/messages/messages.service.ts(309,8): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "Message", { id: string; body: string; createdAt: Date; hiddenById: string | null; hiddenAt: Date | null; conversationId: string; senderId: string; readAt: Date | null; sender: { ...; } | null; }, WithWhereState<...>>'.
+src/messages/messages.service.ts(331,31): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/messages/messages.service.ts(354,30): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/messages/messages.service.ts(355,29): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/messages/messages.service.ts(356,26): error TS2339: Property 'like' does not exist on type 'Orderable'.
+src/messages/messages.service.ts(357,26): error TS2551: Property 'participantA' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Conversation">'. Did you mean 'participantAId'?
+src/messages/messages.service.ts(358,26): error TS2551: Property 'participantA' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Conversation">'. Did you mean 'participantAId'?
+src/messages/messages.service.ts(359,26): error TS2551: Property 'participantB' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Conversation">'. Did you mean 'participantBId'?
+src/messages/messages.service.ts(360,26): error TS2551: Property 'participantB' does not exist on type 'ToOneRelationAccessor<Contract, "__unbound__", "Conversation">'. Did you mean 'participantBId'?
+src/messages/messages.service.ts(380,26): error TS18047: 'row.conversation' is possibly 'null'.
+src/messages/messages.service.ts(380,26): error TS18047: 'row.conversation.participantA' is possibly 'null'.
+src/messages/messages.service.ts(381,13): error TS18047: 'row.conversation' is possibly 'null'.
+src/messages/messages.service.ts(382,13): error TS18047: 'row.conversation' is possibly 'null'.
+src/messages/messages.service.ts(392,25): error TS18047: 'row.conversation' is possibly 'null'.
+src/messages/messages.service.ts(421,8): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "Message", { id: string; body: string; createdAt: Date; hiddenById: string | null; hiddenAt: Date | null; conversationId: string; senderId: string; readAt: Date | null; sender: { ...; } | null; hiddenBy: { ...; } | null; conversation: { ...; } | null; }, WithWhereState<...>>'.
+src/messages/messages.service.ts(448,45): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(48,17): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'AnyExpression'.
+src/schedule/schedule.service.ts(102,19): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Type '(c: any) => unknown' has no properties in common with type 'Partial<{ id: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; createdAt: Date | Expression<{ codecId: "sqlite/datetime@1"; nullable: boolean; many?: undefined; }> | null | undefined; ... 6 more ...; sectionCode: string | ... 2 more ... | undefined; }>'.
+src/schedule/schedule.service.ts(112,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(113,39): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(212,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(213,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(214,16): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Type '(s: ModelAccessor<Contract, "ScheduleSession", "__unbound__">) => unknown' has no properties in common with type 'Partial<{ id: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; classId: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; ... 8 more ...; startsAt: Date | ... 2 more ... | undefined; }>'.
+src/schedule/schedule.service.ts(217,40): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(218,41): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(223,50): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(230,34): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(230,62): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(232,36): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'AnyExpression'.
+src/schedule/schedule.service.ts(269,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(270,39): error TS2339: Property 'isNull' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(335,42): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "ScheduleSession", { id: string; classId: string; createdAt: Date; deletedAt: Date | null; title: string; subject: string; courseId: string | null; ... 5 more ...; course: { ...; } | null; }, WithWhereState<...>>'.
+src/schedule/schedule.service.ts(369,34): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "ScheduleSession", { id: string; classId: string; createdAt: Date; deletedAt: Date | null; title: string; subject: string; courseId: string | null; ... 5 more ...; course: { ...; } | null; }, WithWhereState<...>>'.
+src/schedule/schedule.service.ts(386,38): error TS2339: Property 'eq' does not exist on type 'Orderable'.
+src/schedule/schedule.service.ts(388,27): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Type '(s: ModelAccessor<Contract, "ScheduleSession", "__unbound__">) => unknown' has no properties in common with type 'Partial<{ id: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; classId: string | Expression<{ codecId: "sqlite/text@1"; nullable: boolean; many?: undefined; }> | null | undefined; ... 8 more ...; startsAt: Date | ... 2 more ... | undefined; }>'.
+src/schedule/schedule.service.ts(489,8): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "ScheduleHoliday", { id: string; classId: string | null; createdAt: Date; deletedAt: Date | null; updatedAt: Date; date: Date; schoolId: string; name: string; class: { ...; } | null; }, WithWhereState<...>>'.
+src/schedule/schedule.service.ts(520,8): error TS2339: Property 'firstOrThrow' does not exist on type 'Collection<Contract, "ScheduleHoliday", { id: string; classId: string | null; createdAt: Date; deletedAt: Date | null; updatedAt: Date; date: Date; schoolId: string; name: string; class: { ...; } | null; }, WithWhereState<...>>'.
+test/e2e-helpers.ts(53,11): error TS2684: The 'this' context of type 'Collection<Contract, "Attachment", DefaultModelRow<Contract, "Attachment", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(54,11): error TS2684: The 'this' context of type 'Collection<Contract, "Comment", DefaultModelRow<Contract, "Comment", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(55,11): error TS2684: The 'this' context of type 'Collection<Contract, "QuizAnswer", DefaultModelRow<Contract, "QuizAnswer", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(56,11): error TS2684: The 'this' context of type 'Collection<Contract, "QuizOption", DefaultModelRow<Contract, "QuizOption", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(57,11): error TS2684: The 'this' context of type 'Collection<Contract, "QuizQuestion", DefaultModelRow<Contract, "QuizQuestion", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(58,11): error TS2684: The 'this' context of type 'Collection<Contract, "AssignmentStep", DefaultModelRow<Contract, "AssignmentStep", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(59,11): error TS2684: The 'this' context of type 'Collection<Contract, "Lesson", DefaultModelRow<Contract, "Lesson", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(60,11): error TS2684: The 'this' context of type 'Collection<Contract, "Chapter", DefaultModelRow<Contract, "Chapter", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(61,11): error TS2684: The 'this' context of type 'Collection<Contract, "ScheduleSession", DefaultModelRow<Contract, "ScheduleSession", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(62,11): error TS2684: The 'this' context of type 'Collection<Contract, "ScheduleHoliday", DefaultModelRow<Contract, "ScheduleHoliday", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(63,11): error TS2684: The 'this' context of type 'Collection<Contract, "Course", DefaultModelRow<Contract, "Course", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(64,11): error TS2684: The 'this' context of type 'Collection<Contract, "AssignmentCompletion", DefaultModelRow<Contract, "AssignmentCompletion", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(65,11): error TS2684: The 'this' context of type 'Collection<Contract, "Assignment", DefaultModelRow<Contract, "Assignment", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(66,11): error TS2684: The 'this' context of type 'Collection<Contract, "GradeEntry", DefaultModelRow<Contract, "GradeEntry", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(67,11): error TS2684: The 'this' context of type 'Collection<Contract, "Semester", DefaultModelRow<Contract, "Semester", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(68,11): error TS2684: The 'this' context of type 'Collection<Contract, "Announcement", DefaultModelRow<Contract, "Announcement", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(69,11): error TS2684: The 'this' context of type 'Collection<Contract, "AttendanceRecord", DefaultModelRow<Contract, "AttendanceRecord", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(70,11): error TS2684: The 'this' context of type 'Collection<Contract, "AttendanceSession", DefaultModelRow<Contract, "AttendanceSession", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(71,11): error TS2684: The 'this' context of type 'Collection<Contract, "Message", DefaultModelRow<Contract, "Message", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(72,11): error TS2684: The 'this' context of type 'Collection<Contract, "Conversation", DefaultModelRow<Contract, "Conversation", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(73,11): error TS2684: The 'this' context of type 'Collection<Contract, "Enrollment", DefaultModelRow<Contract, "Enrollment", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(74,11): error TS2684: The 'this' context of type 'Collection<Contract, "ParentLink", DefaultModelRow<Contract, "ParentLink", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(75,11): error TS2684: The 'this' context of type 'Collection<Contract, "RefreshToken", DefaultModelRow<Contract, "RefreshToken", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(76,11): error TS2684: The 'this' context of type 'Collection<Contract, "AuditLog", DefaultModelRow<Contract, "AuditLog", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(77,11): error TS2684: The 'this' context of type 'Collection<Contract, "ClassRoom", DefaultModelRow<Contract, "ClassRoom", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(78,11): error TS2684: The 'this' context of type 'Collection<Contract, "ClassGroup", DefaultModelRow<Contract, "ClassGroup", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(79,11): error TS2684: The 'this' context of type 'Collection<Contract, "User", DefaultModelRow<Contract, "User", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(80,11): error TS2684: The 'this' context of type 'Collection<Contract, "School", DefaultModelRow<Contract, "School", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(81,11): error TS2684: The 'this' context of type 'Collection<Contract, "Organization", DefaultModelRow<Contract, "Organization", "__unbound__">, WithNsId<DefaultCollectionTypeState, "__unbound__">>' is not assignable to method's 'this' of type 'never'.
+test/e2e-helpers.ts(218,9): error TS2322: Type 'ChildProcessByStdio<null, Readable, Readable>' is not assignable to type 'ChildProcessWithoutNullStreams'.
+  Types of property 'stdin' are incompatible.
+    Type 'null' is not assignable to type 'Writable'.
+test/workflows.e2e.ts(5,8): error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './e2e-env.js'?

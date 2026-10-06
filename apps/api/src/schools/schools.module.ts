@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { SchoolsController } from './schools.controller';
-import { PublicController } from './public.controller';
-import { SchoolsService } from './schools.service';
+import { SchoolsController } from './schools.controller.js';
+import { PublicController } from './public.controller.js';
+import { SchoolsService } from './schools.service.js';
 
 @Module({
   controllers: [SchoolsController, PublicController],

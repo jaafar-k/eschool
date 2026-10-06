@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { requireJwtSecret } from './jwt-secret';
+import { requireJwtSecret } from './jwt-secret.js';
 
 describe('requireJwtSecret', () => {
   const prev = process.env.JWT_SECRET;
@@ -11,7 +11,7 @@ describe('requireJwtSecret', () => {
 
   function configWith(secret: string | undefined): ConfigService {
     return {
-      get: jest.fn((key: string) => (key === 'JWT_SECRET' ? secret : undefined)),
+      get: vi.fn((key: string) => (key === 'JWT_SECRET' ? secret : undefined)),
     } as unknown as ConfigService;
   }
 

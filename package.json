@@ -11,13 +11,35 @@
     "admin": "npm run dev -w apps/admin",
     "seed": "npm run seed -w apps/api",
     "db:migrate": "npm run prisma:migrate -w apps/api",
-    "db:generate": "npm run prisma:generate -w apps/api"
+    "db:generate": "npm run prisma:generate -w apps/api",
+    "db:seed": "npm run seed -w apps/api"
   },
   "dependencies": {
     "@babel/core": "^7.29.7",
     "@babel/types": "^8.0.6",
+    "@nestjs/common": "12.1.2",
+    "@nestjs/core": "12.1.2",
+    "@nestjs/platform-express": "12.1.2",
     "body-parser": "^2.3.0",
     "debug": "^4.4.3",
     "express": "^5.2.1"
+  },
+  "overrides": {
+    "@nestjs/common": "12.1.2",
+    "@nestjs/core": "12.1.2",
+    "hono": "4.13.13",
+    "@hono/node-server": "1.19.17",
+    "lodash": "4.18.1",
+    "valibot": "1.5.0",
+    "source-map-js": "1.2.2",
+    "playwright": "1.58.2"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "@prisma/engines@7.10.0": true,
+    "prisma@7.10.0": true,
+    "@swc/core@1.16.2": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true
   }
 }

@@ -1,12 +1,14 @@
-import './e2e-env';
+import './e2e-env.js';
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
 import { execSync } from 'child_process';
 import * as path from 'path';
 import * as net from 'net';
 import * as bcrypt from 'bcryptjs';
-import { PrismaClient, Role } from '@prisma/client';
+import { Role } from '../src/prisma/enums.js';
+import { newId } from '../src/prisma/ids.js';
+import { db } from '../prisma/create-client.js';
 
-const API_ROOT = path.join(__dirname, '..');
+const API_ROOT = path.join(import.meta.dirname, '..');
 
 export type WorkflowFixtures = {
   schoolId: string;
@@ -38,150 +40,145 @@ async function freePort(): Promise<number> {
 
 /** Sync schema (no reset) then wipe rows — never touches production/dev.db. */
 export async function resetWorkflowDb(): Promise<WorkflowFixtures> {
-  execSync('npx prisma db push --skip-generate', {
+  execSync('npx prisma db update', {
     cwd: API_ROOT,
     env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL! },
     stdio: 'pipe',
   });
 
-  const prisma = new PrismaClient();
   const password = 'Password1';
   const passwordHash = await bcrypt.hash(password, 4);
 
   try {
-    await prisma.attachment.deleteMany();
-    await prisma.comment.deleteMany();
-    await prisma.quizAnswer.deleteMany();
-    await prisma.quizOption.deleteMany();
-    await prisma.quizQuestion.deleteMany();
-    await prisma.assignmentStep.deleteMany();
-    await prisma.lesson.deleteMany();
-    await prisma.chapter.deleteMany();
-    await prisma.scheduleSession.deleteMany();
-    await prisma.scheduleHoliday.deleteMany();
-    await prisma.course.deleteMany();
-    await prisma.assignmentCompletion.deleteMany();
-    await prisma.assignment.deleteMany();
-    await prisma.gradeEntry.deleteMany();
-    await prisma.semester.deleteMany();
-    await prisma.announcement.deleteMany();
-    await prisma.attendanceRecord.deleteMany();
-    await prisma.attendanceSession.deleteMany();
-    await prisma.message.deleteMany();
-    await prisma.conversation.deleteMany();
-    await prisma.enrollment.deleteMany();
-    await prisma.parentLink.deleteMany();
-    await prisma.refreshToken.deleteMany();
-    await prisma.auditLog.deleteMany();
-    await prisma.classRoom.deleteMany();
-    await prisma.classGroup.deleteMany();
-    await prisma.user.deleteMany();
-    await prisma.school.deleteMany();
-    await prisma.organization.deleteMany();
+    await db.orm.Attachment.deleteAll();
+    await db.orm.Comment.deleteAll();
+    await db.orm.QuizAnswer.deleteAll();
+    await db.orm.QuizOption.deleteAll();
+    await db.orm.QuizQuestion.deleteAll();
+    await db.orm.AssignmentStep.deleteAll();
+    await db.orm.Lesson.deleteAll();
+    await db.orm.Chapter.deleteAll();
+    await db.orm.ScheduleSession.deleteAll();
+    await db.orm.ScheduleHoliday.deleteAll();
+    await db.orm.Course.deleteAll();
+    await db.orm.AssignmentCompletion.deleteAll();
+    await db.orm.Assignment.deleteAll();
+    await db.orm.GradeEntry.deleteAll();
+    await db.orm.Semester.deleteAll();
+    await db.orm.Announcement.deleteAll();
+    await db.orm.AttendanceRecord.deleteAll();
+    await db.orm.AttendanceSession.deleteAll();
+    await db.orm.Message.deleteAll();
+    await db.orm.Conversation.deleteAll();
+    await db.orm.Enrollment.deleteAll();
+    await db.orm.ParentLink.deleteAll();
+    await db.orm.RefreshToken.deleteAll();
+    await db.orm.AuditLog.deleteAll();
+    await db.orm.ClassRoom.deleteAll();
+    await db.orm.ClassGroup.deleteAll();
+    await db.orm.User.deleteAll();
+    await db.orm.School.deleteAll();
+    await db.orm.Organization.deleteAll();
 
-    const organization = await prisma.organization.create({
-      data: { name: 'E2E Academy' },
+    const organization = await db.orm.Organization.create({
+      id: newId(),
+      name: 'E2E Academy',
     });
-    const school = await prisma.school.create({
-      data: {
-        organizationId: organization.id,
-        name: 'E2E Primary',
-        code: 'E2E',
-        area: 'Test',
-        timezone: 'UTC',
-      },
-    });
-
-    const admin = await prisma.user.create({
-      data: {
-        email: 'e2e-admin@eschool.test',
-        passwordHash,
-        firstName: 'Ada',
-        lastName: 'Admin',
-        role: Role.ADMIN,
-        schoolId: school.id,
-      },
+    const school = await db.orm.School.create({
+      id: newId(),
+      organizationId: organization.id,
+      name: 'E2E Primary',
+      code: 'E2E',
+      area: 'Test',
+      timezone: 'UTC',
     });
 
-    const teacher = await prisma.user.create({
-      data: {
-        email: 'e2e-teacher@eschool.test',
-        passwordHash,
-        firstName: 'Terry',
-        lastName: 'Teacher',
-        role: Role.TEACHER,
-        schoolId: school.id,
-      },
+    const admin = await db.orm.User.create({
+      id: newId(),
+      email: 'e2e-admin@eschool.test',
+      passwordHash,
+      firstName: 'Ada',
+      lastName: 'Admin',
+      role: Role.ADMIN,
+      schoolId: school.id,
     });
 
-    const outsiderTeacher = await prisma.user.create({
-      data: {
-        email: 'e2e-outsider@eschool.test',
-        passwordHash,
-        firstName: 'Other',
-        lastName: 'Teacher',
-        role: Role.TEACHER,
-        schoolId: school.id,
-      },
+    const teacher = await db.orm.User.create({
+      id: newId(),
+      email: 'e2e-teacher@eschool.test',
+      passwordHash,
+      firstName: 'Terry',
+      lastName: 'Teacher',
+      role: Role.TEACHER,
+      schoolId: school.id,
     });
 
-    const student = await prisma.user.create({
-      data: {
-        email: 'e2e-student@eschool.test',
-        passwordHash,
-        firstName: 'Sam',
-        lastName: 'Student',
-        role: Role.STUDENT,
-        schoolId: school.id,
-      },
+    const outsiderTeacher = await db.orm.User.create({
+      id: newId(),
+      email: 'e2e-outsider@eschool.test',
+      passwordHash,
+      firstName: 'Other',
+      lastName: 'Teacher',
+      role: Role.TEACHER,
+      schoolId: school.id,
     });
 
-    const outsiderStudent = await prisma.user.create({
-      data: {
-        email: 'e2e-outsider-student@eschool.test',
-        passwordHash,
-        firstName: 'Una',
-        lastName: 'Enrolled',
-        role: Role.STUDENT,
-        schoolId: school.id,
-      },
+    const student = await db.orm.User.create({
+      id: newId(),
+      email: 'e2e-student@eschool.test',
+      passwordHash,
+      firstName: 'Sam',
+      lastName: 'Student',
+      role: Role.STUDENT,
+      schoolId: school.id,
     });
 
-    const parent = await prisma.user.create({
-      data: {
-        email: 'e2e-parent@eschool.test',
-        passwordHash,
-        firstName: 'Pat',
-        lastName: 'Parent',
-        role: Role.PARENT,
-        schoolId: school.id,
-      },
+    const outsiderStudent = await db.orm.User.create({
+      id: newId(),
+      email: 'e2e-outsider-student@eschool.test',
+      passwordHash,
+      firstName: 'Una',
+      lastName: 'Enrolled',
+      role: Role.STUDENT,
+      schoolId: school.id,
     });
 
-    const group = await prisma.classGroup.create({
-      data: {
-        schoolId: school.id,
-        name: 'Grade 5',
-        sortOrder: 5,
-      },
+    const parent = await db.orm.User.create({
+      id: newId(),
+      email: 'e2e-parent@eschool.test',
+      passwordHash,
+      firstName: 'Pat',
+      lastName: 'Parent',
+      role: Role.PARENT,
+      schoolId: school.id,
     });
 
-    const classroom = await prisma.classRoom.create({
-      data: {
-        schoolId: school.id,
-        groupId: group.id,
-        name: '5-A',
-        sectionCode: 'A',
-        teacherId: teacher.id,
-      },
+    const group = await db.orm.ClassGroup.create({
+      id: newId(),
+      schoolId: school.id,
+      name: 'Grade 5',
+      sortOrder: 5,
     });
 
-    await prisma.enrollment.create({
-      data: { classId: classroom.id, studentId: student.id },
+    const classroom = await db.orm.ClassRoom.create({
+      id: newId(),
+      schoolId: school.id,
+      groupId: group.id,
+      name: '5-A',
+      sectionCode: 'A',
+      teacherId: teacher.id,
     });
 
-    await prisma.parentLink.create({
-      data: { parentId: parent.id, childId: student.id },
+    await db.orm.Enrollment.create({
+      id: newId(),
+      classId: classroom.id,
+      studentId: student.id,
+    });
+
+    await db.orm.ParentLink.create({
+      id: newId(),
+      parentId: parent.id,
+      childId: student.id,
     });
 
     return {
@@ -203,7 +200,7 @@ export async function resetWorkflowDb(): Promise<WorkflowFixtures> {
       parent: { id: parent.id, email: parent.email, password },
     };
   } finally {
-    await prisma.$disconnect();
+    await db.close();
   }
 }
 

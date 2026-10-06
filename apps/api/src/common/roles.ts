@@ -1,4 +1,4 @@
-import { Role } from '@prisma/client';
+import { Role } from '../prisma/enums.js';
 
 /** Branch admin or organization admin — both may manage the active school. */
 export function isAdminRole(role: Role): boolean {

@@ -1,7 +1,7 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Role } from '@prisma/client';
-import { RolesGuard } from './roles.guard';
+import { Role } from '../prisma/enums.js';
+import { RolesGuard } from './roles.guard.js';
 
 describe('RolesGuard', () => {
   function ctx(user: { role: Role } | null): ExecutionContext {
@@ -16,7 +16,7 @@ describe('RolesGuard', () => {
 
   function guardWith(required: Role[] | undefined) {
     const reflector = {
-      getAllAndOverride: jest.fn().mockReturnValue(required),
+      getAllAndOverride: vi.fn().mockReturnValue(required),
     } as unknown as Reflector;
     return new RolesGuard(reflector);
   }

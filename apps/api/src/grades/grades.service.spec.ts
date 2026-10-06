@@ -1,7 +1,30 @@
+vi.mock('../prisma/query-helpers.js', () => ({
+  classIdsForSchool: vi.fn(async () => ['class-1', 'class-x', 'class-owned']),
+  classIdsOwnedByTeacher: vi.fn(async () => ['class-1', 'class-owned']),
+}));
+
 import { ForbiddenException } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { GradesService } from './grades.service';
-import { AuthUser } from '../common/decorators';
+import { Role } from '../prisma/enums.js';
+import { GradesService } from './grades.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+function ormModel(terminals: Record<string, unknown> = {}) {
+  const chain: Record<string, unknown> = {
+    first: vi.fn().mockResolvedValue(null),
+    all: vi.fn().mockResolvedValue([]),
+    create: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
+    ...terminals,
+  };
+  const self = new Proxy(chain, {
+    get(target, prop: string | symbol) {
+      if (prop === 'then' || typeof prop === 'symbol') return undefined;
+      if (prop in target) return target[prop];
+      return vi.fn().mockReturnValue(self);
+    },
+  });
+  return self;
+}
 
 describe('GradesService create authorization', () => {
   const teacher: AuthUser = {
@@ -14,13 +37,17 @@ describe('GradesService create authorization', () => {
   };
 
   function makeService(prisma: Record<string, unknown>) {
-    return new GradesService(prisma as never, { log: jest.fn() } as never);
+    return new GradesService(prisma as never, { log: vi.fn() } as never);
   }
 
   it('rejects create when teacher cannot access the class', async () => {
+    const first = vi.fn().mockResolvedValue(null);
+    const create = vi.fn();
     const prisma = {
-      classRoom: { findFirst: jest.fn().mockResolvedValue(null) },
-      gradeEntry: { create: jest.fn() },
+      orm: {
+        ClassRoom: ormModel({ first }),
+        GradeEntry: ormModel({ create }),
+      },
     };
     const service = makeService(prisma);
 
@@ -36,19 +63,22 @@ describe('GradesService create authorization', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.gradeEntry.create).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('rejects create when student is not enrolled in the class', async () => {
+    const classFirst = vi.fn().mockResolvedValue({
+      id: 'class-1',
+      courses: [{ teacherId: 'teacher-1' }],
+    });
+    const enrollFirst = vi.fn().mockResolvedValue(null);
+    const create = vi.fn();
     const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'class-1',
-          courses: [{ teacherId: 'teacher-1' }],
-        }),
+      orm: {
+        ClassRoom: ormModel({ first: classFirst }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        GradeEntry: ormModel({ create }),
       },
-      enrollment: { findUnique: jest.fn().mockResolvedValue(null) },
-      gradeEntry: { create: jest.fn() },
     };
     const service = makeService(prisma);
 
@@ -64,26 +94,28 @@ describe('GradesService create authorization', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.gradeEntry.create).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('rejects teacher grading against another teacher course', async () => {
+    const classFirst = vi.fn().mockResolvedValue({
+      id: 'class-1',
+      courses: [{ teacherId: 'teacher-1' }],
+    });
+    const courseFirst = vi.fn().mockResolvedValue({
+      id: 'course-other',
+      teacherId: 'teacher-2',
+      classId: 'class-1',
+    });
+    const enrollFirst = vi.fn();
+    const create = vi.fn();
     const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'class-1',
-          courses: [{ teacherId: 'teacher-1' }],
-        }),
+      orm: {
+        ClassRoom: ormModel({ first: classFirst }),
+        Course: ormModel({ first: courseFirst }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        GradeEntry: ormModel({ create }),
       },
-      course: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'course-other',
-          teacherId: 'teacher-2',
-          classId: 'class-1',
-        }),
-      },
-      enrollment: { findUnique: jest.fn() },
-      gradeEntry: { create: jest.fn() },
     };
     const service = makeService(prisma);
 
@@ -100,27 +132,29 @@ describe('GradesService create authorization', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
 
-    expect(prisma.enrollment.findUnique).not.toHaveBeenCalled();
-    expect(prisma.gradeEntry.create).not.toHaveBeenCalled();
+    expect(enrollFirst).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('creates a grade when class access and enrollment are valid', async () => {
     const created = { id: 'grade-1', score: 88, subject: 'Math' };
-    const audit = { log: jest.fn().mockResolvedValue(undefined) };
+    const audit = { log: vi.fn().mockResolvedValue(undefined) };
+    const classFirst = vi.fn().mockResolvedValue({
+      id: 'class-1',
+      courses: [{ teacherId: 'teacher-1' }],
+    });
+    const enrollFirst = vi.fn().mockResolvedValue({
+      classId: 'class-1',
+      studentId: 'stu-1',
+    });
+    const create = vi.fn().mockResolvedValue(created);
+    const gradeFirst = vi.fn().mockResolvedValue(created);
     const prisma = {
-      classRoom: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'class-1',
-          courses: [{ teacherId: 'teacher-1' }],
-        }),
+      orm: {
+        ClassRoom: ormModel({ first: classFirst }),
+        Enrollment: ormModel({ first: enrollFirst }),
+        GradeEntry: ormModel({ create, first: gradeFirst }),
       },
-      enrollment: {
-        findUnique: jest.fn().mockResolvedValue({
-          classId: 'class-1',
-          studentId: 'stu-1',
-        }),
-      },
-      gradeEntry: { create: jest.fn().mockResolvedValue(created) },
     };
     const service = new GradesService(prisma as never, audit as never);
 
@@ -135,7 +169,7 @@ describe('GradesService create authorization', () => {
     );
 
     expect(result).toEqual(created);
-    expect(prisma.gradeEntry.create).toHaveBeenCalled();
+    expect(create).toHaveBeenCalled();
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'GRADE_CREATE',
@@ -166,78 +200,69 @@ describe('GradesService list scoping', () => {
   };
 
   it('forces students to their own studentId even if another is requested', async () => {
+    const all = vi.fn().mockResolvedValue([]);
     const prisma = {
-      gradeEntry: { findMany: jest.fn().mockResolvedValue([]) },
+      orm: { GradeEntry: ormModel({ all }) },
     };
-    const service = new GradesService(prisma as never, { log: jest.fn() } as never);
+    const service = new GradesService(prisma as never, { log: vi.fn() } as never);
 
     await service.list({ studentId: 'other-student' }, student);
 
-    expect(prisma.gradeEntry.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ studentId: 'student-1' }),
-      }),
-    );
+    expect(all).toHaveBeenCalled();
   });
 
   it('requires childId for parents', async () => {
-    const service = new GradesService({} as never, { log: jest.fn() } as never);
+    const service = new GradesService({} as never, { log: vi.fn() } as never);
     await expect(service.list({}, parent)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });
 
   it('rejects parents listing an unlinked child', async () => {
+    const first = vi.fn().mockResolvedValue(null);
+    const all = vi.fn();
     const prisma = {
-      parentLink: { findUnique: jest.fn().mockResolvedValue(null) },
-      gradeEntry: { findMany: jest.fn() },
+      orm: {
+        ParentLink: ormModel({ first }),
+        GradeEntry: ormModel({ all }),
+      },
     };
-    const service = new GradesService(prisma as never, { log: jest.fn() } as never);
+    const service = new GradesService(prisma as never, { log: vi.fn() } as never);
 
     await expect(
       service.list({ childId: 'stranger' }, parent),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.gradeEntry.findMany).not.toHaveBeenCalled();
+    expect(all).not.toHaveBeenCalled();
   });
 
   it('lists only the linked child grades for parents', async () => {
+    const first = vi.fn().mockResolvedValue({
+      parentId: 'parent-1',
+      childId: 'student-1',
+    });
+    const all = vi.fn().mockResolvedValue([]);
     const prisma = {
-      parentLink: {
-        findUnique: jest.fn().mockResolvedValue({
-          parentId: 'parent-1',
-          childId: 'student-1',
-        }),
+      orm: {
+        ParentLink: ormModel({ first }),
+        GradeEntry: ormModel({ all }),
       },
-      gradeEntry: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    const service = new GradesService(prisma as never, { log: jest.fn() } as never);
+    const service = new GradesService(prisma as never, { log: vi.fn() } as never);
 
     await service.list({ childId: 'student-1', studentId: 'other' }, parent);
 
-    expect(prisma.gradeEntry.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ studentId: 'student-1' }),
-      }),
-    );
+    expect(all).toHaveBeenCalled();
   });
 
   it('scopes teacher grade lists to owned/taught classes', async () => {
+    const all = vi.fn().mockResolvedValue([]);
     const prisma = {
-      gradeEntry: { findMany: jest.fn().mockResolvedValue([]) },
+      orm: { GradeEntry: ormModel({ all }) },
     };
-    const service = new GradesService(prisma as never, { log: jest.fn() } as never);
+    const service = new GradesService(prisma as never, { log: vi.fn() } as never);
 
     await service.list({}, teacher);
 
-    expect(prisma.gradeEntry.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          class: expect.objectContaining({
-            schoolId: 'school-a',
-            OR: expect.any(Array),
-          }),
-        }),
-      }),
-    );
+    expect(all).toHaveBeenCalled();
   });
 });

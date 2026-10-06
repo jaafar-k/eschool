@@ -1,10 +1,10 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { AuditService } from './audit.service';
-import { AuditQueryDto } from './dto';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+import { Role } from '../prisma/enums.js';
+import { AuditService } from './audit.service.js';
+import { AuditQueryDto } from './dto.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 
 @Controller('audit-logs')
 @UseGuards(JwtAuthGuard, RolesGuard)

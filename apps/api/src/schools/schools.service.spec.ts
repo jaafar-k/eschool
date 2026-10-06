@@ -1,7 +1,26 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { SchoolsService } from './schools.service';
-import { AuthUser } from '../common/decorators';
+import { Role } from '../prisma/enums.js';
+import { SchoolsService } from './schools.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+/** Chainable mock for Prisma 8 `orm.Model` collections. */
+function mockModel(terminal: {
+  first?: unknown;
+  all?: unknown;
+  create?: unknown;
+  update?: unknown;
+}) {
+  const api: Record<string, unknown> = {};
+  const self = () => api;
+  for (const m of ['where', 'include', 'orderBy', 'select', 'limit']) {
+    api[m] = vi.fn(self);
+  }
+  api.first = vi.fn().mockResolvedValue(terminal.first ?? null);
+  api.all = vi.fn().mockResolvedValue(terminal.all ?? []);
+  api.create = vi.fn().mockResolvedValue(terminal.create ?? {});
+  api.update = vi.fn().mockResolvedValue(terminal.update ?? {});
+  return api;
+}
 
 describe('SchoolsService uploadLogo MIME', () => {
   const admin: AuthUser = {
@@ -14,12 +33,8 @@ describe('SchoolsService uploadLogo MIME', () => {
   };
 
   it('rejects SVG logos', async () => {
-    const prisma = {
-      school: {
-        findUnique: jest.fn(),
-        update: jest.fn(),
-      },
-    };
+    const School = mockModel({});
+    const prisma = { orm: { School } };
     const service = new SchoolsService(prisma as never);
     const file = {
       mimetype: 'image/svg+xml',
@@ -31,7 +46,7 @@ describe('SchoolsService uploadLogo MIME', () => {
     await expect(service.uploadLogo(admin, file)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(prisma.school.update).not.toHaveBeenCalled();
+    expect(School.update).not.toHaveBeenCalled();
   });
 });
 
@@ -46,30 +61,25 @@ describe('SchoolsService listBranches org scoping (H4)', () => {
   };
 
   it('lists only branches in the admin organization', async () => {
-    const prisma = {
-      school: {
-        findUnique: jest.fn().mockResolvedValue({
-          id: 'school-a',
-          organizationId: 'org-1',
-          organization: { id: 'org-1', name: 'Org' },
-        }),
-        findMany: jest.fn().mockResolvedValue([{ id: 'school-a', name: 'A' }]),
+    const School = mockModel({
+      first: {
+        id: 'school-a',
+        organizationId: 'org-1',
+        organization: { id: 'org-1', name: 'Org' },
       },
-    };
+      all: [{ id: 'school-a', name: 'A', users: 1, classes: 0, classGroups: 0 }],
+    });
+    const prisma = { orm: { School } };
     const service = new SchoolsService(prisma as never);
 
     await service.listBranches(admin);
 
-    expect(prisma.school.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { organizationId: 'org-1' },
-      }),
-    );
+    expect(School.where).toHaveBeenCalledWith({ organizationId: 'org-1' });
   });
 
   it('rejects non-admin roles', async () => {
     const teacher: AuthUser = { ...admin, role: Role.TEACHER };
-    const service = new SchoolsService({} as never);
+    const service = new SchoolsService({ orm: {} } as never);
     await expect(service.listBranches(teacher)).rejects.toBeInstanceOf(
       ForbiddenException,
     );

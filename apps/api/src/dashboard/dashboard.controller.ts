@@ -1,9 +1,9 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
-import { DashboardService } from './dashboard.service';
+import { Role } from '../prisma/enums.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
+import { DashboardService } from './dashboard.service.js';
 
 @Controller('dashboard')
 @UseGuards(JwtAuthGuard, RolesGuard)

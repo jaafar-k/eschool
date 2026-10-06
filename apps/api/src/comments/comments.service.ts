@@ -4,32 +4,31 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CommentTargetType, Prisma, Role } from '@prisma/client';
-import { isAdminRole } from '../common/roles';
-import { PrismaService } from '../prisma/prisma.service';
-import { AuthUser } from '../common/decorators';
-import { teacherOwnsClassOrCourse } from '../common/teacher-access';
+import { or } from '@prisma/orm-sqlite/orm-client';
+import { CommentTargetType, Role } from '../prisma/enums.js';
+import { isAdminRole } from '../common/roles.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { newId } from '../prisma/ids.js';
+import { AuthUser } from '../common/decorators.js';
 import {
   CreateCommentDto,
   ModerationQueryDto,
   UpdateCommentDto,
-} from './dto';
+} from './dto.js';
 import {
   blockedWordsByLang,
   findBlockedWords,
-} from './blocked-words';
+} from './blocked-words.js';
+
+const authorFields = ['id', 'firstName', 'lastName', 'role', 'email'] as const;
+
+function likeContains(q: string) {
+  return `%${q}%`;
+}
 
 @Injectable()
 export class CommentsService {
   constructor(private prisma: PrismaService) {}
-
-  private authorSelect = {
-    id: true,
-    firstName: true,
-    lastName: true,
-    role: true,
-    email: true,
-  } as const;
 
   private assertCleanBody(body: string) {
     const hits = findBlockedWords(body);
@@ -41,56 +40,63 @@ export class CommentsService {
     });
   }
 
+  private async requireComment(id: string) {
+    const row = await this.prisma.orm.Comment.where({ id })
+      .include('author', (a) => a.select(...authorFields))
+      .first();
+    if (!row) throw new NotFoundException('Comment not found');
+    return row;
+  }
+
   async list(
     targetType: CommentTargetType,
     targetId: string,
     actor: AuthUser,
   ) {
     await this.assertCanAccess(targetType, targetId, actor);
-    return this.prisma.comment.findMany({
-      where: {
-        targetType,
-        targetId,
-        // Admins see hidden comments on the target; others do not
-        ...(isAdminRole(actor.role) ? {} : { hiddenAt: null }),
-      },
-      include: { author: { select: this.authorSelect } },
-      orderBy: { createdAt: 'asc' },
-    });
+    let q = this.prisma.orm.Comment.where({ targetType, targetId });
+    if (!isAdminRole(actor.role)) {
+      q = q.where((c) => c.hiddenAt.isNull());
+    }
+    return q
+      .include('author', (a) => a.select(...authorFields))
+      .orderBy((c) => c.createdAt.asc())
+      .all();
   }
 
   async create(dto: CreateCommentDto, actor: AuthUser) {
     await this.assertCanAccess(dto.targetType, dto.targetId, actor);
     this.assertCleanBody(dto.body);
-    return this.prisma.comment.create({
-      data: {
-        targetType: dto.targetType,
-        targetId: dto.targetId,
-        body: dto.body.trim(),
-        authorId: actor.id,
-      },
-      include: { author: { select: this.authorSelect } },
+    const created = await this.prisma.orm.Comment.create({
+      id: newId(),
+      targetType: dto.targetType,
+      targetId: dto.targetId,
+      body: dto.body.trim(),
+      authorId: actor.id,
     });
+    return this.requireComment(created.id);
   }
 
   async update(id: string, dto: UpdateCommentDto, actor: AuthUser) {
-    const comment = await this.prisma.comment.findUnique({ where: { id } });
+    const comment = await this.prisma.orm.Comment.first({ id });
     if (!comment) throw new NotFoundException('Comment not found');
     if (comment.authorId !== actor.id && !isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
     this.assertCleanBody(dto.body);
-    // School-scope admin (and confirm author still has access to target)
-    await this.assertCanAccess(comment.targetType, comment.targetId, actor);
-    return this.prisma.comment.update({
-      where: { id },
-      data: { body: dto.body.trim() },
-      include: { author: { select: this.authorSelect } },
+    await this.assertCanAccess(
+      comment.targetType as CommentTargetType,
+      comment.targetId,
+      actor,
+    );
+    await this.prisma.orm.Comment.where({ id }).update({
+      body: dto.body.trim(),
     });
+    return this.requireComment(id);
   }
 
   async remove(id: string, actor: AuthUser) {
-    const comment = await this.prisma.comment.findUnique({ where: { id } });
+    const comment = await this.prisma.orm.Comment.first({ id });
     if (!comment) throw new NotFoundException('Comment not found');
     if (
       comment.authorId !== actor.id &&
@@ -99,36 +105,37 @@ export class CommentsService {
     ) {
       throw new ForbiddenException();
     }
-    // School-scope admin/teacher mutations of others' comments
     if (
       isAdminRole(actor.role) ||
       (actor.role === Role.TEACHER && comment.authorId !== actor.id)
     ) {
-      await this.assertCanAccess(comment.targetType, comment.targetId, actor);
+      await this.assertCanAccess(
+        comment.targetType as CommentTargetType,
+        comment.targetId,
+        actor,
+      );
     }
     if (isAdminRole(actor.role)) {
-      // ensure school scope
       await this.assertCommentInSchool(comment.id, actor.schoolId);
     }
-    await this.prisma.comment.delete({ where: { id } });
+    await this.prisma.orm.Comment.where({ id }).delete();
     return { ok: true };
   }
 
   async setVisibility(id: string, hidden: boolean, actor: AuthUser) {
     if (!isAdminRole(actor.role)) throw new ForbiddenException();
     await this.assertCommentInSchool(id, actor.schoolId);
-    return this.prisma.comment.update({
-      where: { id },
-      data: hidden
+    await this.prisma.orm.Comment.where({ id }).update(
+      hidden
         ? { hiddenAt: new Date(), hiddenById: actor.id }
         : { hiddenAt: null, hiddenById: null },
-      include: {
-        author: { select: this.authorSelect },
-        hiddenBy: {
-          select: { id: true, firstName: true, lastName: true },
-        },
-      },
-    });
+    );
+    const row = await this.prisma.orm.Comment.where({ id })
+      .include('author', (a) => a.select(...authorFields))
+      .include('hiddenBy', (u) => u.select('id', 'firstName', 'lastName'))
+      .first();
+    if (!row) throw new NotFoundException('Comment not found');
+    return row;
   }
 
   async moderationList(query: ModerationQueryDto, actor: AuthUser) {
@@ -138,51 +145,70 @@ export class CommentsService {
     const visibility = (query.visibility || 'all').toLowerCase();
     const q = query.q?.trim();
 
-    const where: Prisma.CommentWhereInput = {
-      author: { schoolId: actor.schoolId },
-      ...(query.targetType ? { targetType: query.targetType } : {}),
-      ...(visibility === 'hidden'
-        ? { hiddenAt: { not: null } }
-        : visibility === 'visible'
-          ? { hiddenAt: null }
-          : {}),
-      ...(query.from || query.to
-        ? {
-            createdAt: {
-              ...(query.from ? { gte: new Date(query.from) } : {}),
-              ...(query.to ? { lte: new Date(query.to) } : {}),
-            },
-          }
-        : {}),
-      ...(q
-        ? {
-            OR: [
-              { body: { contains: q } },
-              { author: { firstName: { contains: q } } },
-              { author: { lastName: { contains: q } } },
-              { author: { email: { contains: q } } },
-            ],
-          }
-        : {}),
-    };
+    // Resolve school authors first — to-one author fields are Orderable-only
+    const schoolAuthors = await this.prisma.orm.User.where({
+      schoolId: actor.schoolId,
+    })
+      .select('id')
+      .all();
+    const authorIds = schoolAuthors.map((u) => u.id);
+    if (authorIds.length === 0) return [];
 
-    const rows = await this.prisma.comment.findMany({
-      where,
-      include: {
-        author: { select: this.authorSelect },
-        hiddenBy: {
-          select: { id: true, firstName: true, lastName: true },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      take,
-    });
+    let chain = this.prisma.orm.Comment.where((c) => c.authorId.in(authorIds));
 
-    // Enrich with target labels + blocked-word hits for triage
+    if (query.targetType) {
+      chain = chain.where({ targetType: query.targetType });
+    }
+
+    if (visibility === 'hidden') {
+      chain = chain.where((c) => c.hiddenAt.isNotNull());
+    } else if (visibility === 'visible') {
+      chain = chain.where((c) => c.hiddenAt.isNull());
+    }
+
+    if (query.from) {
+      const from = new Date(query.from);
+      chain = chain.where((c) => c.createdAt.gte(from));
+    }
+    if (query.to) {
+      const to = new Date(query.to);
+      chain = chain.where((c) => c.createdAt.lte(to));
+    }
+
+    if (q) {
+      const pattern = likeContains(q);
+      const matchingAuthors = await this.prisma.orm.User.where({
+        schoolId: actor.schoolId,
+      })
+        .where((u) =>
+          or(
+            u.firstName.like(pattern),
+            u.lastName.like(pattern),
+            u.email.like(pattern),
+          ),
+        )
+        .select('id')
+        .all();
+      const matchAuthorIds = matchingAuthors.map((a) => a.id);
+      chain = chain.where((c) =>
+        or(
+          c.body.like(pattern),
+          ...(matchAuthorIds.length ? [c.authorId.in(matchAuthorIds)] : []),
+        ),
+      );
+    }
+
+    const rows = await chain
+      .include('author', (a) => a.select(...authorFields))
+      .include('hiddenBy', (u) => u.select('id', 'firstName', 'lastName'))
+      .orderBy((c) => c.createdAt.desc())
+      .limit(take)
+      .all();
+
     const enriched = await Promise.all(
       rows.map(async (row) => {
         const targetLabel = await this.resolveTargetLabel(
-          row.targetType,
+          row.targetType as CommentTargetType,
           row.targetId,
         );
         const blockedHits = findBlockedWords(row.body);
@@ -203,11 +229,17 @@ export class CommentsService {
   }
 
   private async assertCommentInSchool(id: string, schoolId: string) {
-    const row = await this.prisma.comment.findFirst({
-      where: { id, author: { schoolId } },
-      select: { id: true },
-    });
-    if (!row) throw new NotFoundException('Comment not found');
+    const comment = await this.prisma.orm.Comment.where({ id })
+      .select('id', 'authorId')
+      .first();
+    if (!comment) throw new NotFoundException('Comment not found');
+    const author = await this.prisma.orm.User.where({
+      id: comment.authorId,
+      schoolId,
+    })
+      .select('id')
+      .first();
+    if (!author) throw new NotFoundException('Comment not found');
   }
 
   private async resolveTargetLabel(
@@ -215,31 +247,29 @@ export class CommentsService {
     targetId: string,
   ): Promise<string> {
     if (targetType === CommentTargetType.ASSIGNMENT) {
-      const a = await this.prisma.assignment.findFirst({
-        where: { id: targetId },
-        select: { title: true, subject: true },
-      });
+      const a = await this.prisma.orm.Assignment.where({ id: targetId })
+        .select('title', 'subject')
+        .first();
       if (!a) return targetId;
       return a.subject ? `${a.title} (${a.subject})` : a.title;
     }
     if (targetType === CommentTargetType.LESSON) {
-      const lesson = await this.prisma.lesson.findFirst({
-        where: { id: targetId },
-        select: {
-          title: true,
-          chapter: { select: { title: true, course: { select: { name: true } } } },
-        },
-      });
+      const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
+        .include('chapter', (ch) =>
+          ch.select('title').include('course', (c) => c.select('name')),
+        )
+        .select('title')
+        .first();
       if (!lesson) return targetId;
-      return `${lesson.chapter.course.name} · ${lesson.chapter.title} · ${lesson.title}`;
+      return `${lesson.chapter?.course?.name ?? '?'} · ${lesson.chapter?.title ?? '?'} · ${lesson.title}`;
     }
     if (targetType === CommentTargetType.CHAPTER) {
-      const ch = await this.prisma.chapter.findFirst({
-        where: { id: targetId },
-        select: { title: true, course: { select: { name: true } } },
-      });
+      const ch = await this.prisma.orm.Chapter.where({ id: targetId })
+        .include('course', (c) => c.select('name'))
+        .select('title')
+        .first();
       if (!ch) return targetId;
-      return `${ch.course.name} · ${ch.title}`;
+      return `${ch.course?.name ?? '?'} · ${ch.title}`;
     }
     return targetId;
   }
@@ -252,44 +282,49 @@ export class CommentsService {
     const classId = await this.resolveClassId(targetType, targetId);
     if (!classId) throw new NotFoundException('Target not found');
 
-    const cls = await this.prisma.classRoom.findFirst({
-      where: { id: classId, schoolId: actor.schoolId },
-    });
+    const cls = await this.prisma.orm.ClassRoom.where({
+      id: classId,
+      schoolId: actor.schoolId,
+    }).first();
     if (!cls) throw new NotFoundException('Target not found');
 
     if (isAdminRole(actor.role)) return;
 
     if (actor.role === Role.TEACHER) {
-      const owned = await this.prisma.classRoom.findFirst({
-        where: {
-          id: classId,
-          schoolId: actor.schoolId,
-          ...teacherOwnsClassOrCourse(actor.id),
-        },
-      });
+      const owned = await this.prisma.orm.ClassRoom.where({
+        id: classId,
+        schoolId: actor.schoolId,
+      })
+        .where((c) =>
+          or(
+            c.teacherId.eq(actor.id),
+            c.courses.some((course) => course.teacherId.eq(actor.id)),
+          ),
+        )
+        .first();
       if (!owned) throw new ForbiddenException();
       return;
     }
 
     if (actor.role === Role.STUDENT) {
-      const e = await this.prisma.enrollment.findUnique({
-        where: { classId_studentId: { classId, studentId: actor.id } },
-      });
+      const e = await this.prisma.orm.Enrollment.where({
+        classId,
+        studentId: actor.id,
+      }).first();
       if (!e) throw new ForbiddenException();
       return;
     }
 
     if (actor.role === Role.PARENT) {
-      const links = await this.prisma.parentLink.findMany({
-        where: { parentId: actor.id },
-        select: { childId: true },
-      });
-      const enrollment = await this.prisma.enrollment.findFirst({
-        where: {
-          classId,
-          studentId: { in: links.map((l) => l.childId) },
-        },
-      });
+      const links = await this.prisma.orm.ParentLink.where({
+        parentId: actor.id,
+      })
+        .select('childId')
+        .all();
+      const childIds = links.map((l) => l.childId);
+      const enrollment = await this.prisma.orm.Enrollment.where({ classId })
+        .where((e) => e.studentId.in(childIds.length ? childIds : ['__none__']))
+        .first();
       if (!enrollment) throw new ForbiddenException();
       return;
     }
@@ -302,23 +337,21 @@ export class CommentsService {
     targetId: string,
   ): Promise<string | null> {
     if (targetType === CommentTargetType.LESSON) {
-      const lesson = await this.prisma.lesson.findFirst({
-        where: { id: targetId },
-        include: { chapter: { include: { course: true } } },
-      });
-      return lesson?.chapter.course.classId ?? null;
+      const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
+        .include('chapter', (ch) => ch.include('course'))
+        .first();
+      return lesson?.chapter?.course?.classId ?? null;
     }
     if (targetType === CommentTargetType.CHAPTER) {
-      const ch = await this.prisma.chapter.findFirst({
-        where: { id: targetId },
-        include: { course: true },
-      });
-      return ch?.course.classId ?? null;
+      const ch = await this.prisma.orm.Chapter.where({ id: targetId })
+        .include('course')
+        .first();
+      return ch?.course?.classId ?? null;
     }
     if (targetType === CommentTargetType.ASSIGNMENT) {
-      const a = await this.prisma.assignment.findFirst({
-        where: { id: targetId },
-      });
+      const a = await this.prisma.orm.Assignment.where({
+        id: targetId,
+      }).first();
       return a?.classId ?? null;
     }
     return null;

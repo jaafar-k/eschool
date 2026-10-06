@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { AnnouncementsService } from './announcements.service';
-import { AnnouncementsController } from './announcements.controller';
+import { AnnouncementsService } from './announcements.service.js';
+import { AnnouncementsController } from './announcements.controller.js';
 
 @Module({
   controllers: [AnnouncementsController],

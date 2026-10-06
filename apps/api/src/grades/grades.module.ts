@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { GradesService } from './grades.service';
-import { GradesController } from './grades.controller';
-import { AuditModule } from '../audit/audit.module';
+import { GradesService } from './grades.service.js';
+import { GradesController } from './grades.controller.js';
+import { AuditModule } from '../audit/audit.module.js';
 
 @Module({
   imports: [AuditModule],

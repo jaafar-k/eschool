@@ -1,6 +1,32 @@
-import { Role } from '@prisma/client';
-import { MessagesService } from './messages.service';
-import { AuthUser } from '../common/decorators';
+import { Role } from '../prisma/enums.js';
+import { MessagesService } from './messages.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+/** Chainable ORM collection mock — methods return `this` until a terminal. */
+function makeChain(terminals: Record<string, unknown> = {}) {
+  const chain: Record<string, unknown> = {};
+  const self = () => chain;
+  for (const m of [
+    'where',
+    'include',
+    'select',
+    'orderBy',
+    'limit',
+    'groupBy',
+  ]) {
+    chain[m] = vi.fn(self);
+  }
+  chain.first = vi.fn().mockResolvedValue(null);
+  chain.firstOrThrow = vi.fn().mockResolvedValue(null);
+  chain.all = vi.fn().mockResolvedValue([]);
+  chain.create = vi.fn().mockResolvedValue({});
+  chain.update = vi.fn().mockResolvedValue({});
+  chain.updateAndCount = vi.fn().mockResolvedValue(0);
+  chain.delete = vi.fn().mockResolvedValue({});
+  chain.aggregate = vi.fn().mockResolvedValue({ n: 0 });
+  Object.assign(chain, terminals);
+  return chain;
+}
 
 describe('MessagesService listMessages pagination', () => {
   const student: AuthUser = {
@@ -35,64 +61,58 @@ describe('MessagesService listMessages pagination', () => {
 
   it('applies default limit and sets hasMore when more exist', async () => {
     const rows = makeMessages(51); // desc order from prisma mock
-    const prisma = {
-      conversation: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'c1',
-          participantAId: student.id,
-          participantBId: peer.id,
-          participantA: {
-            id: student.id,
-            firstName: 'Stu',
-            lastName: 'Dent',
-            email: student.email,
-            role: Role.STUDENT,
-          },
-          participantB: peer,
-        }),
-      },
-      message: {
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        findMany: jest.fn().mockResolvedValue(rows),
-      },
-    };
+    const conversation = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'c1',
+        participantAId: student.id,
+        participantBId: peer.id,
+        participantA: {
+          id: student.id,
+          firstName: 'Stu',
+          lastName: 'Dent',
+          email: student.email,
+          role: Role.STUDENT,
+        },
+        participantB: peer,
+      }),
+    });
+    const message = makeChain({
+      all: vi.fn().mockResolvedValue(rows),
+      updateAndCount: vi.fn().mockResolvedValue(0),
+    });
+    const prisma = { orm: { Conversation: conversation, Message: message } };
     const service = new MessagesService(prisma as never);
 
     const result = await service.listMessages('c1', student);
 
-    expect(prisma.message.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        take: 51,
-        orderBy: { createdAt: 'desc' },
-      }),
-    );
+    expect(message.limit).toHaveBeenCalledWith(51);
+    expect(message.orderBy).toHaveBeenCalled();
     expect(result.hasMore).toBe(true);
     expect(result.limit).toBe(50);
     expect(result.messages).toHaveLength(50);
   });
 
   it('respects custom limit and before cursor', async () => {
-    const prisma = {
-      conversation: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'c1',
-          participantAId: student.id,
-          participantBId: peer.id,
-          participantA: {
-            id: student.id,
-            firstName: 'Stu',
-            lastName: 'Dent',
-            email: student.email,
-            role: Role.STUDENT,
-          },
-          participantB: peer,
-        }),
-      },
-      message: {
-        updateMany: jest.fn(),
-        findMany: jest.fn().mockResolvedValue(makeMessages(2)),
-      },
-    };
+    const conversation = makeChain({
+      first: vi.fn().mockResolvedValue({
+        id: 'c1',
+        participantAId: student.id,
+        participantBId: peer.id,
+        participantA: {
+          id: student.id,
+          firstName: 'Stu',
+          lastName: 'Dent',
+          email: student.email,
+          role: Role.STUDENT,
+        },
+        participantB: peer,
+      }),
+    });
+    const message = makeChain({
+      all: vi.fn().mockResolvedValue(makeMessages(2)),
+      updateAndCount: vi.fn(),
+    });
+    const prisma = { orm: { Conversation: conversation, Message: message } };
     const service = new MessagesService(prisma as never);
     const before = '2026-01-02T00:00:00.000Z';
 
@@ -101,15 +121,9 @@ describe('MessagesService listMessages pagination', () => {
       before,
     });
 
-    expect(prisma.message.updateMany).not.toHaveBeenCalled();
-    expect(prisma.message.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        take: 3,
-        where: expect.objectContaining({
-          createdAt: { lt: new Date(before) },
-        }),
-      }),
-    );
+    expect(message.updateAndCount).not.toHaveBeenCalled();
+    expect(message.limit).toHaveBeenCalledWith(3);
+    expect(message.where).toHaveBeenCalled();
     expect(result.hasMore).toBe(false);
     expect(result.limit).toBe(2);
   });

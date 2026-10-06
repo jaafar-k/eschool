@@ -8,7 +8,7 @@ import {
 import type { Response } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
-import { LOGOS_DIR } from './schools.service';
+import { LOGOS_DIR } from './schools.service.js';
 
 @Controller('public')
 export class PublicController {

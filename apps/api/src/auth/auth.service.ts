@@ -7,9 +7,10 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
-import { PrismaService } from '../prisma/prisma.service';
-import { LoginDto } from './dto';
-import { sanitizeUser } from '../common/decorators';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { newId } from '../prisma/ids.js';
+import { LoginDto } from './dto.js';
+import { sanitizeUser } from '../common/decorators.js';
 
 @Injectable()
 export class AuthService {
@@ -20,9 +21,9 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
-    });
+    const user = await this.prisma.orm.User.where({
+      email: dto.email.toLowerCase(),
+    }).first();
     if (
       !user ||
       user.deletedAt ||
@@ -34,31 +35,35 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string) {
-    const stored = await this.prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
-      include: { user: true },
-    });
-    if (!stored || stored.expiresAt < new Date() || stored.user.deletedAt) {
+    const stored = await this.prisma.orm.RefreshToken.where({
+      token: refreshToken,
+    })
+      .include('user')
+      .first();
+    if (
+      !stored ||
+      stored.expiresAt < new Date() ||
+      stored.user.deletedAt
+    ) {
       if (stored) {
-        await this.prisma.refreshToken.delete({ where: { id: stored.id } });
+        await this.prisma.orm.RefreshToken.where({ id: stored.id }).delete();
       }
       throw new UnauthorizedException('Invalid refresh token');
     }
-    await this.prisma.refreshToken.delete({ where: { id: stored.id } });
+    await this.prisma.orm.RefreshToken.where({ id: stored.id }).delete();
     return this.issueTokens(stored.userId);
   }
 
   async me(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.orm.User.first({ id: userId });
     if (!user || user.deletedAt) throw new BadRequestException('User not found');
     return sanitizeUser(user);
   }
 
   private async issueTokens(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-    });
-    if (user.deletedAt) throw new UnauthorizedException('Invalid email or password');
+    const user = await this.prisma.orm.User.where({ id: userId }).first();
+    if (!user || user.deletedAt)
+      throw new UnauthorizedException('Invalid email or password');
     const payload = { sub: user.id, email: user.email, role: user.role };
     const accessToken = await this.jwt.signAsync(payload, {
       secret: this.config.get('JWT_SECRET'),
@@ -67,8 +72,11 @@ export class AuthService {
     const refreshToken = randomBytes(48).toString('hex');
     const days = 7;
     const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-    await this.prisma.refreshToken.create({
-      data: { token: refreshToken, userId: user.id, expiresAt },
+    await this.prisma.orm.RefreshToken.create({
+      id: newId(),
+      token: refreshToken,
+      userId: user.id,
+      expiresAt,
     });
     return {
       accessToken,

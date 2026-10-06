@@ -1,6 +1,31 @@
-import { Role } from '@prisma/client';
-import { DashboardService } from './dashboard.service';
-import { AuthUser } from '../common/decorators';
+vi.mock('../prisma/query-helpers.js', () => ({
+  classIdsForSchool: vi.fn(async () => ['class-1']),
+  classIdsOwnedByTeacher: vi.fn(async () => ['class-1']),
+}));
+
+import { Role } from '../prisma/enums.js';
+import { DashboardService } from './dashboard.service.js';
+import { AuthUser } from '../common/decorators.js';
+
+function makeChain(terminals: Record<string, unknown> = {}) {
+  const chain: Record<string, unknown> = {};
+  const self = () => chain;
+  for (const m of [
+    'where',
+    'include',
+    'select',
+    'orderBy',
+    'limit',
+    'groupBy',
+  ]) {
+    chain[m] = vi.fn(self);
+  }
+  chain.first = vi.fn().mockResolvedValue(null);
+  chain.all = vi.fn().mockResolvedValue([]);
+  chain.aggregate = vi.fn().mockResolvedValue({ n: 0 });
+  Object.assign(chain, terminals);
+  return chain;
+}
 
 describe('DashboardService charts aggregates', () => {
   const admin: AuthUser = {
@@ -12,39 +37,42 @@ describe('DashboardService charts aggregates', () => {
     lastName: 'Min',
   };
 
-  it('uses gradeEntry.count / assignmentCompletion.count — not findMany', async () => {
-    const gradeEntry = {
-      findMany: jest.fn(),
-      count: jest.fn().mockResolvedValue(0),
-    };
-    const assignmentCompletion = {
-      findMany: jest.fn(),
-      count: jest.fn().mockResolvedValue(0),
-    };
+  it('uses GradeEntry/AssignmentCompletion aggregate — not all()', async () => {
+    const gradeEntry = makeChain({
+      all: vi.fn(),
+      aggregate: vi.fn().mockResolvedValue({ n: 0 }),
+    });
+    const assignmentCompletion = makeChain({
+      all: vi.fn(),
+      aggregate: vi.fn().mockResolvedValue({ n: 0 }),
+    });
     const prisma = {
-      user: {
-        groupBy: jest.fn().mockResolvedValue([]),
+      orm: {
+        User: makeChain({
+          aggregate: vi.fn().mockResolvedValue([{ role: Role.ADMIN, count: 0 }]),
+        }),
+        Assignment: makeChain({
+          aggregate: vi.fn().mockResolvedValue([]),
+          all: vi.fn().mockResolvedValue([]),
+        }),
+        AttendanceSession: makeChain({
+          all: vi.fn().mockResolvedValue([]),
+        }),
+        AttendanceRecord: makeChain({
+          all: vi.fn().mockResolvedValue([]),
+        }),
+        GradeEntry: gradeEntry,
+        AssignmentCompletion: assignmentCompletion,
       },
-      assignment: {
-        groupBy: jest.fn().mockResolvedValue([]),
-      },
-      attendanceSession: {
-        findMany: jest.fn().mockResolvedValue([]),
-      },
-      attendanceRecord: {
-        findMany: jest.fn().mockResolvedValue([]),
-      },
-      gradeEntry,
-      assignmentCompletion,
     };
     const service = new DashboardService(prisma as never);
 
     const result = await service.charts(admin);
 
-    expect(gradeEntry.findMany).not.toHaveBeenCalled();
-    expect(assignmentCompletion.findMany).not.toHaveBeenCalled();
-    expect(gradeEntry.count).toHaveBeenCalledTimes(5);
-    expect(assignmentCompletion.count).toHaveBeenCalledTimes(2);
+    expect(gradeEntry.all).not.toHaveBeenCalled();
+    expect(assignmentCompletion.all).not.toHaveBeenCalled();
+    expect(gradeEntry.aggregate).toHaveBeenCalledTimes(5);
+    expect(assignmentCompletion.aggregate).toHaveBeenCalledTimes(2);
     expect(result.gradesDistribution).toHaveLength(5);
     expect(result.homeworkCompletion).toEqual({
       done: 0,

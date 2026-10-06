@@ -9,17 +9,17 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { MessagesService } from './messages.service';
+import { Role } from '../prisma/enums.js';
+import { MessagesService } from './messages.service.js';
 import {
   ListMessagesQueryDto,
   MessageModerationQueryDto,
   SendMessageDto,
   SetMessageVisibilityDto,
-} from './dto';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+} from './dto.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 
 @Controller('messages')
 @UseGuards(JwtAuthGuard, RolesGuard)

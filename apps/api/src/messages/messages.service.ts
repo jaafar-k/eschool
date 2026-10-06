@@ -4,27 +4,28 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
-import { AuthUser } from '../common/decorators';
-import { isAdminRole } from '../common/roles';
-import { teacherOwnsClassOrCourse } from '../common/teacher-access';
+import { or } from '@prisma/orm-sqlite/orm-client';
+import { Role } from '../prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { newId } from '../prisma/ids.js';
+import { AuthUser } from '../common/decorators.js';
+import { isAdminRole } from '../common/roles.js';
 import {
   blockedWordsByLang,
   findBlockedWords,
-} from '../common/blocked-words';
+} from '../common/blocked-words.js';
 import {
   MessageModerationQueryDto,
   SendMessageDto,
-} from './dto';
+} from './dto.js';
 
-const userPublicSelect = {
-  id: true,
-  firstName: true,
-  lastName: true,
-  email: true,
-  role: true,
-} as const;
+const userPublicFields = [
+  'id',
+  'firstName',
+  'lastName',
+  'email',
+  'role',
+] as const;
 
 type ContactUser = {
   id: string;
@@ -38,6 +39,10 @@ type ContactUser = {
 /** Normalize pair so participantAId < participantBId for unique lookup. */
 function orderedPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
+}
+
+function likeContains(q: string) {
+  return `%${q}%`;
 }
 
 @Injectable()
@@ -66,50 +71,52 @@ export class MessagesService {
   }
 
   private async contactsForStudent(actor: AuthUser): Promise<ContactUser[]> {
-    const enrollments = await this.prisma.enrollment.findMany({
-      where: { studentId: actor.id },
-      select: { classId: true },
-    });
+    const enrollments = await this.prisma.orm.Enrollment.where({
+      studentId: actor.id,
+    })
+      .select('classId')
+      .all();
     const classIds = enrollments.map((e) => e.classId);
     if (!classIds.length) return [];
 
-    // Classmates: other students sharing any enrolled class
-    const classmateEnrollments = await this.prisma.enrollment.findMany({
-      where: {
-        classId: { in: classIds },
-        studentId: { not: actor.id },
-      },
-      select: {
-        student: { select: userPublicSelect },
-      },
-    });
+    const classmateEnrollments = await this.prisma.orm.Enrollment.where((e) =>
+      e.classId.in(classIds),
+    )
+      .where((e) => e.studentId.neq(actor.id))
+      .include('student', (s) => s.select(...userPublicFields))
+      .all();
 
-    // Teachers: course teachers + homeroom teachers of enrolled classes
-    const classes = await this.prisma.classRoom.findMany({
-      where: { id: { in: classIds }, schoolId: actor.schoolId },
-      select: {
-        teacher: { select: userPublicSelect },
-        courses: {
-          select: {
-            teacher: { select: userPublicSelect },
-          },
-        },
-      },
-    });
+    const classes = await this.prisma.orm.ClassRoom.where((c) =>
+      c.id.in(classIds),
+    )
+      .where({ schoolId: actor.schoolId })
+      .include('teacher', (t) => t.select(...userPublicFields))
+      .include('courses', (course) =>
+        course.include('teacher', (t) => t.select(...userPublicFields)),
+      )
+      .all();
 
     const byId = new Map<string, ContactUser>();
 
     for (const e of classmateEnrollments) {
-      byId.set(e.student.id, { ...e.student, reason: 'classmate' });
+      if (!e.student) continue;
+      byId.set(e.student.id, {
+        ...(e.student as ContactUser),
+        reason: 'classmate',
+      });
     }
     for (const cls of classes) {
       if (cls.teacher) {
-        byId.set(cls.teacher.id, { ...cls.teacher, reason: 'homeroom' });
+        byId.set(cls.teacher.id, {
+          ...(cls.teacher as ContactUser),
+          reason: 'homeroom',
+        });
       }
       for (const course of cls.courses) {
+        if (!course.teacher) continue;
         const existing = byId.get(course.teacher.id);
         byId.set(course.teacher.id, {
-          ...course.teacher,
+          ...(course.teacher as ContactUser),
           reason: existing?.reason ?? 'course',
         });
       }
@@ -123,25 +130,29 @@ export class MessagesService {
   }
 
   private async contactsForTeacher(actor: AuthUser): Promise<ContactUser[]> {
-    const classes = await this.prisma.classRoom.findMany({
-      where: {
-        schoolId: actor.schoolId,
-        ...teacherOwnsClassOrCourse(actor.id),
-      },
-      select: {
-        enrollments: {
-          select: {
-            student: { select: userPublicSelect },
-          },
-        },
-      },
-    });
+    const classes = await this.prisma.orm.ClassRoom.where({
+      schoolId: actor.schoolId,
+    })
+      .where((c) =>
+        or(
+          c.teacherId.eq(actor.id),
+          c.courses.some((course) => course.teacherId.eq(actor.id)),
+        ),
+      )
+      .include('enrollments', (e) =>
+        e.include('student', (s) => s.select(...userPublicFields)),
+      )
+      .all();
 
     const byId = new Map<string, ContactUser>();
 
     for (const cls of classes) {
       for (const e of cls.enrollments) {
-        byId.set(e.student.id, { ...e.student, reason: 'student' });
+        if (!e.student) continue;
+        byId.set(e.student.id, {
+          ...(e.student as ContactUser),
+          reason: 'student',
+        });
       }
     }
 
@@ -157,10 +168,12 @@ export class MessagesService {
     if (peerId === actor.id) {
       throw new ForbiddenException('Cannot message yourself');
     }
-    const peer = await this.prisma.user.findFirst({
-      where: { id: peerId, schoolId: actor.schoolId },
-      select: userPublicSelect,
-    });
+    const peer = await this.prisma.orm.User.where({
+      id: peerId,
+      schoolId: actor.schoolId,
+    })
+      .select(...userPublicFields)
+      .first();
     if (!peer) throw new NotFoundException('User not found');
 
     const contacts = await this.contacts(actor);
@@ -175,32 +188,23 @@ export class MessagesService {
       throw new ForbiddenException('Messaging is for students and teachers');
     }
 
-    const conversations = await this.prisma.conversation.findMany({
-      where: {
-        schoolId: actor.schoolId,
-        OR: [
-          { participantAId: actor.id },
-          { participantBId: actor.id },
-        ],
-      },
-      include: {
-        participantA: { select: userPublicSelect },
-        participantB: { select: userPublicSelect },
-        messages: {
-          where: { hiddenAt: null },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            body: true,
-            senderId: true,
-            createdAt: true,
-            readAt: true,
-          },
-        },
-      },
-      orderBy: { updatedAt: 'desc' },
-    });
+    const conversations = await this.prisma.orm.Conversation.where({
+      schoolId: actor.schoolId,
+    })
+      .where((c) =>
+        or(c.participantAId.eq(actor.id), c.participantBId.eq(actor.id)),
+      )
+      .include('participantA', (u) => u.select(...userPublicFields))
+      .include('participantB', (u) => u.select(...userPublicFields))
+      .include('messages', (m) =>
+        m
+          .where((r) => r.hiddenAt.isNull())
+          .orderBy((r) => r.createdAt.desc())
+          .limit(1)
+          .select('id', 'body', 'senderId', 'createdAt', 'readAt'),
+      )
+      .orderBy((c) => c.updatedAt.desc())
+      .all();
 
     return conversations.map((c) => {
       const peer =
@@ -234,30 +238,27 @@ export class MessagesService {
 
     // Mark unread visible messages from peer as read (latest page only)
     if (!beforeDate) {
-      await this.prisma.message.updateMany({
-        where: {
-          conversationId,
-          senderId: { not: actor.id },
-          readAt: null,
-          hiddenAt: null,
-        },
-        data: { readAt: new Date() },
-      });
+      await this.prisma.orm.Message.where({ conversationId })
+        .where((m) => m.senderId.neq(actor.id))
+        .where((m) => m.readAt.isNull())
+        .where((m) => m.hiddenAt.isNull())
+        .updateAndCount({ readAt: new Date() });
+    }
+
+    let q = this.prisma.orm.Message.where({ conversationId }).where((m) =>
+      m.hiddenAt.isNull(),
+    );
+    if (beforeDate) {
+      const before = beforeDate;
+      q = q.where((m) => m.createdAt.lt(before));
     }
 
     // Fetch newest-first (+1) so we can page older via `before` without unbounded loads
-    const rows = await this.prisma.message.findMany({
-      where: {
-        conversationId,
-        hiddenAt: null,
-        ...(beforeDate ? { createdAt: { lt: beforeDate } } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-      take: limit + 1,
-      include: {
-        sender: { select: userPublicSelect },
-      },
-    });
+    const rows = await q
+      .orderBy((m) => m.createdAt.desc())
+      .limit(limit + 1)
+      .include('sender', (u) => u.select(...userPublicFields))
+      .all();
 
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
@@ -289,14 +290,10 @@ export class MessagesService {
     const peer = await this.assertCanMessage(actor, dto.recipientId);
     const [aId, bId] = orderedPair(actor.id, peer.id);
 
-    let conversation = await this.prisma.conversation.findUnique({
-      where: {
-        participantAId_participantBId: {
-          participantAId: aId,
-          participantBId: bId,
-        },
-      },
-    });
+    let conversation = await this.prisma.orm.Conversation.where({
+      participantAId: aId,
+      participantBId: bId,
+    }).first();
 
     // Reject cross-school thread reuse if participants somehow share ids across schools
     if (conversation && conversation.schoolId !== actor.schoolId) {
@@ -304,29 +301,29 @@ export class MessagesService {
     }
 
     if (!conversation) {
-      conversation = await this.prisma.conversation.create({
-        data: {
-          schoolId: actor.schoolId,
-          participantAId: aId,
-          participantBId: bId,
-        },
+      conversation = await this.prisma.orm.Conversation.create({
+        id: newId(),
+        schoolId: actor.schoolId,
+        participantAId: aId,
+        participantBId: bId,
       });
     }
 
-    const message = await this.prisma.message.create({
-      data: {
-        conversationId: conversation.id,
-        senderId: actor.id,
-        body,
-      },
-      include: {
-        sender: { select: userPublicSelect },
-      },
+    const created = await this.prisma.orm.Message.create({
+      id: newId(),
+      conversationId: conversation.id,
+      senderId: actor.id,
+      body,
     });
 
-    await this.prisma.conversation.update({
-      where: { id: conversation.id },
-      data: { updatedAt: new Date() },
+    const message = await this.prisma.orm.Message.where({ id: created.id })
+      .include('sender', (u) => u.select(...userPublicFields))
+      .first();
+    if (!message) throw new NotFoundException('Message not found');
+
+    // Touch conversation so updatedAt (temporal) advances for thread ordering
+    await this.prisma.orm.Conversation.where({ id: conversation.id }).update({
+      schoolId: conversation.schoolId,
     });
 
     return {
@@ -343,77 +340,96 @@ export class MessagesService {
     const visibility = (query.visibility || 'all').toLowerCase();
     const q = query.q?.trim();
 
-    const where: Prisma.MessageWhereInput = {
-      conversation: { schoolId: actor.schoolId },
-      ...(visibility === 'hidden'
-        ? { hiddenAt: { not: null } }
-        : visibility === 'visible'
-          ? { hiddenAt: null }
-          : {}),
-      ...(query.from || query.to
-        ? {
-            createdAt: {
-              ...(query.from ? { gte: new Date(query.from) } : {}),
-              ...(query.to ? { lte: new Date(query.to) } : {}),
-            },
-          }
-        : {}),
-      ...(q
-        ? {
-            OR: [
-              { body: { contains: q } },
-              { sender: { firstName: { contains: q } } },
-              { sender: { lastName: { contains: q } } },
-              { sender: { email: { contains: q } } },
-              {
-                conversation: {
-                  participantA: { firstName: { contains: q } },
-                },
-              },
-              {
-                conversation: {
-                  participantA: { lastName: { contains: q } },
-                },
-              },
-              {
-                conversation: {
-                  participantB: { firstName: { contains: q } },
-                },
-              },
-              {
-                conversation: {
-                  participantB: { lastName: { contains: q } },
-                },
-              },
-            ],
-          }
-        : {}),
-    };
+    // Resolve school conversation IDs first — to-one conversation fields are Orderable-only
+    const schoolConversations = await this.prisma.orm.Conversation.where({
+      schoolId: actor.schoolId,
+    })
+      .select('id')
+      .all();
+    const conversationIds = schoolConversations.map((c) => c.id);
+    if (conversationIds.length === 0) return [];
 
-    const rows = await this.prisma.message.findMany({
-      where,
-      include: {
-        sender: { select: userPublicSelect },
-        hiddenBy: {
-          select: { id: true, firstName: true, lastName: true },
-        },
-        conversation: {
-          select: {
-            id: true,
-            participantA: { select: userPublicSelect },
-            participantB: { select: userPublicSelect },
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      take,
-    });
+    let chain = this.prisma.orm.Message.where((m) =>
+      m.conversationId.in(conversationIds),
+    );
+
+    if (visibility === 'hidden') {
+      chain = chain.where((m) => m.hiddenAt.isNotNull());
+    } else if (visibility === 'visible') {
+      chain = chain.where((m) => m.hiddenAt.isNull());
+    }
+
+    if (query.from) {
+      const from = new Date(query.from);
+      chain = chain.where((m) => m.createdAt.gte(from));
+    }
+    if (query.to) {
+      const to = new Date(query.to);
+      chain = chain.where((m) => m.createdAt.lte(to));
+    }
+
+    if (q) {
+      const pattern = likeContains(q);
+      const matchingUsers = await this.prisma.orm.User.where({
+        schoolId: actor.schoolId,
+      })
+        .where((u) =>
+          or(
+            u.firstName.like(pattern),
+            u.lastName.like(pattern),
+            u.email.like(pattern),
+          ),
+        )
+        .select('id')
+        .all();
+      const userIds = matchingUsers.map((u) => u.id);
+      const matchingConvs =
+        userIds.length === 0
+          ? []
+          : await this.prisma.orm.Conversation.where({
+              schoolId: actor.schoolId,
+            })
+              .where((c) =>
+                or(
+                  c.participantAId.in(userIds),
+                  c.participantBId.in(userIds),
+                ),
+              )
+              .select('id')
+              .all();
+      const matchConvIds = matchingConvs.map((c) => c.id);
+      chain = chain.where((m) =>
+        or(
+          m.body.like(pattern),
+          ...(userIds.length ? [m.senderId.in(userIds)] : []),
+          ...(matchConvIds.length
+            ? [m.conversationId.in(matchConvIds)]
+            : []),
+        ),
+      );
+    }
+
+    const rows = await chain
+      .include('sender', (u) => u.select(...userPublicFields))
+      .include('hiddenBy', (u) => u.select('id', 'firstName', 'lastName'))
+      .include('conversation', (c) =>
+        c
+          .select('id')
+          .include('participantA', (u) => u.select(...userPublicFields))
+          .include('participantB', (u) => u.select(...userPublicFields)),
+      )
+      .orderBy((m) => m.createdAt.desc())
+      .limit(take)
+      .all();
 
     return rows.map((row) => {
+      const conv = row.conversation;
       const peer =
-        row.senderId === row.conversation.participantA.id
-          ? row.conversation.participantB
-          : row.conversation.participantA;
+        conv && conv.participantA && conv.participantB
+          ? row.senderId === conv.participantA.id
+            ? conv.participantB
+            : conv.participantA
+          : null;
       const blockedHits = findBlockedWords(row.body);
       return {
         id: row.id,
@@ -423,7 +439,7 @@ export class MessagesService {
         hiddenAt: row.hiddenAt,
         sender: row.sender,
         peer,
-        conversationId: row.conversation.id,
+        conversationId: conv?.id ?? row.conversationId,
         hiddenBy: row.hiddenBy,
         blockedHits,
         hasBlockedLanguage: blockedHits.length > 0,
@@ -438,25 +454,24 @@ export class MessagesService {
   async setVisibility(id: string, hidden: boolean, actor: AuthUser) {
     if (!isAdminRole(actor.role)) throw new ForbiddenException();
     await this.assertMessageInSchool(id, actor.schoolId);
-    const updated = await this.prisma.message.update({
-      where: { id },
-      data: hidden
+    await this.prisma.orm.Message.where({ id }).update(
+      hidden
         ? { hiddenAt: new Date(), hiddenById: actor.id }
         : { hiddenAt: null, hiddenById: null },
-      include: {
-        sender: { select: userPublicSelect },
-        hiddenBy: {
-          select: { id: true, firstName: true, lastName: true },
-        },
-        conversation: {
-          select: {
-            id: true,
-            participantA: { select: userPublicSelect },
-            participantB: { select: userPublicSelect },
-          },
-        },
-      },
-    });
+    );
+    const updated = await this.prisma.orm.Message.where({ id })
+      .include('sender', (u) => u.select(...userPublicFields))
+      .include('hiddenBy', (u) => u.select('id', 'firstName', 'lastName'))
+      .include('conversation', (c) =>
+        c
+          .select('id')
+          .include('participantA', (u) => u.select(...userPublicFields))
+          .include('participantB', (u) => u.select(...userPublicFields)),
+      )
+      .first();
+    if (!updated?.conversation?.participantA || !updated.conversation.participantB) {
+      throw new NotFoundException('Message not found');
+    }
     const peer =
       updated.senderId === updated.conversation.participantA.id
         ? updated.conversation.participantB
@@ -476,34 +491,31 @@ export class MessagesService {
   async remove(id: string, actor: AuthUser) {
     if (!isAdminRole(actor.role)) throw new ForbiddenException();
     await this.assertMessageInSchool(id, actor.schoolId);
-    await this.prisma.message.delete({ where: { id } });
+    await this.prisma.orm.Message.where({ id }).delete();
     return { ok: true };
   }
 
   /** Ensure message belongs to actor's active school (prevents cross-branch IDOR). */
   private async assertMessageInSchool(id: string, schoolId: string) {
-    const row = await this.prisma.message.findFirst({
-      where: { id, conversation: { schoolId } },
-      select: { id: true },
-    });
-    if (!row) throw new NotFoundException('Message not found');
+    const row = await this.prisma.orm.Message.where({ id })
+      .include('conversation', (c) => c.select('schoolId'))
+      .first();
+    if (!row?.conversation || row.conversation.schoolId !== schoolId) {
+      throw new NotFoundException('Message not found');
+    }
   }
 
   private async findOwnedConversation(id: string, actor: AuthUser) {
-    const conversation = await this.prisma.conversation.findFirst({
-      where: {
-        id,
-        schoolId: actor.schoolId,
-        OR: [
-          { participantAId: actor.id },
-          { participantBId: actor.id },
-        ],
-      },
-      include: {
-        participantA: { select: userPublicSelect },
-        participantB: { select: userPublicSelect },
-      },
-    });
+    const conversation = await this.prisma.orm.Conversation.where({
+      id,
+      schoolId: actor.schoolId,
+    })
+      .where((c) =>
+        or(c.participantAId.eq(actor.id), c.participantBId.eq(actor.id)),
+      )
+      .include('participantA', (u) => u.select(...userPublicFields))
+      .include('participantB', (u) => u.select(...userPublicFields))
+      .first();
     if (!conversation) throw new NotFoundException('Conversation not found');
     return conversation;
   }

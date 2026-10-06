@@ -5,18 +5,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import { Role } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateUserDto, UpdateUserDto } from './dto';
-import { AuthUser, sanitizeUser } from '../common/decorators';
-import { AuditService } from '../audit/audit.service';
+import { Role } from '../prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { newId } from '../prisma/ids.js';
+import { CreateUserDto, UpdateUserDto } from './dto.js';
+import { AuthUser, sanitizeUser } from '../common/decorators.js';
+import { AuditService } from '../audit/audit.service.js';
 import {
   emptyImportResult,
   parseCsv,
   requireHeaders,
   toCsv,
   type CsvImportResult,
-} from '../common/csv';
+} from '../common/csv.js';
 
 /** Roles allowed via CSV import — never escalate to admin via file. */
 const IMPORTABLE_ROLES = new Set<Role>([
@@ -41,17 +42,20 @@ export class UsersService {
   }
 
   async findAll(actor: AuthUser) {
-    const users = await this.prisma.user.findMany({
-      where: { schoolId: actor.schoolId, deletedAt: null },
-      orderBy: [{ role: 'asc' }, { lastName: 'asc' }],
-    });
+    const users = await this.prisma.orm.User.where({ schoolId: actor.schoolId })
+      .where((u) => u.deletedAt.isNull())
+      .orderBy([(u) => u.role.asc(), (u) => u.lastName.asc()])
+      .all();
     return users.map(sanitizeUser);
   }
 
   async findOne(id: string, actor: AuthUser) {
-    const user = await this.prisma.user.findFirst({
-      where: { id, schoolId: actor.schoolId, deletedAt: null },
-    });
+    const user = await this.prisma.orm.User.where({
+      id,
+      schoolId: actor.schoolId,
+    })
+      .where((u) => u.deletedAt.isNull())
+      .first();
     if (!user) throw new NotFoundException('User not found');
     return sanitizeUser(user);
   }
@@ -63,30 +67,29 @@ export class UsersService {
     }
     this.assertAssignableRole(dto.role, actor);
     const schoolId = actor.schoolId;
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
-    });
+    const existing = await this.prisma.orm.User.where({
+      email: dto.email.toLowerCase(),
+    }).first();
     if (existing && !existing.deletedAt) {
       throw new BadRequestException('Email already in use');
     }
     // Soft-deleted email: free the unique slot so a new account can reuse it
     if (existing?.deletedAt) {
-      await this.prisma.user.update({
-        where: { id: existing.id },
-        data: { email: `deleted.${existing.id}.${existing.email}` },
+      await this.prisma.orm.User.where({ id: existing.id }).update({
+        email: `deleted.${existing.id}.${existing.email}`,
       });
     }
     const passwordHash = await bcrypt.hash(dto.password, 10);
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email.toLowerCase(),
-        passwordHash,
-        firstName: dto.firstName,
-        lastName: dto.lastName,
-        role: dto.role,
-        phone: dto.phone,
-        schoolId,
-      },
+    const user = await this.prisma.orm.User.create({
+      id: newId(),
+      email: dto.email.toLowerCase(),
+      passwordHash,
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      role: dto.role,
+      phone: dto.phone ?? null,
+      schoolId,
+      createdAt: new Date(),
     });
     await this.audit.log({
       schoolId: actor.schoolId,
@@ -100,9 +103,12 @@ export class UsersService {
   }
 
   async update(id: string, dto: UpdateUserDto, actor: AuthUser) {
-    const existingUser = await this.prisma.user.findFirst({
-      where: { id, schoolId: actor.schoolId, deletedAt: null },
-    });
+    const existingUser = await this.prisma.orm.User.where({
+      id,
+      schoolId: actor.schoolId,
+    })
+      .where((u) => u.deletedAt.isNull())
+      .first();
     if (!existingUser) throw new NotFoundException('User not found');
     // Non-ORG_ADMIN cannot escalate to ORG_ADMIN or change an ORG_ADMIN's role
     this.assertAssignableRole(dto.role, actor);
@@ -119,14 +125,13 @@ export class UsersService {
     delete data.password;
     if (dto.email) {
       const email = dto.email.toLowerCase();
-      const existing = await this.prisma.user.findUnique({ where: { email } });
+      const existing = await this.prisma.orm.User.where({ email }).first();
       if (existing && existing.id !== id && !existing.deletedAt) {
         throw new BadRequestException('Email already in use');
       }
       if (existing?.deletedAt && existing.id !== id) {
-        await this.prisma.user.update({
-          where: { id: existing.id },
-          data: { email: `deleted.${existing.id}.${existing.email}` },
+        await this.prisma.orm.User.where({ id: existing.id }).update({
+          email: `deleted.${existing.id}.${existing.email}`,
         });
       }
       data.email = email;
@@ -134,7 +139,8 @@ export class UsersService {
     if (dto.password) {
       data.passwordHash = await bcrypt.hash(dto.password, 10);
     }
-    const user = await this.prisma.user.update({ where: { id }, data });
+    const user = await this.prisma.orm.User.where({ id }).update(data);
+    if (!user) throw new NotFoundException('User not found');
     await this.audit.log({
       schoolId: actor.schoolId,
       actorId: actor.id,
@@ -150,21 +156,21 @@ export class UsersService {
     if (id === actor.id) {
       throw new ForbiddenException('Cannot delete your own account');
     }
-    const user = await this.prisma.user.findFirst({
-      where: { id, schoolId: actor.schoolId, deletedAt: null },
-    });
+    const user = await this.prisma.orm.User.where({
+      id,
+      schoolId: actor.schoolId,
+    })
+      .where((u) => u.deletedAt.isNull())
+      .first();
     if (!user) throw new NotFoundException('User not found');
     const now = new Date();
-    await this.prisma.$transaction([
-      this.prisma.refreshToken.deleteMany({ where: { userId: id } }),
-      this.prisma.user.update({
-        where: { id },
-        data: {
-          deletedAt: now,
-          email: `deleted.${id}.${user.email}`,
-        },
-      }),
-    ]);
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.RefreshToken.where({ userId: id }).delete();
+      await tx.orm.User.where({ id }).update({
+        deletedAt: now,
+        email: `deleted.${id}.${user.email}`,
+      });
+    });
     await this.audit.log({
       schoolId: actor.schoolId,
       actorId: actor.id,
@@ -181,27 +187,21 @@ export class UsersService {
     if (!unique.length) {
       throw new BadRequestException('No deletable users selected');
     }
-    const users = await this.prisma.user.findMany({
-      where: {
-        id: { in: unique },
-        schoolId: actor.schoolId,
-        deletedAt: null,
-      },
-    });
+    const users = await this.prisma.orm.User.where((u) => u.id.in(unique))
+      .where({ schoolId: actor.schoolId })
+      .where((u) => u.deletedAt.isNull())
+      .all();
     if (!users.length) throw new NotFoundException('No users found');
     const now = new Date();
-    await this.prisma.$transaction(
-      users.flatMap((u) => [
-        this.prisma.refreshToken.deleteMany({ where: { userId: u.id } }),
-        this.prisma.user.update({
-          where: { id: u.id },
-          data: {
-            deletedAt: now,
-            email: `deleted.${u.id}.${u.email}`,
-          },
-        }),
-      ]),
-    );
+    await this.prisma.transaction(async (tx) => {
+      for (const u of users) {
+        await tx.orm.RefreshToken.where({ userId: u.id }).delete();
+        await tx.orm.User.where({ id: u.id }).update({
+          deletedAt: now,
+          email: `deleted.${u.id}.${u.email}`,
+        });
+      }
+    });
     await this.audit.log({
       schoolId: actor.schoolId,
       actorId: actor.id,
@@ -214,10 +214,10 @@ export class UsersService {
   }
 
   async exportCsv(actor: AuthUser): Promise<string> {
-    const users = await this.prisma.user.findMany({
-      where: { schoolId: actor.schoolId, deletedAt: null },
-      orderBy: [{ role: 'asc' }, { lastName: 'asc' }],
-    });
+    const users = await this.prisma.orm.User.where({ schoolId: actor.schoolId })
+      .where((u) => u.deletedAt.isNull())
+      .orderBy([(u) => u.role.asc(), (u) => u.lastName.asc()])
+      .all();
     const csv = toCsv(
       ['email', 'firstName', 'lastName', 'role', 'phone'],
       users.map((u) => [u.email, u.firstName, u.lastName, u.role, u.phone ?? '']),
@@ -250,7 +250,17 @@ export class UsersService {
     }
 
     const result = emptyImportResult();
-    // 1-based data row numbers (header = row 1)
+    type Pending = {
+      row: number;
+      email: string;
+      firstName: string;
+      lastName: string;
+      role: Role;
+      phone: string | undefined;
+      password: string;
+    };
+    const pending: Pending[] = [];
+
     let rowNum = 1;
     for (const row of parsed.rows) {
       rowNum++;
@@ -275,76 +285,179 @@ export class UsersService {
         });
         continue;
       }
-      const role = roleRaw as Role;
+      pending.push({
+        row: rowNum,
+        email,
+        firstName,
+        lastName,
+        role: roleRaw as Role,
+        phone,
+        password,
+      });
+    }
 
-      try {
-        const existing = await this.prisma.user.findUnique({
-          where: { email },
-        });
-        if (existing && !existing.deletedAt) {
-          if (existing.schoolId !== actor.schoolId) {
+    if (!pending.length) {
+      await this.audit.log({
+        schoolId: actor.schoolId,
+        actorId: actor.id,
+        action: 'USER_IMPORT',
+        entityType: 'User',
+        summary: `Imported users CSV (created 0, updated 0, errors ${result.errors.length})`,
+        metadata: {
+          created: 0,
+          updated: 0,
+          errorCount: result.errors.length,
+        },
+      });
+      return result;
+    }
+
+    // One lookup for all emails in the file
+    const emails = [...new Set(pending.map((p) => p.email))];
+    const existingUsers = await this.prisma.orm.User.where((u) =>
+      u.email.in(emails),
+    ).all();
+    const existingByEmail = new Map(
+      existingUsers.map((u) => [u.email.toLowerCase(), u]),
+    );
+
+    type CreateRow = {
+      id: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+      role: Role;
+      phone: string | null;
+      schoolId: string;
+      passwordHash: string;
+      createdAt: Date;
+    };
+    const createsByEmail = new Map<string, CreateRow>();
+    type UpdateRow = {
+      id: string;
+      firstName: string;
+      lastName: string;
+      role: Role;
+      phone: string | null;
+      passwordHash?: string;
+    };
+    const updatesById = new Map<string, UpdateRow>();
+    type SoftDeleteRename = { id: string; email: string };
+    const softDeleteRenames: SoftDeleteRename[] = [];
+
+    // Cache bcrypt hashes for repeated passwords in the same file
+    const hashCache = new Map<string, string>();
+    const hashPassword = async (password: string) => {
+      let hash = hashCache.get(password);
+      if (!hash) {
+        hash = await bcrypt.hash(password, 10);
+        hashCache.set(password, hash);
+      }
+      return hash;
+    };
+
+    for (const p of pending) {
+      const pendingCreate = createsByEmail.get(p.email);
+      if (pendingCreate) {
+        // Later CSV row for same email merges into the pending create
+        if (p.password) {
+          if (p.password.length < 6) {
             result.errors.push({
-              row: rowNum,
-              message: 'Email belongs to another school',
+              row: p.row,
+              message: 'password must be at least 6 characters',
             });
             continue;
           }
-          // Update within school — password optional
-          const data: {
-            firstName: string;
-            lastName: string;
-            role: Role;
-            phone?: string | null;
-            passwordHash?: string;
-          } = { firstName, lastName, role, phone: phone ?? null };
-          if (password) {
-            if (password.length < 6) {
-              result.errors.push({
-                row: rowNum,
-                message: 'password must be at least 6 characters',
-              });
-              continue;
-            }
-            data.passwordHash = await bcrypt.hash(password, 10);
-          }
-          await this.prisma.user.update({
-            where: { id: existing.id },
-            data,
-          });
-          result.updated++;
-        } else {
-          if (!password || password.length < 6) {
-            result.errors.push({
-              row: rowNum,
-              message: 'password (min 6) required when creating a user',
-            });
-            continue;
-          }
-          if (existing?.deletedAt) {
-            await this.prisma.user.update({
-              where: { id: existing.id },
-              data: { email: `deleted.${existing.id}.${existing.email}` },
-            });
-          }
-          await this.prisma.user.create({
-            data: {
-              email,
-              firstName,
-              lastName,
-              role,
-              phone,
-              schoolId: actor.schoolId,
-              passwordHash: await bcrypt.hash(password, 10),
-            },
-          });
-          result.created++;
+          pendingCreate.passwordHash = await hashPassword(p.password);
         }
-      } catch (e) {
-        result.errors.push({
-          row: rowNum,
-          message: e instanceof Error ? e.message : 'Failed to import row',
+        pendingCreate.firstName = p.firstName;
+        pendingCreate.lastName = p.lastName;
+        pendingCreate.role = p.role;
+        pendingCreate.phone = p.phone ?? null;
+        continue;
+      }
+
+      const existing = existingByEmail.get(p.email);
+      if (existing && !existing.deletedAt) {
+        if (existing.schoolId !== actor.schoolId) {
+          result.errors.push({
+            row: p.row,
+            message: 'Email belongs to another school',
+          });
+          continue;
+        }
+        const data: UpdateRow = {
+          id: existing.id,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          role: p.role,
+          phone: p.phone ?? null,
+        };
+        if (p.password) {
+          if (p.password.length < 6) {
+            result.errors.push({
+              row: p.row,
+              message: 'password must be at least 6 characters',
+            });
+            continue;
+          }
+          data.passwordHash = await hashPassword(p.password);
+        }
+        updatesById.set(existing.id, data);
+      } else {
+        if (!p.password || p.password.length < 6) {
+          result.errors.push({
+            row: p.row,
+            message: 'password (min 6) required when creating a user',
+          });
+          continue;
+        }
+        if (existing?.deletedAt) {
+          softDeleteRenames.push({
+            id: existing.id,
+            email: `deleted.${existing.id}.${existing.email}`,
+          });
+          existingByEmail.delete(p.email);
+        }
+        createsByEmail.set(p.email, {
+          id: newId(),
+          email: p.email,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          role: p.role,
+          phone: p.phone ?? null,
+          schoolId: actor.schoolId,
+          passwordHash: await hashPassword(p.password),
+          createdAt: new Date(),
         });
       }
+    }
+
+    const toCreate = [...createsByEmail.values()];
+    const toUpdate = [...updatesById.values()];
+
+    try {
+      await this.prisma.transaction(async (tx) => {
+        for (const r of softDeleteRenames) {
+          await tx.orm.User.where({ id: r.id }).update({ email: r.email });
+        }
+        for (const u of toUpdate) {
+          const { id, ...data } = u;
+          await tx.orm.User.where({ id }).update(data);
+        }
+        if (toCreate.length) {
+          await tx.orm.User.createAll(toCreate);
+        }
+      });
+      result.created = toCreate.length;
+      result.updated = toUpdate.length;
+    } catch (e) {
+      result.errors.push({
+        row: 0,
+        message: e instanceof Error ? e.message : 'Failed to import users',
+      });
+      result.created = 0;
+      result.updated = 0;
     }
 
     await this.audit.log({

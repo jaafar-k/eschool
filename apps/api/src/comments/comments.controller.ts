@@ -9,18 +9,18 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
-import { CommentsService } from './comments.service';
+import { Role } from '../prisma/enums.js';
+import { CommentsService } from './comments.service.js';
 import {
   CreateCommentDto,
   ListCommentsDto,
   ModerationQueryDto,
   SetCommentVisibilityDto,
   UpdateCommentDto,
-} from './dto';
-import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { RolesGuard } from '../common/roles.guard';
-import { Roles, CurrentUser, AuthUser } from '../common/decorators';
+} from './dto.js';
+import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
+import { RolesGuard } from '../common/roles.guard.js';
+import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 
 @Controller('comments')
 @UseGuards(JwtAuthGuard, RolesGuard)

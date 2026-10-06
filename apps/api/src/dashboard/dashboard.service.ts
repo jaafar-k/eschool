@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { AssignmentType, AttendanceStatus, Role } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
-import { AuthUser } from '../common/decorators';
+import { AssignmentType, AttendanceStatus, Role } from '../prisma/enums.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { asIntBool } from '../prisma/dates.js';
+import { classIdsForSchool } from '../prisma/query-helpers.js';
+import { AuthUser } from '../common/decorators.js';
 
 function utcDay(d: Date): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -29,46 +31,46 @@ export class DashboardService {
     const weekEnd = addUtcDays(weekStart, 7);
 
     const schoolId = user.schoolId;
+    const classIds = await classIdsForSchool(this.prisma, schoolId);
+    const scoped = classIds.length ? classIds : ['__none__'];
+
     const [
-      students,
-      classes,
-      attendanceToday,
-      homeworkTomorrow,
-      testsThisWeek,
+      studentsAgg,
+      classesAgg,
+      attendanceTodayAgg,
+      homeworkTomorrowAgg,
+      testsThisWeekAgg,
     ] = await Promise.all([
-      this.prisma.user.count({
-        where: { schoolId, role: Role.STUDENT, deletedAt: null },
-      }),
-      this.prisma.classRoom.count({
-        where: { schoolId, deletedAt: null },
-      }),
-      this.prisma.attendanceSession.count({
-        where: { date: today, deletedAt: null, class: { schoolId } },
-      }),
-      this.prisma.assignment.count({
-        where: {
-          type: AssignmentType.HOMEWORK,
-          deletedAt: null,
-          dueAt: { gte: tomorrow, lt: dayAfter },
-          class: { schoolId },
-        },
-      }),
-      this.prisma.assignment.count({
-        where: {
-          type: AssignmentType.TEST,
-          deletedAt: null,
-          dueAt: { gte: weekStart, lt: weekEnd },
-          class: { schoolId },
-        },
-      }),
+      this.prisma.orm.User.where({ schoolId, role: Role.STUDENT })
+        .where((u) => u.deletedAt.isNull())
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.ClassRoom.where({ schoolId })
+        .where((c) => c.deletedAt.isNull())
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.AttendanceSession.where({ date: today })
+        .where((s) => s.deletedAt.isNull())
+        .where((s) => s.classId.in(scoped))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.Assignment.where({ type: AssignmentType.HOMEWORK })
+        .where((a) => a.deletedAt.isNull())
+        .where((a) => a.dueAt.gte(tomorrow))
+        .where((a) => a.dueAt.lt(dayAfter))
+        .where((a) => a.classId.in(scoped))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.Assignment.where({ type: AssignmentType.TEST })
+        .where((a) => a.deletedAt.isNull())
+        .where((a) => a.dueAt.gte(weekStart))
+        .where((a) => a.dueAt.lt(weekEnd))
+        .where((a) => a.classId.in(scoped))
+        .aggregate((a) => ({ n: a.count() })),
     ]);
 
     return {
-      students,
-      classes,
-      attendanceToday,
-      homeworkTomorrow,
-      testsThisWeek,
+      students: studentsAgg.n,
+      classes: classesAgg.n,
+      attendanceToday: attendanceTodayAgg.n,
+      homeworkTomorrow: homeworkTomorrowAgg.n,
+      testsThisWeek: testsThisWeekAgg.n,
     };
   }
 
@@ -85,92 +87,97 @@ export class DashboardService {
     const weekMonday = addUtcDays(today, -mondayOffset);
     const weekSundayEnd = addUtcDays(weekMonday, 7);
 
-    const gradeBase = { deletedAt: null, class: { schoolId } } as const;
-    const homeworkCompletionWhere = {
-      assignment: {
-        deletedAt: null,
-        type: AssignmentType.HOMEWORK,
-        class: { schoolId },
-      },
-    } as const;
+    const classIds = await classIdsForSchool(this.prisma, schoolId);
+    const scoped = classIds.length ? classIds : ['__none__'];
+
+    // Resolve homework assignment IDs for completion aggregates
+    const homeworkAssignments = await this.prisma.orm.Assignment.where({
+      type: AssignmentType.HOMEWORK,
+    })
+      .where((a) => a.deletedAt.isNull())
+      .where((a) => a.classId.in(scoped))
+      .select('id')
+      .all();
+    const homeworkIds = homeworkAssignments.map((a) => a.id);
+    const homeworkScoped = homeworkIds.length ? homeworkIds : ['__none__'];
 
     const [
       usersByRoleRaw,
       assignmentsByTypeRaw,
       attendanceSessions,
-      attendanceRecords,
       gradeBucket0,
       gradeBucket60,
       gradeBucket70,
       gradeBucket80,
       gradeBucket90,
-      homeworkDone,
-      homeworkPending,
+      homeworkDoneAgg,
+      homeworkPendingAgg,
       assignmentsDueThisWeekRaw,
     ] = await Promise.all([
-      this.prisma.user.groupBy({
-        by: ['role'],
-        where: { schoolId, deletedAt: null },
-        _count: { _all: true },
-      }),
-      this.prisma.assignment.groupBy({
-        by: ['type'],
-        where: { deletedAt: null, class: { schoolId } },
-        _count: { _all: true },
-      }),
-      this.prisma.attendanceSession.findMany({
-        where: {
-          deletedAt: null,
-          date: { gte: trendStart, lt: trendEnd },
-          class: { schoolId },
-        },
-        select: { id: true, date: true },
-      }),
-      this.prisma.attendanceRecord.findMany({
-        where: {
-          session: {
-            deletedAt: null,
-            date: { gte: trendStart, lt: trendEnd },
-            class: { schoolId },
-          },
-        },
-        select: {
-          status: true,
-          session: { select: { date: true } },
-        },
-      }),
+      this.prisma.orm.User.where({ schoolId })
+        .where((u) => u.deletedAt.isNull())
+        .groupBy('role')
+        .aggregate((a) => ({ count: a.count() })),
+      this.prisma.orm.Assignment.where((a) => a.deletedAt.isNull())
+        .where((a) => a.classId.in(scoped))
+        .groupBy('type')
+        .aggregate((a) => ({ count: a.count() })),
+      this.prisma.orm.AttendanceSession.where((s) => s.deletedAt.isNull())
+        .where((s) => s.date.gte(trendStart))
+        .where((s) => s.date.lt(trendEnd))
+        .where((s) => s.classId.in(scoped))
+        .select('id', 'date')
+        .all(),
       // Bucket counts — never load every GradeEntry row into memory
-      this.prisma.gradeEntry.count({
-        where: { ...gradeBase, score: { not: null, lt: 60 } },
-      }),
-      this.prisma.gradeEntry.count({
-        where: { ...gradeBase, score: { gte: 60, lt: 70 } },
-      }),
-      this.prisma.gradeEntry.count({
-        where: { ...gradeBase, score: { gte: 70, lt: 80 } },
-      }),
-      this.prisma.gradeEntry.count({
-        where: { ...gradeBase, score: { gte: 80, lt: 90 } },
-      }),
-      this.prisma.gradeEntry.count({
-        where: { ...gradeBase, score: { gte: 90 } },
-      }),
-      this.prisma.assignmentCompletion.count({
-        where: { ...homeworkCompletionWhere, done: true },
-      }),
-      this.prisma.assignmentCompletion.count({
-        where: { ...homeworkCompletionWhere, done: false },
-      }),
-      this.prisma.assignment.groupBy({
-        by: ['type'],
-        where: {
-          deletedAt: null,
-          dueAt: { gte: weekMonday, lt: weekSundayEnd },
-          class: { schoolId },
-        },
-        _count: { _all: true },
-      }),
+      this.prisma.orm.GradeEntry.where((g) => g.deletedAt.isNull())
+        .where((g) => g.classId.in(scoped))
+        .where((g) => g.score.isNotNull())
+        .where((g) => g.score.lt(60))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.GradeEntry.where((g) => g.deletedAt.isNull())
+        .where((g) => g.classId.in(scoped))
+        .where((g) => g.score.gte(60))
+        .where((g) => g.score.lt(70))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.GradeEntry.where((g) => g.deletedAt.isNull())
+        .where((g) => g.classId.in(scoped))
+        .where((g) => g.score.gte(70))
+        .where((g) => g.score.lt(80))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.GradeEntry.where((g) => g.deletedAt.isNull())
+        .where((g) => g.classId.in(scoped))
+        .where((g) => g.score.gte(80))
+        .where((g) => g.score.lt(90))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.GradeEntry.where((g) => g.deletedAt.isNull())
+        .where((g) => g.classId.in(scoped))
+        .where((g) => g.score.gte(90))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.AssignmentCompletion.where({ done: asIntBool(true) })
+        .where((c) => c.assignmentId.in(homeworkScoped))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.AssignmentCompletion.where({ done: asIntBool(false) })
+        .where((c) => c.assignmentId.in(homeworkScoped))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.Assignment.where((a) => a.deletedAt.isNull())
+        .where((a) => a.dueAt.gte(weekMonday))
+        .where((a) => a.dueAt.lt(weekSundayEnd))
+        .where((a) => a.classId.in(scoped))
+        .groupBy('type')
+        .aggregate((a) => ({ count: a.count() })),
     ]);
+
+    // Attendance records via session IDs (to-one session fields are Orderable-only)
+    const sessionIds = attendanceSessions.map((s) => s.id);
+    const attendanceRecords =
+      sessionIds.length === 0
+        ? []
+        : await this.prisma.orm.AttendanceRecord.where((r) =>
+            r.sessionId.in(sessionIds),
+          )
+            .include('session', (s) => s.select('date'))
+            .select('status', 'sessionId')
+            .all();
 
     const roleOrder: Role[] = [
       Role.ADMIN,
@@ -179,7 +186,7 @@ export class DashboardService {
       Role.STUDENT,
     ];
     const roleCount = Object.fromEntries(
-      usersByRoleRaw.map((r) => [r.role, r._count._all]),
+      usersByRoleRaw.map((r) => [r.role, r.count]),
     ) as Partial<Record<Role, number>>;
     const usersByRole = roleOrder.map((role) => ({
       role,
@@ -191,7 +198,7 @@ export class DashboardService {
       AssignmentType.TEST,
     ];
     const typeCount = Object.fromEntries(
-      assignmentsByTypeRaw.map((r) => [r.type, r._count._all]),
+      assignmentsByTypeRaw.map((r) => [r.type, r.count]),
     ) as Partial<Record<AssignmentType, number>>;
     const assignmentsByType = typeOrder.map((type) => ({
       type,
@@ -199,7 +206,7 @@ export class DashboardService {
     }));
 
     const dueWeekCount = Object.fromEntries(
-      assignmentsDueThisWeekRaw.map((r) => [r.type, r._count._all]),
+      assignmentsDueThisWeekRaw.map((r) => [r.type, r.count]),
     ) as Partial<Record<AssignmentType, number>>;
     const assignmentsDueThisWeek = typeOrder.map((type) => ({
       type,
@@ -217,7 +224,9 @@ export class DashboardService {
       { present: number; absent: number; late: number; excused: number }
     >();
     for (const r of attendanceRecords) {
-      const key = utcDay(r.session.date).toISOString().slice(0, 10);
+      const sessionDate = r.session?.date;
+      if (!sessionDate) continue;
+      const key = utcDay(sessionDate).toISOString().slice(0, 10);
       const bucket = statusByDay.get(key) ?? {
         present: 0,
         absent: 0,
@@ -248,13 +257,15 @@ export class DashboardService {
     });
 
     const gradesDistribution = [
-      { range: '0-59', count: gradeBucket0 },
-      { range: '60-69', count: gradeBucket60 },
-      { range: '70-79', count: gradeBucket70 },
-      { range: '80-89', count: gradeBucket80 },
-      { range: '90-100', count: gradeBucket90 },
+      { range: '0-59', count: gradeBucket0.n },
+      { range: '60-69', count: gradeBucket60.n },
+      { range: '70-79', count: gradeBucket70.n },
+      { range: '80-89', count: gradeBucket80.n },
+      { range: '90-100', count: gradeBucket90.n },
     ];
 
+    const homeworkDone = homeworkDoneAgg.n;
+    const homeworkPending = homeworkPendingAgg.n;
     const homeworkCompletion = {
       done: homeworkDone,
       pending: homeworkPending,
