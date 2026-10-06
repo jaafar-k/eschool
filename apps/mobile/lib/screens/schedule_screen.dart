@@ -29,7 +29,7 @@ class ScheduleScreen extends StatefulWidget {
 }
 
 class _ScheduleScreenState extends State<ScheduleScreen> {
-  _TimetableView view = _TimetableView.day;
+  _TimetableView view = _TimetableView.week;
   late DateTime selected;
   late DateTime weekStart;
   List<Map<String, dynamic>> sessions = [];
@@ -382,8 +382,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           child: Row(
             children: [
               FilterChip(
-                label: Text(l10n.week),
-                selected: view == _TimetableView.week,
+                label: Text(l10n.viewDay),
+                selected: view == _TimetableView.day,
                 showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -395,10 +395,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 labelStyle: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: view == _TimetableView.week ? primary : muted,
+                  color: view == _TimetableView.day ? primary : muted,
                 ),
                 side: BorderSide(
-                  color: view == _TimetableView.week
+                  color: view == _TimetableView.day
                       ? primary.withValues(alpha: 0.35)
                       : Theme.of(context).dividerColor,
                 ),
@@ -406,7 +406,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 onSelected: (on) => _setView(
-                  on ? _TimetableView.week : _TimetableView.day,
+                  on ? _TimetableView.day : _TimetableView.week,
                 ),
               ),
               const SizedBox(width: AppSpace.sm),
