@@ -249,8 +249,10 @@ export class UsersService {
   }
 
   async exportCsv(actor: AuthUser): Promise<string> {
+    // Select only CSV columns — avoid loading passwordHash into memory
     const users = await this.prisma.orm.User.where({ schoolId: actor.schoolId })
       .where((u) => u.deletedAt.isNull())
+      .select('email', 'firstName', 'lastName', 'role', 'phone')
       .orderBy([(u) => u.role.asc(), (u) => u.lastName.asc()])
       .all();
     const csv = toCsv(

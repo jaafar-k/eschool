@@ -102,6 +102,7 @@ export class AttachmentsService {
       .where((a) => a.deletedAt.isNull())
       .include('uploader', (u) => u.select(...authorFields))
       .orderBy((a) => a.createdAt.asc())
+      .limit(200)
       .all();
   }
 
@@ -216,9 +217,13 @@ export class AttachmentsService {
   ): Promise<string | null> {
     if (targetType === 'LESSON') {
       const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
-        .include('chapter', (ch) => ch.include('course'))
+        .include('chapter', (ch) =>
+          ch.include('course', (c) => c.include('class')),
+        )
         .first();
-      return lesson?.chapter?.course?.classId ?? null;
+      const course = lesson?.chapter?.course;
+      if (!course || course.deletedAt || course.class?.deletedAt) return null;
+      return course.classId;
     }
     if (targetType === 'ASSIGNMENT') {
       const a = await this.prisma.orm.Assignment.where({
@@ -230,9 +235,11 @@ export class AttachmentsService {
     }
     if (targetType === 'CHAPTER') {
       const ch = await this.prisma.orm.Chapter.where({ id: targetId })
-        .include('course')
+        .include('course', (c) => c.include('class'))
         .first();
-      return ch?.course?.classId ?? null;
+      const course = ch?.course;
+      if (!course || course.deletedAt || course.class?.deletedAt) return null;
+      return course.classId;
     }
     if (targetType === 'SUBMISSION') {
       const completion = await this.prisma.orm.AssignmentCompletion.where({
@@ -240,7 +247,10 @@ export class AttachmentsService {
       })
         .include('assignment')
         .first();
-      return completion?.assignment?.classId ?? null;
+      if (!completion?.assignment || completion.assignment.deletedAt) {
+        return null;
+      }
+      return completion.assignment.classId;
     }
     if (targetType === 'STEP') {
       const step = await this.prisma.orm.AssignmentStep.where({
@@ -248,7 +258,8 @@ export class AttachmentsService {
       })
         .include('assignment')
         .first();
-      return step?.assignment?.classId ?? null;
+      if (!step?.assignment || step.assignment.deletedAt) return null;
+      return step.assignment.classId;
     }
     return null;
   }
@@ -370,7 +381,9 @@ export class AttachmentsService {
       if (
         !completion ||
         !completion.assignment ||
+        completion.assignment.deletedAt ||
         !completion.assignment.class ||
+        completion.assignment.class.deletedAt ||
         completion.assignment.class.schoolId !== actor.schoolId
       ) {
         throw new NotFoundException('Submission not found');
@@ -458,17 +471,19 @@ export class AttachmentsService {
     const lesson = await this.prisma.orm.Lesson.where({ id: lessonId })
       .include('chapter', (ch) => ch.include('course', (c) => c.include('class')))
       .first();
+    const course = lesson?.chapter?.course;
+    const cls = course?.class;
     if (
       !lesson ||
-      !lesson.chapter?.course?.class ||
-      lesson.chapter.course.class.schoolId !== actor.schoolId
+      !course ||
+      !cls ||
+      course.deletedAt ||
+      cls.deletedAt ||
+      cls.schoolId !== actor.schoolId
     ) {
       throw new NotFoundException('Lesson not found');
     }
-    if (
-      actor.role === Role.TEACHER &&
-      lesson.chapter.course.teacherId !== actor.id
-    ) {
+    if (actor.role === Role.TEACHER && course.teacherId !== actor.id) {
       throw new ForbiddenException('Not your course');
     }
   }
