@@ -407,6 +407,7 @@ model Course {
 
   @@index([classId])
   @@index([teacherId])
+  @@index([classId, deletedAt])
 }
 
 model Chapter {

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import { Role } from '../prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
@@ -76,7 +76,27 @@ export class MessagesService {
     })
       .select('classId')
       .all();
-    const classIds = enrollments.map((e) => e.classId);
+    const enrolledClassIds = enrollments.map((e) => e.classId);
+    if (!enrolledClassIds.length) return [];
+
+    // Active classes only — soft-deleted rooms/courses must not seed contacts
+    const classes = await this.prisma.orm.ClassRoom.where((c) =>
+      c.id.in(enrolledClassIds),
+    )
+      .where({ schoolId: actor.schoolId })
+      .where((c) => c.deletedAt.isNull())
+      .include('teacher', (t) =>
+        t.select(...userPublicFields, 'deletedAt'),
+      )
+      .include('courses', (course) =>
+        course
+          .where((c) => c.deletedAt.isNull())
+          .include('teacher', (t) =>
+            t.select(...userPublicFields, 'deletedAt'),
+          ),
+      )
+      .all();
+    const classIds = classes.map((c) => c.id);
     if (!classIds.length) return [];
 
     const classmateEnrollments = await this.prisma.orm.Enrollment.where((e) =>
@@ -84,20 +104,6 @@ export class MessagesService {
     )
       .where((e) => e.studentId.neq(actor.id))
       .include('student', (s) => s.select(...userPublicFields, 'deletedAt'))
-      .all();
-
-    const classes = await this.prisma.orm.ClassRoom.where((c) =>
-      c.id.in(classIds),
-    )
-      .where({ schoolId: actor.schoolId })
-      .include('teacher', (t) =>
-        t.select(...userPublicFields, 'deletedAt'),
-      )
-      .include('courses', (course) =>
-        course.include('teacher', (t) =>
-          t.select(...userPublicFields, 'deletedAt'),
-        ),
-      )
       .all();
 
     const byId = new Map<string, ContactUser>();
@@ -140,10 +146,13 @@ export class MessagesService {
     const classes = await this.prisma.orm.ClassRoom.where({
       schoolId: actor.schoolId,
     })
+      .where((c) => c.deletedAt.isNull())
       .where((c) =>
         or(
           c.teacherId.eq(actor.id),
-          c.courses.some((course) => course.teacherId.eq(actor.id)),
+          c.courses.some((course) =>
+            and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+          ),
         ),
       )
       .include('enrollments', (e) =>
@@ -224,6 +233,7 @@ export class MessagesService {
           teacherId: peerId,
         })
           .where((c) => c.id.in(classIds))
+          .where((c) => c.deletedAt.isNull())
           .select('id')
           .first();
         if (asHomeroom) return true;
@@ -252,10 +262,13 @@ export class MessagesService {
         schoolId: actor.schoolId,
       })
         .where((c) => c.id.in(peerClassIds))
+        .where((c) => c.deletedAt.isNull())
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
-            c.courses.some((course) => course.teacherId.eq(actor.id)),
+            c.courses.some((course) =>
+              and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+            ),
           ),
         )
         .select('id')
