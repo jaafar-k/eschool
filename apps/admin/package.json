@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "test:e2e:theme": "playwright test e2e/theme-specificity.spec.ts"
   },
   "dependencies": {
     "@babel/core": "^7.29.7",
@@ -31,6 +33,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.19",
     "globals": "^16.0.0",
+    "@playwright/test": "^1.55.1",
     "playwright": "^1.55.1",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.8.3",

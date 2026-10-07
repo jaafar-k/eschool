@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>eSchool theme specificity fixture</title>
+    <!-- Competing utilities at (0,1,0)/(0,2,0) — theme selectors must win -->
+    <style>
+      .btn-primary {
+        background-color: #0d6efd;
+        color: #fff;
+        border: 1px solid #0d6efd;
+      }
+      .bg-white {
+        background-color: #ffffff;
+      }
+      .border-end {
+        border-inline-end: 4px solid #ff00aa;
+      }
+      .border-bottom {
+        border-bottom: 4px solid #ff00aa;
+      }
+      /* Stacked utilities ≈ (0,2,0) */
+      .bg-white.border-end {
+        background-color: #fafafa;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" class="eschool-ui">
+      <div class="eschool-app es-shell" data-testid="shell">
+        <aside
+          class="eschool-sidebar es-sidebar bg-white border-end"
+          data-testid="sidebar"
+        >
+          <div
+            class="eschool-topbar es-sidebar-brand border-bottom bg-white"
+            data-testid="topbar"
+          >
+            <div class="es-sidebar-brand-bar" aria-hidden></div>
+            <span>eSchool</span>
+          </div>
+        </aside>
+        <main class="es-main">
+          <button
+            type="button"
+            class="eschool-btn-primary es-btn btn-primary"
+            data-testid="primary-btn"
+          >
+            Save
+          </button>
+        </main>
+      </div>
+    </div>
+    <script type="module" src="/src/theme-specificity-fixture.ts"></script>
+  </body>
+</html>
