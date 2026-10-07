@@ -125,9 +125,9 @@ export function Layout() {
     (school?.organization?.name ? t('nav.branch') : null);
 
   return (
-    <div className="es-shell">
-      <aside className="es-sidebar">
-        <div className="es-sidebar-brand">
+    <div className="eschool-app es-shell">
+      <aside className="eschool-sidebar es-sidebar">
+        <div className="eschool-topbar es-sidebar-brand">
           <div className="es-sidebar-brand-bar" aria-hidden />
           {school?.logoUrl ? (
             <img
