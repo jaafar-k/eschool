@@ -349,11 +349,13 @@ export class UsersService {
       return result;
     }
 
-    // One lookup for all emails in the file
+    // One lookup for all emails in the file (no passwordHash)
     const emails = [...new Set(pending.map((p) => p.email))];
     const existingUsers = await this.prisma.orm.User.where((u) =>
       u.email.in(emails),
-    ).all();
+    )
+      .select('id', 'email', 'schoolId', 'deletedAt')
+      .all();
     const existingByEmail = new Map(
       existingUsers.map((u) => [u.email.toLowerCase(), u]),
     );

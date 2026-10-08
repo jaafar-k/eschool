@@ -162,7 +162,12 @@ export class ScheduleService {
       })
         .select('classId')
         .all();
-      classIds = enrollments.map((e) => e.classId);
+      // Drop soft-deleted rooms (parity with getOne via classIdsForSchool)
+      const schoolActive = await classIdsForSchool(this.prisma, actor.schoolId);
+      const activeSet = new Set(schoolActive);
+      classIds = enrollments
+        .map((e) => e.classId)
+        .filter((id) => activeSet.has(id));
     }
 
     if (query.classId) {

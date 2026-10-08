@@ -215,7 +215,18 @@ export class MessagesService {
       })
         .select('classId')
         .all();
-      const classIds = myEnrollments.map((e) => e.classId);
+      const enrolledClassIds = myEnrollments.map((e) => e.classId);
+      if (!enrolledClassIds.length) return false;
+
+      // Active classrooms only — parity with contactsForStudent
+      const activeRooms = await this.prisma.orm.ClassRoom.where((c) =>
+        c.id.in(enrolledClassIds),
+      )
+        .where({ schoolId: actor.schoolId })
+        .where((c) => c.deletedAt.isNull())
+        .select('id')
+        .all();
+      const classIds = activeRooms.map((c) => c.id);
       if (!classIds.length) return false;
 
       if (peerRole === Role.STUDENT) {

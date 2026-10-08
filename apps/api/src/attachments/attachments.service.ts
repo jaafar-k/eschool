@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import {
   AttachmentTargetType,
   Role,
@@ -308,7 +308,9 @@ export class AttachmentsService {
           .where((c) =>
             or(
               c.teacherId.eq(actor.id),
-              c.courses.some((course) => course.teacherId.eq(actor.id)),
+              c.courses.some((course) =>
+                and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+              ),
             ),
           )
           .first();
@@ -411,7 +413,9 @@ export class AttachmentsService {
           .where((c) =>
             or(
               c.teacherId.eq(actor.id),
-              c.courses.some((course) => course.teacherId.eq(actor.id)),
+              c.courses.some((course) =>
+                and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+              ),
             ),
           )
           .first();
@@ -507,7 +511,9 @@ export class AttachmentsService {
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
-            c.courses.some((course) => course.teacherId.eq(actor.id)),
+            c.courses.some((course) =>
+              and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+            ),
           ),
         )
         .first();
@@ -534,7 +540,9 @@ export class AttachmentsService {
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
-            c.courses.some((course) => course.teacherId.eq(actor.id)),
+            c.courses.some((course) =>
+              and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+            ),
           ),
         )
         .first();

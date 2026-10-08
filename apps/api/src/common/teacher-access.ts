@@ -1,10 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import { Role } from '../prisma/enums.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 /**
- * ClassRoom ownership: homeroom teacher OR any course teacher on that class.
+ * ClassRoom ownership: homeroom teacher OR any active course teacher on that class.
  * Use only on ClassRoom collections: `.where(teacherOwnsClassRoom(teacherId))`.
  * For nested models (GradeEntry, Assignment, …) resolve IDs via
  * `classIdsOwnedByTeacher` then filter with `.classId.in(ids)`.
@@ -14,7 +14,9 @@ export function teacherOwnsClassRoom(teacherId: string) {
   return (r: any) =>
     or(
       r.teacherId.eq(teacherId),
-      r.courses.some((c: any) => c.teacherId.eq(teacherId)),
+      r.courses.some((c: any) =>
+        and(c.teacherId.eq(teacherId), c.deletedAt.isNull()),
+      ),
     );
 }
 

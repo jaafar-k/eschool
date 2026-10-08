@@ -12,6 +12,7 @@ import { AuthUser } from '../common/decorators.js';
 import { teacherOwnsClassRoom, assertSchoolTeacher } from '../common/teacher-access.js';
 import {
   classIdsForSchool,
+  classIdsForStudent as activeClassIdsForStudent,
   classIdsOwnedByTeacher,
 } from '../prisma/query-helpers.js';
 import { fromIntBool } from '../prisma/dates.js';
@@ -44,12 +45,7 @@ export class CoursesService {
   }
 
   private async classIdsForStudent(studentId: string) {
-    const enrollments = await this.prisma.orm.Enrollment.where({
-      studentId,
-    })
-      .select('classId')
-      .all();
-    return enrollments.map((e) => e.classId);
+    return activeClassIdsForStudent(this.prisma, studentId);
   }
 
   private async schoolClassIds(schoolId: string) {

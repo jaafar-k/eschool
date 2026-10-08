@@ -7,6 +7,10 @@ vi.mock('../prisma/query-helpers.js', () => ({
     'class-x',
     'class-other-school',
   ]),
+  classIdsForStudent: vi.fn(async (_prisma: unknown, studentId: string) => {
+    void studentId;
+    return ['class-1', 'class-enrolled', 'class-mine'];
+  }),
   classIdsOwnedByTeacher: vi.fn(async () => ['class-1']),
 }));
 
@@ -18,6 +22,7 @@ import {
 import { AssignmentType, GradingMode, Role } from '../prisma/enums.js';
 import { HomeworkService } from './homework.service.js';
 import { AuthUser } from '../common/decorators.js';
+import { classIdsForStudent } from '../prisma/query-helpers.js';
 
 function ormModel(terminals: Record<string, unknown> = {}) {
   const chain: Record<string, unknown> = {
@@ -53,11 +58,9 @@ describe('HomeworkService list classId authorization (H1)', () => {
   }
 
   it('rejects student classId filter outside enrolled classes', async () => {
-    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-enrolled' }]);
     const assignAll = vi.fn();
     const prisma = {
       orm: {
-        Enrollment: ormModel({ all: enrollAll }),
         Assignment: ormModel({ all: assignAll }),
       },
     };
@@ -71,11 +74,9 @@ describe('HomeworkService list classId authorization (H1)', () => {
   });
 
   it('allows student classId filter for an enrolled class', async () => {
-    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-enrolled' }]);
     const assignAll = vi.fn().mockResolvedValue([]);
     const prisma = {
       orm: {
-        Enrollment: ormModel({ all: enrollAll }),
         Assignment: ormModel({ all: assignAll }),
       },
     };
@@ -138,12 +139,10 @@ describe('HomeworkService parent + getOne access', () => {
       parentId: 'parent-1',
       childId: 'student-1',
     });
-    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-1' }]);
     const assignAll = vi.fn().mockResolvedValue([]);
     const prisma = {
       orm: {
         ParentLink: ormModel({ first: linkFirst }),
-        Enrollment: ormModel({ all: enrollAll }),
         Assignment: ormModel({ all: assignAll }),
       },
     };
@@ -703,12 +702,11 @@ describe('HomeworkService submitQuiz', () => {
   });
 
   it('rejects unenrolled students', async () => {
+    vi.mocked(classIdsForStudent).mockResolvedValueOnce([]);
     const assignFirst = vi.fn().mockResolvedValue(quizAssignment);
-    const enrollAll = vi.fn().mockResolvedValue([]);
     const prisma = {
       orm: {
         Assignment: ormModel({ first: assignFirst }),
-        Enrollment: ormModel({ all: enrollAll }),
       },
     };
     const service = new HomeworkService(prisma as never);

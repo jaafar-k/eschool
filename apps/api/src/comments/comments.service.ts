@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import { CommentTargetType, Role } from '../prisma/enums.js';
 import { isAdminRole } from '../common/roles.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -330,7 +330,9 @@ export class CommentsService {
     const cls = await this.prisma.orm.ClassRoom.where({
       id: classId,
       schoolId: actor.schoolId,
-    }).first();
+    })
+      .where((c) => c.deletedAt.isNull())
+      .first();
     if (!cls) throw new NotFoundException('Target not found');
 
     if (isAdminRole(actor.role)) return;
@@ -340,10 +342,13 @@ export class CommentsService {
         id: classId,
         schoolId: actor.schoolId,
       })
+        .where((c) => c.deletedAt.isNull())
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
-            c.courses.some((course) => course.teacherId.eq(actor.id)),
+            c.courses.some((course) =>
+              and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+            ),
           ),
         )
         .first();
@@ -383,20 +388,28 @@ export class CommentsService {
   ): Promise<string | null> {
     if (targetType === CommentTargetType.LESSON) {
       const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
-        .include('chapter', (ch) => ch.include('course'))
+        .include('chapter', (ch) =>
+          ch.include('course', (c) => c.include('class')),
+        )
         .first();
-      return lesson?.chapter?.course?.classId ?? null;
+      const course = lesson?.chapter?.course;
+      if (!course || course.deletedAt || course.class?.deletedAt) return null;
+      return course.classId;
     }
     if (targetType === CommentTargetType.CHAPTER) {
       const ch = await this.prisma.orm.Chapter.where({ id: targetId })
-        .include('course')
+        .include('course', (c) => c.include('class'))
         .first();
-      return ch?.course?.classId ?? null;
+      const course = ch?.course;
+      if (!course || course.deletedAt || course.class?.deletedAt) return null;
+      return course.classId;
     }
     if (targetType === CommentTargetType.ASSIGNMENT) {
       const a = await this.prisma.orm.Assignment.where({
         id: targetId,
-      }).first();
+      })
+        .where((asg) => asg.deletedAt.isNull())
+        .first();
       return a?.classId ?? null;
     }
     return null;

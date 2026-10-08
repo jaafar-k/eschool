@@ -96,6 +96,16 @@ export class GradesService {
       }
     }
 
+    const student = await this.prisma.orm.User.where({
+      id: dto.studentId,
+      schoolId: actor.schoolId,
+      role: Role.STUDENT,
+    })
+      .where((u) => u.deletedAt.isNull())
+      .select('id')
+      .first();
+    if (!student) throw new ForbiddenException('Student not found');
+
     const enrolled = await this.prisma.orm.Enrollment.where({
       classId: dto.classId,
       studentId: dto.studentId,
