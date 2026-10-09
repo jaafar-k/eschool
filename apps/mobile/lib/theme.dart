@@ -18,6 +18,8 @@ class DirectionalIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = Icon(icon, size: size, color: color);
+    // Material nav icons already set matchTextDirection — don't double-flip.
+    if (icon.matchTextDirection) return child;
     if (Directionality.of(context) != TextDirection.rtl) return child;
     return Transform.flip(flipX: true, child: child);
   }
@@ -330,6 +332,9 @@ ThemeData _finishTheme({
       shape: const CircleBorder(),
       elevation: 3,
       highlightElevation: 4,
+      // Match floating search circle ([AppGlass.actionSize]); avoid default 56.
+      sizeConstraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      iconSize: 22,
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: navBg,
@@ -725,10 +730,10 @@ class HomeSectionCard extends StatelessWidget {
                               Text(
                                 label,
                                 style: TextStyle(
-                                  fontSize: 18,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                   color: ink,
-                                  height: 1.2,
+                                  height: 1.15,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -738,7 +743,7 @@ class HomeSectionCard extends StatelessWidget {
                           const SizedBox(width: 2),
                           DirectionalIcon(
                             Icons.chevron_right_rounded,
-                            size: 22,
+                            size: 18,
                             color: muted,
                           ),
                         ],
@@ -751,7 +756,7 @@ class HomeSectionCard extends StatelessWidget {
                         style: Theme.of(context)
                             .textTheme
                             .bodyMedium
-                            ?.copyWith(color: muted, fontSize: 13),
+                            ?.copyWith(color: muted, fontSize: 12),
                       ),
                     ],
                   ],

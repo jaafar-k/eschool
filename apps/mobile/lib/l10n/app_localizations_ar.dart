@@ -382,6 +382,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get classLabel => 'الفصل';
 
   @override
+  String get courseLabel => 'المقرر';
+
+  @override
+  String get sectionLabel => 'الشعبة';
+
+  @override
   String get dueDate => 'الاستحقاق';
 
   @override
@@ -448,6 +454,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get editChapter => 'تعديل الفصل';
+
+  @override
+  String get addChapter => 'إضافة وحدة';
+
+  @override
+  String get addLesson => 'إضافة درس';
+
+  @override
+  String get chapterTitleHint => 'عنوان الوحدة';
+
+  @override
+  String get lessonTitleHint => 'عنوان الدرس';
+
+  @override
+  String get sectionsLabel => 'الشعب';
+
+  @override
+  String get addSection => 'إضافة شعبة';
+
+  @override
+  String get allSectionsSelected => 'كل الشعب';
+
+  @override
+  String addedToSections(int count) {
+    return 'مرتبط بـ $count شعب';
+  }
 
   @override
   String get editAssignment => 'تعديل الواجب';

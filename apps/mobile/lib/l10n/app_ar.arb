@@ -118,6 +118,8 @@
   "attendanceLate": "متأخر",
   "attendanceExcused": "معذور",
   "classLabel": "الفصل",
+  "courseLabel": "المقرر",
+  "sectionLabel": "الشعبة",
   "dueDate": "الاستحقاق",
   "searchHint": "بحث…",
   "searchStudents": "بحث عن طلاب",
@@ -289,6 +291,19 @@
   "commentHint": "أضف تعليقاً…",
   "editLesson": "تعديل الدرس",
   "editChapter": "تعديل الفصل",
+  "addChapter": "إضافة وحدة",
+  "addLesson": "إضافة درس",
+  "chapterTitleHint": "عنوان الوحدة",
+  "lessonTitleHint": "عنوان الدرس",
+  "sectionsLabel": "الشعب",
+  "addSection": "إضافة شعبة",
+  "allSectionsSelected": "كل الشعب",
+  "addedToSections": "مرتبط بـ {count} شعب",
+  "@addedToSections": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "editAssignment": "تعديل الواجب",
   "lesson": "الدرس",
   "assignment": "الواجب",

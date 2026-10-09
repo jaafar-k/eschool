@@ -109,15 +109,24 @@ export class HomeworkService {
   }
 
   async create(dto: CreateAssignmentDto, actor: AuthUser) {
-    let cq = this.prisma.orm.ClassRoom.where({
+    const cls = await this.prisma.orm.ClassRoom.where({
       id: dto.classId,
       schoolId: actor.schoolId,
-    }).where((r) => r.deletedAt.isNull());
-    if (actor.role === Role.TEACHER) {
-      cq = cq.where(teacherOwnsClassRoom(actor.id));
-    }
-    const cls = await cq.first();
+    })
+      .where((r) => r.deletedAt.isNull())
+      .first();
     if (!cls) throw new ForbiddenException('Class not found');
+    // Teachers may only assign for courses they teach (class + subject).
+    if (actor.role === Role.TEACHER) {
+      const course = await this.prisma.orm.Course.where({
+        classId: dto.classId,
+        name: dto.subject,
+        teacherId: actor.id,
+      })
+        .where((c) => c.deletedAt.isNull())
+        .first();
+      if (!course) throw new ForbiddenException('Not your course');
+    }
     const gradingMode = dto.gradingMode ?? GradingMode.NONE;
     const maxScore =
       gradingMode === GradingMode.NONE

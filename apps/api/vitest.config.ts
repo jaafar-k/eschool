@@ -6,7 +6,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['src/**/*.spec.ts'],
-    setupFiles: ['test/jest.setup.ts'],
+    setupFiles: ['test/vitest.setup.ts'],
     environment: 'node',
     pool: 'forks',
   },

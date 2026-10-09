@@ -154,7 +154,11 @@
     "lessonDescription": "وصف الدرس (اختياري)",
     "emptyChapters": "لا فصول بعد — أضف فصلاً لبدء المنهج.",
     "emptyLessons": "لا دروس في هذا الفصل بعد.",
-    "lessonCount": "{{count}} دروس"
+    "lessonCount": "{{count}} دروس",
+    "sectionsLabel": "الشعب",
+    "addSection": "إضافة شعبة",
+    "allSectionsSelected": "كل الشعب",
+    "addedToSections": "مرتبط بـ {{count}} شعب"
   },
   "attendance": {
     "title": "الحضور",

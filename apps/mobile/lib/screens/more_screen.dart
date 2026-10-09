@@ -20,11 +20,14 @@ class MoreScreen extends StatefulWidget {
     required this.user,
     this.childId,
     this.onSignOut,
+    this.onAddHomework,
   });
 
   final Map<String, dynamic> user;
   final String? childId;
   final VoidCallback? onSignOut;
+  /// Teacher: opens create-homework from the homework calendar chrome.
+  final VoidCallback? onAddHomework;
 
   @override
   State<MoreScreen> createState() => _MoreScreenState();
@@ -196,6 +199,7 @@ class _MoreScreenState extends State<MoreScreen> {
                     role: widget.user['role'] as String? ?? 'STUDENT',
                     userId: _userId,
                     mineOnly: _isTeacher,
+                    onAdd: _isTeacher ? widget.onAddHomework : null,
                   ),
                 ),
               ),

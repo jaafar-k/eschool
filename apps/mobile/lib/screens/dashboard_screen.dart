@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../main.dart' show formatTime;
 import '../theme.dart';
-import '../widgets/assignment_due_meta.dart';
 import '../widgets/glass.dart';
 import 'assignment_detail_screen.dart';
 
@@ -27,6 +26,12 @@ DateTime _localTomorrow() {
 
 String _shortDated(DateTime d) =>
     DateFormat('EEE, d/M', Intl.defaultLocale).format(d);
+
+/// Padding sized so ~7 rows fit in each home card viewport.
+const _homeRowPadding = EdgeInsets.symmetric(
+  horizontal: AppSpace.page,
+  vertical: 5,
+);
 
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({
@@ -199,6 +204,7 @@ class _HomeDashboardBody extends StatelessWidget {
                 child: tomorrowSessions.isEmpty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.only(top: AppSpace.md),
                         children: [
                           EmptyHint(
                             l10n.noSessionsTomorrow,
@@ -209,7 +215,7 @@ class _HomeDashboardBody extends StatelessWidget {
                       )
                     : ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                        padding: const EdgeInsets.fromLTRB(0, AppSpace.md, 0, AppSpace.xs),
                         itemCount: tomorrowSessions.length,
                         itemBuilder: (context, i) => _ScheduleTile(
                           session: tomorrowSessions[i],
@@ -312,10 +318,10 @@ class _SwipeableDueCardState extends State<_SwipeableDueCard> {
           title,
           key: ValueKey(title),
           style: TextStyle(
-            fontSize: 18,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
             color: ink,
-            height: 1.2,
+            height: 1.15,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -356,7 +362,7 @@ class _SwipeableDueCardState extends State<_SwipeableDueCard> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.md, top: AppSpace.sm),
+            padding: const EdgeInsets.only(bottom: AppSpace.sm, top: AppSpace.xs),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(2, (i) {
@@ -438,7 +444,7 @@ class _DueSectionsPage extends StatelessWidget {
         AppSpace.page,
         AppSpace.md,
         AppSpace.page,
-        AppSpace.sm,
+        AppSpace.xs,
       ),
       children: [
         _SectionLabel(
@@ -459,7 +465,7 @@ class _DueSectionsPage extends StatelessWidget {
             onToggle: onToggle,
             onOpen: onOpen,
           ),
-        const SizedBox(height: AppSpace.md),
+        const SizedBox(height: AppSpace.sm),
         _SectionLabel(
           l10n.summaryTests,
           accent: AppColors.dusk,
@@ -493,17 +499,17 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm, top: 2),
+      padding: const EdgeInsets.only(bottom: AppSpace.xs, top: 1),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: accent),
-          const SizedBox(width: 6),
+          Icon(icon, size: 12, color: accent),
+          const SizedBox(width: 5),
           Text(
             text.toUpperCase(),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
+              letterSpacing: 0.5,
               color: accent,
             ),
           ),
@@ -570,28 +576,38 @@ class _ScheduleTile extends StatelessWidget {
       accent: color,
       onTap: onTap,
       showDivider: showDivider,
+      padding: _homeRowPadding,
       child: Row(
         children: [
           Expanded(
             child: Text(
               title,
               style: TextStyle(
-                fontSize: 14.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: color,
+                height: 1.15,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           if (time.isNotEmpty)
-            Text(
-              time,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.schedule_rounded, size: 13, color: color),
+                const SizedBox(width: 4),
+                Text(
+                  time,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                    height: 1.15,
+                  ),
+                ),
+              ],
             ),
         ],
       ),
@@ -621,58 +637,59 @@ class _AssignmentTile extends StatelessWidget {
     final color = AppColors.forSubject(subject);
 
     return DenseListRow(
-      accent: color,
       onTap: onOpen,
       showDivider: showDivider,
+      padding: _homeRowPadding,
       child: Row(
         children: [
           if (showDone)
             Padding(
-              padding: const EdgeInsetsDirectional.only(end: AppSpace.md),
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
               child: IconButton(
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 icon: Icon(
                   done
                       ? Icons.check_circle_rounded
                       : Icons.radio_button_unchecked,
-                  size: 22,
-                  color: done
-                      ? Theme.of(context).colorScheme.primary
-                      : context.mutedInk,
+                  size: 18,
+                  color: color,
                 ),
                 onPressed: onToggle == null ? null : () => onToggle!(item),
               ),
             ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item['title'] as String,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    decoration: done ? TextDecoration.lineThrough : null,
-                    color: done ? context.mutedInk : context.ink,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                AssignmentDueMeta(
-                  dueAt: item['dueAt'] as String,
-                  subject: subject,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.mutedInk,
-                    height: 1.25,
-                  ),
-                ),
-              ],
+            child: Text(
+              item['title'] as String,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.15,
+                decoration: done ? TextDecoration.lineThrough : null,
+                color: done ? context.mutedInk : context.ink,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (subject.isNotEmpty) ...[
+            const SizedBox(width: AppSpace.sm),
+            Flexible(
+              child: Text(
+                subject,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: color,
+                  height: 1.15,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
         ],
       ),
     );

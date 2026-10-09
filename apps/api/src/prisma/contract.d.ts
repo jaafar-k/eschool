@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-sqlite/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'410685eff249b92470d50adbf8f5fc44343f5a193972d40b4b2427e3e8bbe725'>;
+  StorageHashBase<'42baf0930b65b557a0d7442cc7bf350e558a8a0b80283ddd7aa77f1a311cbcf1'>;
 export type ExecutionHash =
   ExecutionHashBase<'3ae787f7a0c6bc92f15d67c2149f7a4db47601496dc7823e7600b9c2900ca26f'>;
 export type ProfileHash =
@@ -212,11 +212,16 @@ export type FieldOutputTypes = {
       readonly summary: CodecTypes['sqlite/text@1']['output'];
     };
     readonly Chapter: {
-      readonly courseId: CodecTypes['sqlite/text@1']['output'];
       readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
       readonly id: CodecTypes['sqlite/text@1']['output'];
       readonly sortOrder: CodecTypes['sqlite/integer@1']['output'];
       readonly title: CodecTypes['sqlite/text@1']['output'];
+    };
+    readonly ChapterCourse: {
+      readonly chapterId: CodecTypes['sqlite/text@1']['output'];
+      readonly courseId: CodecTypes['sqlite/text@1']['output'];
+      readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
+      readonly id: CodecTypes['sqlite/text@1']['output'];
     };
     readonly ClassGroup: {
       readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
@@ -491,11 +496,16 @@ export type FieldInputTypes = {
       readonly summary: CodecTypes['sqlite/text@1']['input'];
     };
     readonly Chapter: {
-      readonly courseId: CodecTypes['sqlite/text@1']['input'];
       readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
       readonly id: CodecTypes['sqlite/text@1']['input'];
       readonly sortOrder: CodecTypes['sqlite/integer@1']['input'];
       readonly title: CodecTypes['sqlite/text@1']['input'];
+    };
+    readonly ChapterCourse: {
+      readonly chapterId: CodecTypes['sqlite/text@1']['input'];
+      readonly courseId: CodecTypes['sqlite/text@1']['input'];
+      readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
+      readonly id: CodecTypes['sqlite/text@1']['input'];
     };
     readonly ClassGroup: {
       readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
@@ -770,11 +780,16 @@ export type StorageColumnTypes = {
       readonly summary: CodecTypes['sqlite/text@1']['output'];
     };
     readonly Chapter: {
-      readonly courseId: CodecTypes['sqlite/text@1']['output'];
       readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
       readonly id: CodecTypes['sqlite/text@1']['output'];
       readonly sortOrder: CodecTypes['sqlite/integer@1']['output'];
       readonly title: CodecTypes['sqlite/text@1']['output'];
+    };
+    readonly ChapterCourse: {
+      readonly chapterId: CodecTypes['sqlite/text@1']['output'];
+      readonly courseId: CodecTypes['sqlite/text@1']['output'];
+      readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
+      readonly id: CodecTypes['sqlite/text@1']['output'];
     };
     readonly ClassGroup: {
       readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
@@ -1049,11 +1064,16 @@ export type StorageColumnInputTypes = {
       readonly summary: CodecTypes['sqlite/text@1']['input'];
     };
     readonly Chapter: {
-      readonly courseId: CodecTypes['sqlite/text@1']['input'];
       readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
       readonly id: CodecTypes['sqlite/text@1']['input'];
       readonly sortOrder: CodecTypes['sqlite/integer@1']['input'];
       readonly title: CodecTypes['sqlite/text@1']['input'];
+    };
+    readonly ChapterCourse: {
+      readonly chapterId: CodecTypes['sqlite/text@1']['input'];
+      readonly courseId: CodecTypes['sqlite/text@1']['input'];
+      readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
+      readonly id: CodecTypes['sqlite/text@1']['input'];
     };
     readonly ClassGroup: {
       readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
@@ -1354,14 +1374,22 @@ export namespace Models {
     readonly [RelationKeys]?: 'actor';
   };
   export type Chapter = {
-    courseId: CodecTypes['sqlite/text@1']['output'];
     createdAt: CodecTypes['sqlite/datetime@1']['output'];
     id: CodecTypes['sqlite/text@1']['output'];
     sortOrder: CodecTypes['sqlite/integer@1']['output'];
     title: CodecTypes['sqlite/text@1']['output'];
-    course: Course;
+    courseLinks: ChapterCourse[];
     lessons: Lesson[];
-    readonly [RelationKeys]?: 'course' | 'lessons';
+    readonly [RelationKeys]?: 'courseLinks' | 'lessons';
+  };
+  export type ChapterCourse = {
+    chapterId: CodecTypes['sqlite/text@1']['output'];
+    courseId: CodecTypes['sqlite/text@1']['output'];
+    createdAt: CodecTypes['sqlite/datetime@1']['output'];
+    id: CodecTypes['sqlite/text@1']['output'];
+    chapter: Chapter;
+    course: Course;
+    readonly [RelationKeys]?: 'chapter' | 'course';
   };
   export type ClassGroup = {
     createdAt: CodecTypes['sqlite/datetime@1']['output'];
@@ -1443,12 +1471,12 @@ export namespace Models {
     id: CodecTypes['sqlite/text@1']['output'];
     name: CodecTypes['sqlite/text@1']['output'];
     teacherId: CodecTypes['sqlite/text@1']['output'];
-    chapters: Chapter[];
+    chapterLinks: ChapterCourse[];
     class: ClassRoom;
     gradeEntries: GradeEntry[];
     sessions: ScheduleSession[];
     teacher: User;
-    readonly [RelationKeys]?: 'chapters' | 'class' | 'gradeEntries' | 'sessions' | 'teacher';
+    readonly [RelationKeys]?: 'chapterLinks' | 'class' | 'gradeEntries' | 'sessions' | 'teacher';
   };
   export type Enrollment = {
     classId: CodecTypes['sqlite/text@1']['output'];
@@ -1692,6 +1720,7 @@ export declare const models: {
   AttendanceSession: Models.AttendanceSession;
   AuditLog: Models.AuditLog;
   Chapter: Models.Chapter;
+  ChapterCourse: Models.ChapterCourse;
   ClassGroup: Models.ClassGroup;
   ClassRoom: Models.ClassRoom;
   Comment: Models.Comment;
@@ -2442,11 +2471,6 @@ type ContractBase = Omit<
             };
             readonly Chapter: {
               columns: {
-                readonly courseId: {
-                  readonly nativeType: 'text';
-                  readonly codecId: 'sqlite/text@1';
-                  readonly nullable: false;
-                };
                 readonly createdAt: {
                   readonly nativeType: 'text';
                   readonly codecId: 'sqlite/datetime@1';
@@ -2475,10 +2499,45 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly ChapterCourse: {
+              columns: {
+                readonly chapterId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                };
+                readonly courseId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/datetime@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['chapterId', 'courseId'] }];
               indexes: readonly [
                 {
-                  readonly name: 'Chapter_courseId_idx_12f72d2a';
-                  readonly prefix: 'Chapter_courseId_idx';
+                  readonly name: 'ChapterCourse_chapterId_idx_411dd3d6';
+                  readonly prefix: 'ChapterCourse_chapterId_idx';
+                  readonly columns: readonly ['chapterId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'ChapterCourse_courseId_idx_12f72d2a';
+                  readonly prefix: 'ChapterCourse_courseId_idx';
                   readonly columns: readonly ['courseId'];
                   readonly unique: false;
                 },
@@ -2487,7 +2546,19 @@ type ContractBase = Omit<
                 {
                   readonly source: {
                     readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'ChapterCourse';
+                    readonly columns: readonly ['chapterId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
                     readonly tableName: 'Chapter';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'ChapterCourse';
                     readonly columns: readonly ['courseId'];
                   };
                   readonly target: {
@@ -4273,6 +4344,10 @@ type ContractBase = Omit<
       readonly namespace: '__unbound__' & NamespaceId;
       readonly model: 'Chapter';
     };
+    readonly ChapterCourse: {
+      readonly namespace: '__unbound__' & NamespaceId;
+      readonly model: 'ChapterCourse';
+    };
     readonly ClassGroup: {
       readonly namespace: '__unbound__' & NamespaceId;
       readonly model: 'ClassGroup';
@@ -4985,10 +5060,6 @@ type ContractBase = Omit<
           };
           readonly Chapter: {
             readonly fields: {
-              readonly courseId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
-              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/datetime@1' };
@@ -5007,16 +5078,15 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
-              readonly course: {
+              readonly courseLinks: {
                 readonly to: {
                   readonly namespace: '__unbound__' & NamespaceId;
-                  readonly model: 'Course';
+                  readonly model: 'ChapterCourse';
                 };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
+                readonly cardinality: '1:N';
                 readonly on: {
-                  readonly localFields: readonly ['courseId'];
-                  readonly targetFields: readonly ['id'];
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['chapterId'];
                 };
               };
               readonly lessons: {
@@ -5035,11 +5105,66 @@ type ContractBase = Omit<
               readonly table: 'Chapter';
               readonly namespaceId: '__unbound__';
               readonly fields: {
-                readonly courseId: { readonly column: 'courseId' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
                 readonly sortOrder: { readonly column: 'sortOrder' };
                 readonly title: { readonly column: 'title' };
+              };
+            };
+          };
+          readonly ChapterCourse: {
+            readonly fields: {
+              readonly chapterId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly courseId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/datetime@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly chapter: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'Chapter';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['chapterId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly course: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'Course';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['courseId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ChapterCourse';
+              readonly namespaceId: '__unbound__';
+              readonly fields: {
+                readonly chapterId: { readonly column: 'chapterId' };
+                readonly courseId: { readonly column: 'courseId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
               };
             };
           };
@@ -5484,10 +5609,10 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
-              readonly chapters: {
+              readonly chapterLinks: {
                 readonly to: {
                   readonly namespace: '__unbound__' & NamespaceId;
-                  readonly model: 'Chapter';
+                  readonly model: 'ChapterCourse';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {

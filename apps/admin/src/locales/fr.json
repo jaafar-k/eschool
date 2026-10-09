@@ -154,7 +154,11 @@
     "lessonDescription": "Description de la leçon (facultatif)",
     "emptyChapters": "Aucun chapitre — ajoutez-en un pour commencer.",
     "emptyLessons": "Aucune leçon dans ce chapitre.",
-    "lessonCount": "{{count}} leçons"
+    "lessonCount": "{{count}} leçons",
+    "sectionsLabel": "Sections",
+    "addSection": "Ajouter une section",
+    "allSectionsSelected": "Toutes les sections",
+    "addedToSections": "Lié à {{count}} sections"
   },
   "attendance": {
     "title": "Présences",

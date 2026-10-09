@@ -256,45 +256,55 @@ export class CommentsService {
     if (targetType === CommentTargetType.LESSON) {
       const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
         .include('chapter', (ch) =>
-          ch.select('title').include('course', (c) => c.select('name')),
+          ch
+            .select('title')
+            .include('courseLinks', (cl) =>
+              cl.include('course', (c) => c.select('name')),
+            ),
         )
         .select('title')
         .first();
       if (!lesson) return targetId;
-      return `${lesson.chapter?.course?.name ?? '?'} · ${lesson.chapter?.title ?? '?'} · ${lesson.title}`;
+      const courseName = lesson.chapter?.courseLinks?.[0]?.course?.name ?? '?';
+      return `${courseName} · ${lesson.chapter?.title ?? '?'} · ${lesson.title}`;
     }
     if (targetType === CommentTargetType.CHAPTER) {
       const ch = await this.prisma.orm.Chapter.where({ id: targetId })
-        .include('course', (c) => c.select('name'))
+        .include('courseLinks', (cl) =>
+          cl.include('course', (c) => c.select('name')),
+        )
         .select('title')
         .first();
       if (!ch) return targetId;
-      return `${ch.course?.name ?? '?'} · ${ch.title}`;
+      const courseName = ch.courseLinks?.[0]?.course?.name ?? '?';
+      return `${courseName} · ${ch.title}`;
     }
     return targetId;
   }
 
+  /** Grant access if ANY classId behind the target matches (shared-chapter aware). */
   private async assertCanAccess(
     targetType: CommentTargetType,
     targetId: string,
     actor: AuthUser,
   ) {
-    const classId = await this.resolveClassId(targetType, targetId);
-    if (!classId) throw new NotFoundException('Target not found');
+    const classIds = await this.resolveClassIds(targetType, targetId);
+    if (!classIds.length) throw new NotFoundException('Target not found');
 
-    const cls = await this.prisma.orm.ClassRoom.where({
-      id: classId,
-      schoolId: actor.schoolId,
-    }).first();
-    if (!cls) throw new NotFoundException('Target not found');
+    const anyInSchool = await this.prisma.orm.ClassRoom.where((c) =>
+      c.id.in(classIds),
+    )
+      .where({ schoolId: actor.schoolId })
+      .first();
+    if (!anyInSchool) throw new NotFoundException('Target not found');
 
     if (isAdminRole(actor.role)) return;
 
     if (actor.role === Role.TEACHER) {
-      const owned = await this.prisma.orm.ClassRoom.where({
-        id: classId,
-        schoolId: actor.schoolId,
-      })
+      const owned = await this.prisma.orm.ClassRoom.where((c) =>
+        c.id.in(classIds),
+      )
+        .where({ schoolId: actor.schoolId })
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
@@ -308,9 +318,10 @@ export class CommentsService {
 
     if (actor.role === Role.STUDENT) {
       const e = await this.prisma.orm.Enrollment.where({
-        classId,
         studentId: actor.id,
-      }).first();
+      })
+        .where((en) => en.classId.in(classIds))
+        .first();
       if (!e) throw new ForbiddenException();
       return;
     }
@@ -322,7 +333,9 @@ export class CommentsService {
         .select('childId')
         .all();
       const childIds = links.map((l) => l.childId);
-      const enrollment = await this.prisma.orm.Enrollment.where({ classId })
+      const enrollment = await this.prisma.orm.Enrollment.where((e) =>
+        e.classId.in(classIds),
+      )
         .where((e) => e.studentId.in(childIds.length ? childIds : ['__none__']))
         .first();
       if (!enrollment) throw new ForbiddenException();
@@ -332,28 +345,48 @@ export class CommentsService {
     throw new ForbiddenException();
   }
 
-  private async resolveClassId(
+  /**
+   * All classIds behind a comment target. LESSON/CHAPTER may resolve to several — one
+   * per section course the shared chapter is linked to.
+   */
+  private async resolveClassIds(
     targetType: CommentTargetType,
     targetId: string,
-  ): Promise<string | null> {
+  ): Promise<string[]> {
     if (targetType === CommentTargetType.LESSON) {
       const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
-        .include('chapter', (ch) => ch.include('course'))
+        .include('chapter', (ch) =>
+          ch.include('courseLinks', (cl) => cl.include('course')),
+        )
         .first();
-      return lesson?.chapter?.course?.classId ?? null;
+      const links = lesson?.chapter?.courseLinks ?? [];
+      return [
+        ...new Set(
+          links
+            .map((l) => l.course?.classId)
+            .filter((x): x is string => !!x),
+        ),
+      ];
     }
     if (targetType === CommentTargetType.CHAPTER) {
       const ch = await this.prisma.orm.Chapter.where({ id: targetId })
-        .include('course')
+        .include('courseLinks', (cl) => cl.include('course'))
         .first();
-      return ch?.course?.classId ?? null;
+      const links = ch?.courseLinks ?? [];
+      return [
+        ...new Set(
+          links
+            .map((l) => l.course?.classId)
+            .filter((x): x is string => !!x),
+        ),
+      ];
     }
     if (targetType === CommentTargetType.ASSIGNMENT) {
       const a = await this.prisma.orm.Assignment.where({
         id: targetId,
       }).first();
-      return a?.classId ?? null;
+      return a ? [a.classId] : [];
     }
-    return null;
+    return [];
   }
 }

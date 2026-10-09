@@ -40,6 +40,10 @@
       "model": "Chapter",
       "namespace": "__unbound__"
     },
+    "ChapterCourse": {
+      "model": "ChapterCourse",
+      "namespace": "__unbound__"
+    },
     "ClassGroup": {
       "model": "ClassGroup",
       "namespace": "__unbound__"
@@ -1336,13 +1340,6 @@
           },
           "Chapter": {
             "fields": {
-              "courseId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "sqlite/text@1",
-                  "kind": "scalar"
-                }
-              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -1373,19 +1370,18 @@
               }
             },
             "relations": {
-              "course": {
-                "cardinality": "N:1",
-                "nullable": false,
+              "courseLinks": {
+                "cardinality": "1:N",
                 "on": {
                   "localFields": [
-                    "courseId"
+                    "id"
                   ],
                   "targetFields": [
-                    "id"
+                    "chapterId"
                   ]
                 },
                 "to": {
-                  "model": "Course",
+                  "model": "ChapterCourse",
                   "namespace": "__unbound__"
                 }
               },
@@ -1407,9 +1403,6 @@
             },
             "storage": {
               "fields": {
-                "courseId": {
-                  "column": "courseId"
-                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -1425,6 +1418,90 @@
               },
               "namespaceId": "__unbound__",
               "table": "Chapter"
+            }
+          },
+          "ChapterCourse": {
+            "fields": {
+              "chapterId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "courseId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/datetime@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "chapter": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "chapterId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Chapter",
+                  "namespace": "__unbound__"
+                }
+              },
+              "course": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "courseId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Course",
+                  "namespace": "__unbound__"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "chapterId": {
+                  "column": "chapterId"
+                },
+                "courseId": {
+                  "column": "courseId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "__unbound__",
+              "table": "ChapterCourse"
             }
           },
           "ClassGroup": {
@@ -2122,7 +2199,7 @@
               }
             },
             "relations": {
-              "chapters": {
+              "chapterLinks": {
                 "cardinality": "1:N",
                 "on": {
                   "localFields": [
@@ -2133,7 +2210,7 @@
                   ]
                 },
                 "to": {
-                  "model": "Chapter",
+                  "model": "ChapterCourse",
                   "namespace": "__unbound__"
                 }
               },
@@ -5273,11 +5350,6 @@
             },
             "Chapter": {
               "columns": {
-                "courseId": {
-                  "codecId": "sqlite/text@1",
-                  "nativeType": "text",
-                  "nullable": false
-                },
                 "createdAt": {
                   "codecId": "sqlite/datetime@1",
                   "default": {
@@ -5307,7 +5379,60 @@
                   "nullable": false
                 }
               },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "ChapterCourse": {
+              "columns": {
+                "chapterId": {
+                  "codecId": "sqlite/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "courseId": {
+                  "codecId": "sqlite/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "sqlite/datetime@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "sqlite/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
               "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "chapterId"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "ChapterCourse"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "Chapter"
+                  }
+                },
                 {
                   "onDelete": "cascade",
                   "source": {
@@ -5315,7 +5440,7 @@
                       "courseId"
                     ],
                     "namespaceId": "__unbound__",
-                    "tableName": "Chapter"
+                    "tableName": "ChapterCourse"
                   },
                   "target": {
                     "columns": [
@@ -5329,10 +5454,18 @@
               "indexes": [
                 {
                   "columns": [
+                    "chapterId"
+                  ],
+                  "name": "ChapterCourse_chapterId_idx_411dd3d6",
+                  "prefix": "ChapterCourse_chapterId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "courseId"
                   ],
-                  "name": "Chapter_courseId_idx_12f72d2a",
-                  "prefix": "Chapter_courseId_idx",
+                  "name": "ChapterCourse_courseId_idx_12f72d2a",
+                  "prefix": "ChapterCourse_courseId_idx",
                   "unique": false
                 }
               ],
@@ -5341,7 +5474,14 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "chapterId",
+                    "courseId"
+                  ]
+                }
+              ]
             },
             "ClassGroup": {
               "columns": {
@@ -7579,7 +7719,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "410685eff249b92470d50adbf8f5fc44343f5a193972d40b4b2427e3e8bbe725"
+    "storageHash": "42baf0930b65b557a0d7442cc7bf350e558a8a0b80283ddd7aa77f1a311cbcf1"
   },
   "execution": {
     "executionHash": "3ae787f7a0c6bc92f15d67c2149f7a4db47601496dc7823e7600b9c2900ca26f",

@@ -1,4 +1,11 @@
-import { IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import {
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export class CreateCourseDto {
   @IsString()
@@ -26,6 +33,12 @@ export class CreateChapterDto {
   @IsInt()
   @Min(0)
   sortOrder?: number;
+
+  /** Target section courses to link this (shared) chapter to. Omit = all sibling section courses the actor can edit. */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  sectionCourseIds?: string[];
 }
 
 export class CreateLessonDto {
@@ -41,6 +54,12 @@ export class CreateLessonDto {
   @IsInt()
   @Min(0)
   sortOrder?: number;
+
+  /** Section courses whose shared chapter should be linked (adding missing links) before the lesson is created. Omit = all sibling section courses of the chapter's first linked course that the actor can edit. */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  sectionCourseIds?: string[];
 }
 
 export class UpdateChapterDto {

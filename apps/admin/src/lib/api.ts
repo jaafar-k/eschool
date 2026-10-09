@@ -396,12 +396,21 @@ export const api = {
         classId: string;
         teacherId: string;
         teacher?: { id: string; firstName: string; lastName: string };
-        class?: { id: string; name: string; group?: { name: string } | null };
+        class?: {
+          id: string;
+          name: string;
+          groupId?: string | null;
+          group?: { id: string; name: string } | null;
+        };
+        siblingCourseCount?: number;
+        siblingCourseIds?: string[];
+        siblingCourses?: { id: string; classId: string; label: string }[];
         chapters?: {
           id: string;
-          courseId: string;
           title: string;
           sortOrder: number;
+          sectionCourseIds?: string[];
+          sections?: { courseId: string; classId: string; label: string }[];
           lessons: {
             id: string;
             chapterId: string;
@@ -424,7 +433,14 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ ids }),
       }),
-    addChapter: (courseId: string, data: { title: string; sortOrder?: number }) =>
+    addChapter: (
+      courseId: string,
+      data: {
+        title: string;
+        sortOrder?: number;
+        sectionCourseIds?: string[];
+      },
+    ) =>
       request(`/courses/${courseId}/chapters`, {
         method: 'POST',
         body: JSON.stringify(data),
@@ -439,7 +455,12 @@ export const api = {
       }),
     addLesson: (
       chapterId: string,
-      data: { title: string; description?: string; sortOrder?: number },
+      data: {
+        title: string;
+        description?: string;
+        sortOrder?: number;
+        sectionCourseIds?: string[];
+      },
     ) =>
       request(`/courses/chapters/${chapterId}/lessons`, {
         method: 'POST',

@@ -383,7 +383,7 @@ model Course {
   teacher     User      @relation("CourseTeacher", fields: [teacherId], references: [id])
   deletedAt   DateTime?
   createdAt   DateTime  @default(now())
-  chapters    Chapter[]
+  chapterLinks ChapterCourse[]
   sessions    ScheduleSession[]
   gradeEntries GradeEntry[]
 
@@ -391,14 +391,28 @@ model Course {
   @@index([teacherId])
 }
 
+/** Shared curriculum unit; linked to one or more section courses via ChapterCourse. */
 model Chapter {
   id        String   @id @default(cuid())
-  courseId  String
-  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title     String
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
   lessons   Lesson[]
+  courseLinks ChapterCourse[]
+}
+
+/** Links a shared chapter to a per-section Course (section + subject). */
+model ChapterCourse {
+  id        String   @id @default(cuid())
+  chapterId String
+  courseId  String
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([chapterId, courseId])
+  @@index([courseId])
+  @@index([chapterId])
 }
 
 model Lesson {

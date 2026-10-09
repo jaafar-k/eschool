@@ -111,4 +111,5 @@ export class CoursesController {
   ) {
     return this.courses.updateLesson(lessonId, dto, user);
   }
+
 }

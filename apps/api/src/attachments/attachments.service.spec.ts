@@ -57,7 +57,7 @@ describe('AttachmentsService MIME allowlist', () => {
     ).toThrow(BadRequestException);
   });
 
-  it('accepts pdf and png', () => {
+  it('accepts pdf, png, and mp4', () => {
     expect(() =>
       service.assertSafeUpload(
         file({ originalname: 'doc.pdf', mimetype: 'application/pdf' }),
@@ -66,6 +66,11 @@ describe('AttachmentsService MIME allowlist', () => {
     expect(() =>
       service.assertSafeUpload(
         file({ originalname: 'pic.png', mimetype: 'image/png' }),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      service.assertSafeUpload(
+        file({ originalname: 'clip.mp4', mimetype: 'video/mp4' }),
       ),
     ).not.toThrow();
   });

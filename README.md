@@ -74,6 +74,24 @@ flutter run
 
 For Android emulator, set API base to `http://10.0.2.2:3000/api/v1` via `--dart-define=API_BASE=...` or edit `lib/config.dart`.
 
+## Tests
+
+**API** (Vitest):
+
+```bash
+cd apps/api
+npm test
+```
+
+Watch mode: `npm run test:watch` · coverage: `npm run test:cov`
+
+**Mobile** (Flutter):
+
+```bash
+cd apps/mobile
+flutter test
+```
+
 ## Demo accounts (after seed)
 
 | Role    | Email                        | Password  |

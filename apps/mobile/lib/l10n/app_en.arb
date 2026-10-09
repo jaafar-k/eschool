@@ -163,6 +163,8 @@
   "attendanceLate": "Late",
   "attendanceExcused": "Excused",
   "classLabel": "Class",
+  "courseLabel": "Course",
+  "sectionLabel": "Section",
   "dueDate": "Due",
   "messages": "Messages",
   "messagesSubtitle": "Chat with classmates and teachers",
@@ -190,6 +192,19 @@
   "commentHint": "Add a comment…",
   "editLesson": "Edit lesson",
   "editChapter": "Edit chapter",
+  "addChapter": "Add chapter",
+  "addLesson": "Add lesson",
+  "chapterTitleHint": "Chapter title",
+  "lessonTitleHint": "Lesson title",
+  "sectionsLabel": "Sections",
+  "addSection": "Add section",
+  "allSectionsSelected": "All sections",
+  "addedToSections": "Linked to {count} sections",
+  "@addedToSections": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "editAssignment": "Edit assignment",
   "lesson": "Lesson",
   "assignment": "Assignment",

@@ -36,8 +36,8 @@ class AppGlass {
   static const double actionSize = 48;
   /// Gap between stacked circular FABs (compose above search) and nav.
   static const double fabStackGap = 6;
-  /// Extra lift of chrome above the home indicator / bottom edge.
-  static const double fabAboveNav = 0;
+  /// Extra lift of FABs above the floating nav capsule.
+  static const double fabAboveNav = 8;
 
   static Color fill(BuildContext context, {bool lite = false}) {
     final dark = context.isDark;
@@ -284,16 +284,19 @@ class FloatingGlassNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
     final primary = Theme.of(context).colorScheme.primary;
     final muted = context.mutedInk;
+
+    // Prefer viewPadding — nested routes often zero out padding.bottom.
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final lift = safeBottom > 0 ? safeBottom : AppGlass.inset;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppGlass.inset,
         0,
         AppGlass.inset,
-        bottom > 0 ? bottom : AppGlass.inset,
+        lift,
       ),
       child: Align(
         alignment: Alignment.bottomCenter,
@@ -399,14 +402,81 @@ class _GlassNavButton extends StatelessWidget {
   }
 }
 
+/// Circular chrome control sized to match the floating search circle ([AppGlass.actionSize]).
+///
+/// Use for Add / compose / take-attendance above the glass nav — never a default
+/// Material FAB (56), which sits too low and covers the nav.
+class GlassActionButton extends StatelessWidget {
+  const GlassActionButton({
+    super.key,
+    required this.onPressed,
+    required this.icon,
+    this.tooltip,
+    this.filled = true,
+  });
+
+  final VoidCallback onPressed;
+  final IconData icon;
+  final String? tooltip;
+  /// Primary fill (Add / compose). When false, frosted glass like search.
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final ink = context.ink;
+    final child = filled
+        ? Material(
+            color: primary,
+            shape: const CircleBorder(),
+            elevation: 3,
+            shadowColor: Colors.black.withValues(alpha: 0.25),
+            child: InkWell(
+              onTap: onPressed,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: AppGlass.actionSize,
+                height: AppGlass.actionSize,
+                child: Icon(icon, size: 22, color: Colors.white),
+              ),
+            ),
+          )
+        : Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onPressed,
+              customBorder: const CircleBorder(),
+              child: GlassSurface(
+                borderRadius: BorderRadius.circular(AppGlass.actionSize / 2),
+                padding: EdgeInsets.zero,
+                child: SizedBox(
+                  width: AppGlass.actionSize,
+                  height: AppGlass.actionSize,
+                  child: Icon(icon, size: 22, color: ink),
+                ),
+              ),
+            ),
+          );
+
+    if (tooltip == null) return child;
+    return Tooltip(message: tooltip!, child: child);
+  }
+}
+
 /// Approximate reserved height so list content clears floating chrome.
 double floatingHeaderClearance(BuildContext context) {
   return MediaQuery.paddingOf(context).top + 60;
 }
 
+/// Home-indicator / gesture inset — [viewPadding] stays correct in nested routes.
+double floatingSafeBottom(BuildContext context) {
+  final bottom = MediaQuery.viewPaddingOf(context).bottom;
+  return bottom > 0 ? bottom : AppGlass.inset;
+}
+
+/// Space from screen bottom to the top of the floating nav capsule.
 double floatingNavClearance(BuildContext context) {
-  final bottom = MediaQuery.paddingOf(context).bottom;
-  return AppGlass.navHeight + (bottom > 0 ? bottom : AppGlass.inset);
+  return AppGlass.navHeight + floatingSafeBottom(context) + AppGlass.fabAboveNav;
 }
 
 /// Vertical slot when compose FAB stacks above the search circle.
@@ -419,10 +489,9 @@ EdgeInsets floatingFabInset(
   bool glassNav = true,
 }) {
   final useNav = effectiveGlassNav(context, glassNav);
-  final bottomSafe = MediaQuery.paddingOf(context).bottom;
   final base = useNav
       ? floatingNavClearance(context) + AppGlass.fabStackGap
-      : (bottomSafe > 0 ? bottomSafe : AppGlass.inset) + AppGlass.fabStackGap;
+      : floatingSafeBottom(context) + AppGlass.fabStackGap;
   final extra = aboveSearch ? kFloatingActionSlot : 0.0;
   return EdgeInsets.only(
     bottom: base + extra,
@@ -442,12 +511,9 @@ EdgeInsets floatingListPadding(
   bool hasActionFab = false,
 }) {
   final useNav = effectiveGlassNav(context, glassNav);
-  final bottomSafe = MediaQuery.paddingOf(context).bottom;
   var bottom = useNav
       ? floatingNavClearance(context) + AppGlass.fabStackGap
-      : (bottomSafe > 0 ? bottomSafe : AppGlass.inset) +
-          AppGlass.actionSize +
-          12;
+      : floatingSafeBottom(context) + AppGlass.actionSize + 12;
   if (useNav && hasSearchFab) bottom += kFloatingActionSlot;
   if (hasActionFab) bottom += kFloatingActionSlot;
   return EdgeInsets.only(bottom: bottom);

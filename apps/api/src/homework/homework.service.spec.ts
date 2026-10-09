@@ -807,3 +807,95 @@ describe('HomeworkService submitQuiz', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+describe('HomeworkService create course ownership', () => {
+  const teacher: AuthUser = {
+    id: 'teacher-1',
+    email: 't@example.com',
+    role: Role.TEACHER,
+    schoolId: 'school-a',
+    firstName: 'Mona',
+    lastName: 'Math',
+  };
+  const admin: AuthUser = {
+    ...teacher,
+    id: 'admin-1',
+    role: Role.ADMIN,
+  };
+
+  const dto = {
+    type: AssignmentType.HOMEWORK,
+    title: 'Read pages 20–25',
+    subject: 'Math',
+    classId: 'class-1',
+    dueAt: '2026-10-10T12:00:00.000Z',
+  };
+
+  it('rejects teacher create when they do not teach that course', async () => {
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const courseFirst = vi.fn().mockResolvedValue(null);
+    const create = vi.fn();
+    const prisma = {
+      orm: {
+        ClassRoom: ormModel({ first: classFirst }),
+        Course: ormModel({ first: courseFirst }),
+        Assignment: ormModel({ create }),
+      },
+    };
+    const service = new HomeworkService(prisma as never);
+
+    await expect(service.create(dto as never, teacher)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+
+    expect(classFirst).toHaveBeenCalled();
+    expect(courseFirst).toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('allows teacher create when they teach the class + subject course', async () => {
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const courseFirst = vi.fn().mockResolvedValue({
+      id: 'course-math',
+      classId: 'class-1',
+      name: 'Math',
+      teacherId: 'teacher-1',
+    });
+    const created = { id: 'a1', ...dto };
+    const create = vi.fn().mockResolvedValue(created);
+    const assignFirst = vi.fn().mockResolvedValue(created);
+    const prisma = {
+      orm: {
+        ClassRoom: ormModel({ first: classFirst }),
+        Course: ormModel({ first: courseFirst }),
+        Assignment: ormModel({ create, first: assignFirst }),
+      },
+    };
+    const service = new HomeworkService(prisma as never);
+
+    await expect(service.create(dto as never, teacher)).resolves.toEqual(
+      created,
+    );
+    expect(create).toHaveBeenCalled();
+  });
+
+  it('allows admin create without a matching teacher course row', async () => {
+    const classFirst = vi.fn().mockResolvedValue({ id: 'class-1' });
+    const courseFirst = vi.fn();
+    const created = { id: 'a1', ...dto };
+    const create = vi.fn().mockResolvedValue(created);
+    const assignFirst = vi.fn().mockResolvedValue(created);
+    const prisma = {
+      orm: {
+        ClassRoom: ormModel({ first: classFirst }),
+        Course: ormModel({ first: courseFirst }),
+        Assignment: ormModel({ create, first: assignFirst }),
+      },
+    };
+    const service = new HomeworkService(prisma as never);
+
+    await expect(service.create(dto as never, admin)).resolves.toEqual(created);
+    expect(courseFirst).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalled();
+  });
+});

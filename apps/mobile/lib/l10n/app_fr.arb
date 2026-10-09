@@ -118,6 +118,8 @@
   "attendanceLate": "En retard",
   "attendanceExcused": "Excusé",
   "classLabel": "Classe",
+  "courseLabel": "Cours",
+  "sectionLabel": "Section",
   "dueDate": "Échéance",
   "messages": "Messages",
   "messagesSubtitle": "Discutez avec camarades et enseignants",
@@ -140,6 +142,19 @@
   "commentHint": "Ajouter un commentaire…",
   "editLesson": "Modifier la leçon",
   "editChapter": "Modifier le chapitre",
+  "addChapter": "Ajouter un chapitre",
+  "addLesson": "Ajouter une leçon",
+  "chapterTitleHint": "Titre du chapitre",
+  "lessonTitleHint": "Titre de la leçon",
+  "sectionsLabel": "Sections",
+  "addSection": "Ajouter une section",
+  "allSectionsSelected": "Toutes les sections",
+  "addedToSections": "Lié à {count} sections",
+  "@addedToSections": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "editAssignment": "Modifier le devoir",
   "lesson": "Leçon",
   "assignment": "Devoir",

@@ -18,6 +18,7 @@ class HomeworkCalendarScreen extends StatefulWidget {
     required this.role,
     this.userId,
     this.mineOnly = false,
+    this.onAdd,
   });
 
   final String? childId;
@@ -25,6 +26,8 @@ class HomeworkCalendarScreen extends StatefulWidget {
   final String? userId;
   /// Teachers: only assignments they created.
   final bool mineOnly;
+  /// Teacher Add control — stacked above search, clears glass nav.
+  final VoidCallback? onAdd;
 
   @override
   State<HomeworkCalendarScreen> createState() => _HomeworkCalendarScreenState();
@@ -461,7 +464,15 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     return FloatingSearchLayer(
       value: query,
       onChanged: (v) => setState(() => query = v),
-      glassNav: false,
+      // Always clear shell nav (pushed homework pages keep the glass bar).
+      glassNav: true,
+      actionButton: widget.onAdd == null
+          ? null
+          : GlassActionButton(
+              onPressed: widget.onAdd!,
+              icon: Icons.add_rounded,
+              tooltip: l10n.addHomework,
+            ),
       child: Column(
         children: [
           Padding(
@@ -582,7 +593,11 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     if (homework.isEmpty && tests.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: floatingListPadding(context, glassNav: false),
+        padding: floatingListPadding(
+          context,
+          glassNav: true,
+          hasActionFab: widget.onAdd != null,
+        ),
         children: [
           EmptyHint(
             l10n.noAssignmentsInRange,
@@ -596,8 +611,8 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: floatingListPadding(
         context,
-        glassNav: false,
-        hasActionFab: isTeacher,
+        glassNav: true,
+        hasActionFab: widget.onAdd != null,
       ),
       children: [
         if (range == HwRange.day) _totalTimeBanner(l10n, _totalMinutes(visible)),
@@ -625,8 +640,8 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: floatingListPadding(
           context,
-          glassNav: false,
-          hasActionFab: true,
+          glassNav: true,
+          hasActionFab: widget.onAdd != null,
         ),
         children: [
           EmptyHint(
@@ -696,8 +711,8 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: floatingListPadding(
         context,
-        glassNav: false,
-        hasActionFab: true,
+        glassNav: true,
+        hasActionFab: widget.onAdd != null,
       ),
       children: children,
     );

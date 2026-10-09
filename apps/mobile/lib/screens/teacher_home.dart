@@ -31,7 +31,7 @@ class _TeacherHomeState extends State<TeacherHome> {
   int tab = 0;
   final _contentNavKey = GlobalKey<NavigatorState>();
   bool _shellOverlay = false;
-  List<dynamic> classes = [];
+  List<Map<String, dynamic>> courses = [];
   Map<String, dynamic>? focus;
   List<Map<String, dynamic>> tomorrowSessions = [];
   bool loading = true;
@@ -87,7 +87,8 @@ class _TeacherHomeState extends State<TeacherHome> {
       error = null;
     });
     try {
-      classes = await api.get('/classes') as List<dynamic>;
+      courses = ((await api.get('/courses') as List?) ?? const [])
+          .cast<Map<String, dynamic>>();
       await Future.wait([_loadFocus(), _loadTomorrowSchedule()]);
     } catch (e) {
       error = e.toString().replaceFirst('Exception: ', '');
@@ -133,15 +134,11 @@ class _TeacherHomeState extends State<TeacherHome> {
       Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(title: Text(l10n.tabHomework)),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => _addAssignment('HOMEWORK'),
-          tooltip: l10n.addHomework,
-          child: const Icon(Icons.add_rounded),
-        ),
         body: HomeworkCalendarScreen(
           role: 'TEACHER',
           userId: userId,
           mineOnly: true,
+          onAdd: () => _addAssignment('HOMEWORK'),
         ),
       ),
     );
@@ -158,16 +155,69 @@ class _TeacherHomeState extends State<TeacherHome> {
     );
   }
 
+  /// Main class (group) label from a course's nested class.
+  String _courseClassName(Map<String, dynamic> course) {
+    final cls = course['class'] as Map?;
+    return (cls?['group']?['name'] as String?)?.trim() ?? '';
+  }
+
+  /// Section label from a course's nested class.
+  String _courseSectionName(Map<String, dynamic> course) {
+    final cls = course['class'] as Map?;
+    return (cls?['name'] as String?)?.trim() ?? '';
+  }
+
+  /// Dropdown label; disambiguate duplicate course names across sections.
+  String _courseOptionLabel(
+    Map<String, dynamic> course,
+    bool disambiguate,
+  ) {
+    final name = course['name'] as String? ?? '';
+    if (!disambiguate) return name;
+    final parts = [
+      name,
+      if (_courseClassName(course).isNotEmpty) _courseClassName(course),
+      if (_courseSectionName(course).isNotEmpty) _courseSectionName(course),
+    ];
+    return parts.join(' · ');
+  }
+
+  Widget _readOnlyField({
+    required String label,
+    required String value,
+    required IconData icon,
+  }) {
+    return InputDecorator(
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 20),
+      ),
+      child: Text(
+        value.isNotEmpty ? value : '—',
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: value.isNotEmpty ? null : context.mutedInk,
+        ),
+      ),
+    );
+  }
+
   Future<void> _addAssignment(String type) async {
-    if (classes.isEmpty) return;
+    if (courses.isEmpty) return;
     final l10n = AppLocalizations.of(context)!;
     final titleCtrl = TextEditingController();
-    final subjectCtrl = TextEditingController();
-    String classId = classes.first['id'] as String;
+    // Prefer first course; sole course is shown read-only (auto-filled).
+    String? courseId = courses.first['id'] as String?;
     DateTime due = DateTime.now().toUtc().add(const Duration(days: 1));
     bool autoQuiz = type == 'TEST';
     final retriesCtrl = TextEditingController(text: '0');
     final primary = brandingController.primary;
+    final nameCounts = <String, int>{};
+    for (final c in courses) {
+      final n = c['name'] as String? ?? '';
+      nameCounts[n] = (nameCounts[n] ?? 0) + 1;
+    }
 
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -182,107 +232,131 @@ class _TeacherHomeState extends State<TeacherHome> {
           ),
           child: StatefulBuilder(
             builder: (context, setModal) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    type == 'TEST' ? l10n.addTest : l10n.addHomework,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: AppSpace.section),
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(classId),
-                    initialValue: classId,
-                    decoration: InputDecoration(
-                      labelText: l10n.classLabel,
-                      prefixIcon: const Icon(Icons.class_outlined, size: 20),
+              final selected = courses.firstWhere(
+                (c) => c['id'] == courseId,
+                orElse: () => courses.first,
+              );
+              final single = courses.length == 1;
+
+              return SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      type == 'TEST' ? l10n.addTest : l10n.addHomework,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    items: classes
-                        .map(
-                          (c) => DropdownMenuItem(
-                            value: c['id'] as String,
-                            child: Text(c['name'] as String),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setModal(() => classId = v!),
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  TextField(
-                    controller: titleCtrl,
-                    decoration: InputDecoration(
-                      labelText: l10n.title,
-                      prefixIcon: const Icon(Icons.title_rounded, size: 20),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                  TextField(
-                    controller: subjectCtrl,
-                    decoration: InputDecoration(
-                      labelText: l10n.subject,
-                      prefixIcon:
-                          const Icon(Icons.menu_book_outlined, size: 20),
-                    ),
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading:
-                        Icon(Icons.event_outlined, color: context.mutedInk),
-                    title: Text(
-                      '${l10n.dueDate}: ${formatDue(due.toIso8601String())}',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    trailing:
-                        Icon(Icons.calendar_today, size: 20, color: primary),
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 120)),
-                        initialDate: due.toLocal(),
-                      );
-                      if (picked != null) {
-                        setModal(() {
-                          due = DateTime.utc(
-                            picked.year,
-                            picked.month,
-                            picked.day,
-                            12,
-                          );
-                        });
-                      }
-                    },
-                  ),
-                  if (type == 'TEST') ...[
-                    const SizedBox(height: AppSpace.sm),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.autoQuiz),
-                      subtitle: Text(l10n.autoQuizHint),
-                      value: autoQuiz,
-                      onChanged: (v) => setModal(() => autoQuiz = v),
-                    ),
-                    if (autoQuiz) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      TextField(
-                        controller: retriesCtrl,
-                        keyboardType: TextInputType.number,
+                    const SizedBox(height: AppSpace.section),
+                    if (single)
+                      _readOnlyField(
+                        label: l10n.courseLabel,
+                        value: selected['name'] as String? ?? '',
+                        icon: Icons.menu_book_outlined,
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        key: ValueKey(courseId),
+                        initialValue: courseId,
                         decoration: InputDecoration(
-                          labelText: l10n.quizMaxRetries,
-                          helperText: l10n.quizMaxRetriesHint,
+                          labelText: l10n.courseLabel,
                           prefixIcon:
-                              const Icon(Icons.replay, size: 20),
+                              const Icon(Icons.menu_book_outlined, size: 20),
                         ),
+                        items: courses.map((c) {
+                          final id = c['id'] as String;
+                          final name = c['name'] as String? ?? '';
+                          return DropdownMenuItem(
+                            value: id,
+                            child: Text(
+                              _courseOptionLabel(c, (nameCounts[name] ?? 0) > 1),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (v) => setModal(() => courseId = v),
                       ),
+                    const SizedBox(height: AppSpace.md),
+                    _readOnlyField(
+                      label: l10n.classLabel,
+                      value: _courseClassName(selected),
+                      icon: Icons.class_outlined,
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    _readOnlyField(
+                      label: l10n.sectionLabel,
+                      value: _courseSectionName(selected),
+                      icon: Icons.groups_outlined,
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    TextField(
+                      controller: titleCtrl,
+                      decoration: InputDecoration(
+                        labelText: l10n.title,
+                        prefixIcon: const Icon(Icons.title_rounded, size: 20),
+                      ),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading:
+                          Icon(Icons.event_outlined, color: context.mutedInk),
+                      title: Text(
+                        '${l10n.dueDate}: ${formatDue(due.toIso8601String())}',
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                      trailing:
+                          Icon(Icons.calendar_today, size: 20, color: primary),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          firstDate: DateTime.now(),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 120)),
+                          initialDate: due.toLocal(),
+                        );
+                        if (picked != null) {
+                          setModal(() {
+                            due = DateTime.utc(
+                              picked.year,
+                              picked.month,
+                              picked.day,
+                              12,
+                            );
+                          });
+                        }
+                      },
+                    ),
+                    if (type == 'TEST') ...[
+                      const SizedBox(height: AppSpace.sm),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.autoQuiz),
+                        subtitle: Text(l10n.autoQuizHint),
+                        value: autoQuiz,
+                        onChanged: (v) => setModal(() => autoQuiz = v),
+                      ),
+                      if (autoQuiz) ...[
+                        const SizedBox(height: AppSpace.sm),
+                        TextField(
+                          controller: retriesCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: l10n.quizMaxRetries,
+                            helperText: l10n.quizMaxRetriesHint,
+                            prefixIcon: const Icon(Icons.replay, size: 20),
+                          ),
+                        ),
+                      ],
                     ],
+                    const SizedBox(height: AppSpace.md),
+                    FilledButton(
+                      onPressed: courseId == null
+                          ? null
+                          : () => Navigator.pop(ctx, true),
+                      child: Text(l10n.save),
+                    ),
                   ],
-                  const SizedBox(height: AppSpace.md),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(l10n.save),
-                  ),
-                ],
+                ),
               );
             },
           ),
@@ -290,12 +364,18 @@ class _TeacherHomeState extends State<TeacherHome> {
       },
     );
 
-    if (ok != true) return;
+    if (ok != true || courseId == null) return;
+    final selected = courses.firstWhere((c) => c['id'] == courseId);
+    final classId = (selected['classId'] as String?) ??
+        (selected['class'] as Map?)?['id'] as String?;
+    final subject = (selected['name'] as String?)?.trim() ?? '';
+    if (classId == null || classId.isEmpty || subject.isEmpty) return;
+
     final retries = int.tryParse(retriesCtrl.text.trim()) ?? 0;
     final created = await api.post('/assignments', {
       'type': type,
       'title': titleCtrl.text.trim(),
-      'subject': subjectCtrl.text.trim(),
+      'subject': subject,
       'classId': classId,
       'dueAt': due.toIso8601String(),
       'description': autoQuiz
@@ -441,6 +521,7 @@ class _TeacherHomeState extends State<TeacherHome> {
           key: const ValueKey('teacher-tab-more'),
           user: widget.user,
           onSignOut: _logout,
+          onAddHomework: () => _addAssignment('HOMEWORK'),
         );
       default:
         return TeacherDashboard(

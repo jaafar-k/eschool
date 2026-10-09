@@ -22,7 +22,7 @@ import { UploadAttachmentDto } from './dto.js';
 
 export const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
 
-/** Safe docs/images only — no SVG/HTML/JS (XSS) or executables. */
+/** Safe docs/images/video only — no SVG/HTML/JS (XSS) or executables. */
 const ALLOWED_ATTACHMENT_MIME = new Set([
   'application/pdf',
   'image/png',
@@ -30,6 +30,9 @@ const ALLOWED_ATTACHMENT_MIME = new Set([
   'image/jpg',
   'image/webp',
   'image/gif',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
   'text/plain',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -46,6 +49,9 @@ const MIME_EXTENSIONS: Record<string, string[]> = {
   'image/jpg': ['.jpg', '.jpeg'],
   'image/webp': ['.webp'],
   'image/gif': ['.gif'],
+  'video/mp4': ['.mp4'],
+  'video/webm': ['.webm'],
+  'video/quicktime': ['.mov'],
   'text/plain': ['.txt', '.text', '.csv', '.md'],
   'application/msword': ['.doc'],
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': [
@@ -110,7 +116,7 @@ export class AttachmentsService {
     const mime = (file.mimetype || '').toLowerCase().trim();
     if (!mime || !ALLOWED_ATTACHMENT_MIME.has(mime)) {
       throw new BadRequestException(
-        'File type not allowed. Use PDF, images (png/jpeg/webp/gif), text, or Office documents.',
+        'File type not allowed. Use PDF, images (png/jpeg/webp/gif), video (mp4/webm/mov), text, or Office documents.',
       );
     }
     const ext = path.extname(file.originalname || '').toLowerCase();
@@ -209,28 +215,48 @@ export class AttachmentsService {
     });
   }
 
-  /** Resolve classId for an attachment/comment target (for membership checks). */
-  async resolveClassId(
+  /**
+   * Resolve all classIds behind an attachment/comment target (for membership checks).
+   * A LESSON/CHAPTER target may resolve to several classIds — one per section course the
+   * shared chapter is linked to — so callers must grant access if ANY of them match.
+   */
+  async resolveClassIds(
     targetType: string,
     targetId: string,
-  ): Promise<string | null> {
+  ): Promise<string[]> {
     if (targetType === 'LESSON') {
       const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
-        .include('chapter', (ch) => ch.include('course'))
+        .include('chapter', (ch) =>
+          ch.include('courseLinks', (cl) => cl.include('course')),
+        )
         .first();
-      return lesson?.chapter?.course?.classId ?? null;
+      const links = lesson?.chapter?.courseLinks ?? [];
+      return [
+        ...new Set(
+          links
+            .map((l) => l.course?.classId)
+            .filter((x): x is string => !!x),
+        ),
+      ];
     }
     if (targetType === 'ASSIGNMENT') {
       const a = await this.prisma.orm.Assignment.where({
         id: targetId,
       }).first();
-      return a?.classId ?? null;
+      return a ? [a.classId] : [];
     }
     if (targetType === 'CHAPTER') {
       const ch = await this.prisma.orm.Chapter.where({ id: targetId })
-        .include('course')
+        .include('courseLinks', (cl) => cl.include('course'))
         .first();
-      return ch?.course?.classId ?? null;
+      const links = ch?.courseLinks ?? [];
+      return [
+        ...new Set(
+          links
+            .map((l) => l.course?.classId)
+            .filter((x): x is string => !!x),
+        ),
+      ];
     }
     if (targetType === 'SUBMISSION') {
       const completion = await this.prisma.orm.AssignmentCompletion.where({
@@ -238,7 +264,7 @@ export class AttachmentsService {
       })
         .include('assignment')
         .first();
-      return completion?.assignment?.classId ?? null;
+      return completion?.assignment ? [completion.assignment.classId] : [];
     }
     if (targetType === 'STEP') {
       const step = await this.prisma.orm.AssignmentStep.where({
@@ -246,9 +272,9 @@ export class AttachmentsService {
       })
         .include('assignment')
         .first();
-      return step?.assignment?.classId ?? null;
+      return step?.assignment ? [step.assignment.classId] : [];
     }
-    return null;
+    return [];
   }
 
   private async resolveSubmissionTarget(
@@ -402,9 +428,9 @@ export class AttachmentsService {
       return; // ADMIN
     }
 
-    const classId = await this.resolveClassId(targetType, targetId);
-    if (!classId) throw new NotFoundException('Target not found');
-    await this.assertClassAccess(classId, actor);
+    const classIds = await this.resolveClassIds(targetType, targetId);
+    if (!classIds.length) throw new NotFoundException('Target not found');
+    await this.assertClassAccess(classIds, actor);
   }
 
   private async assertCanDelete(
@@ -448,22 +474,28 @@ export class AttachmentsService {
     throw new ForbiddenException();
   }
 
+  /** Authorize via ANY of the lesson's chapter's linked courses (shared-chapter aware). */
   private async assertCanEditLesson(lessonId: string, actor: AuthUser) {
     const lesson = await this.prisma.orm.Lesson.where({ id: lessonId })
-      .include('chapter', (ch) => ch.include('course', (c) => c.include('class')))
+      .include('chapter', (ch) =>
+        ch.include('courseLinks', (cl) =>
+          cl.include('course', (c) => c.include('class')),
+        ),
+      )
       .first();
-    if (
-      !lesson ||
-      !lesson.chapter?.course?.class ||
-      lesson.chapter.course.class.schoolId !== actor.schoolId
-    ) {
-      throw new NotFoundException('Lesson not found');
-    }
-    if (
-      actor.role === Role.TEACHER &&
-      lesson.chapter.course.teacherId !== actor.id
-    ) {
-      throw new ForbiddenException('Not your course');
+    if (!lesson?.chapter) throw new NotFoundException('Lesson not found');
+
+    const links = (lesson.chapter.courseLinks ?? []).filter(
+      (l) =>
+        l.course?.class &&
+        !l.course.deletedAt &&
+        l.course.class.schoolId === actor.schoolId,
+    );
+    if (!links.length) throw new NotFoundException('Lesson not found');
+
+    if (actor.role === Role.TEACHER) {
+      const owns = links.some((l) => l.course!.teacherId === actor.id);
+      if (!owns) throw new ForbiddenException('Not your course');
     }
   }
 
@@ -492,19 +524,21 @@ export class AttachmentsService {
     }
   }
 
-  private async assertClassAccess(classId: string, actor: AuthUser) {
-    const cls = await this.prisma.orm.ClassRoom.where({
-      id: classId,
-      schoolId: actor.schoolId,
-    }).first();
-    if (!cls) throw new NotFoundException('Class not found');
+  /** Grant access if ANY of the given classIds (e.g. sections sharing a chapter) match. */
+  private async assertClassAccess(classIds: string[], actor: AuthUser) {
+    const anyInSchool = await this.prisma.orm.ClassRoom.where((c) =>
+      c.id.in(classIds),
+    )
+      .where({ schoolId: actor.schoolId })
+      .first();
+    if (!anyInSchool) throw new NotFoundException('Class not found');
 
     if (isAdminRole(actor.role)) return;
     if (actor.role === Role.TEACHER) {
-      const owned = await this.prisma.orm.ClassRoom.where({
-        id: classId,
-        schoolId: actor.schoolId,
-      })
+      const owned = await this.prisma.orm.ClassRoom.where((c) =>
+        c.id.in(classIds),
+      )
+        .where({ schoolId: actor.schoolId })
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
@@ -516,7 +550,12 @@ export class AttachmentsService {
       return;
     }
     if (actor.role === Role.STUDENT) {
-      await this.assertEnrolled(actor.id, classId);
+      const enrolled = await this.prisma.orm.Enrollment.where({
+        studentId: actor.id,
+      })
+        .where((e) => e.classId.in(classIds))
+        .first();
+      if (!enrolled) throw new ForbiddenException('Not enrolled');
       return;
     }
     if (actor.role === Role.PARENT) {
@@ -526,7 +565,9 @@ export class AttachmentsService {
         .select('childId')
         .all();
       const childIds = links.map((l) => l.childId);
-      const enrollment = await this.prisma.orm.Enrollment.where({ classId })
+      const enrollment = await this.prisma.orm.Enrollment.where((e) =>
+        e.classId.in(classIds),
+      )
         .where((e) => e.studentId.in(childIds.length ? childIds : ['__none__']))
         .first();
       if (!enrollment) throw new ForbiddenException();

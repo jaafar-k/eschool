@@ -154,7 +154,11 @@
     "lessonDescription": "Lesson description (optional)",
     "emptyChapters": "No chapters yet — add one to start the curriculum.",
     "emptyLessons": "No lessons in this chapter yet.",
-    "lessonCount": "{{count}} lessons"
+    "lessonCount": "{{count}} lessons",
+    "sectionsLabel": "Sections",
+    "addSection": "Add section",
+    "allSectionsSelected": "All sections",
+    "addedToSections": "Linked to {{count}} sections"
   },
   "attendance": {
     "title": "Attendance",

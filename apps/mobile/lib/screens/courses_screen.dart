@@ -332,6 +332,28 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   bool get canEdit =>
       widget.role == 'TEACHER' || widget.role == 'ADMIN';
 
+  /// Same-subject section courses for the shared-chapter picker.
+  List<Map<String, dynamic>> get siblingCourses {
+    final raw = course['siblingCourses'] as List?;
+    if (raw != null && raw.isNotEmpty) {
+      return raw.cast<Map<String, dynamic>>();
+    }
+    final ids = (course['siblingCourseIds'] as List?) ?? [course['id']];
+    return [
+      for (final id in ids)
+        {
+          'id': id as String,
+          'label': course['class'] is Map
+              ? [
+                  if ((course['class'] as Map)['group']?['name'] != null)
+                    (course['class'] as Map)['group']['name'],
+                  (course['class'] as Map)['name'],
+                ].whereType<String>().join(' · ')
+              : '',
+        },
+    ];
+  }
+
   @override
   void initState() {
     super.initState();
@@ -669,13 +691,52 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               AppSpace.page,
               0,
             ),
-            child: SectionHeader(l10n.chapters, count: chapters.length),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SectionHeader(l10n.chapters, count: chapters.length),
+                ),
+                if (canEdit)
+                  IconButton(
+                    tooltip: l10n.addChapter,
+                    icon: const Icon(Icons.add_rounded),
+                    onPressed: () async {
+                      await ChapterEditHelper.addChapter(
+                        context,
+                        course['id'] as String,
+                        _reload,
+                        siblingCourses: siblingCourses,
+                      );
+                    },
+                  ),
+              ],
+            ),
           ),
           Expanded(
             child: chapters.isEmpty
                 ? ListView(
                     padding: const EdgeInsets.only(bottom: AppSpace.lg),
-                    children: [EmptyHint(l10n.noChapters)],
+                    children: [
+                      EmptyHint(l10n.noChapters),
+                      if (canEdit)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.page,
+                          ),
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              await ChapterEditHelper.addChapter(
+                                context,
+                                course['id'] as String,
+                                _reload,
+                                siblingCourses: siblingCourses,
+                              );
+                            },
+                            icon: const Icon(Icons.add_rounded),
+                            label: Text(l10n.addChapter),
+                          ),
+                        ),
+                    ],
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.only(bottom: AppSpace.lg),
@@ -764,8 +825,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                   );
                                 },
                               ),
-                              if (canEdit)
+                              if (canEdit) ...[
                                 IconButton(
+                                  tooltip: l10n.editChapter,
                                   icon: const Icon(
                                     Icons.edit_outlined,
                                     size: 18,
@@ -778,47 +840,70 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                     );
                                   },
                                 ),
+                                IconButton(
+                                  tooltip: l10n.addLesson,
+                                  icon: const Icon(
+                                    Icons.add_rounded,
+                                    size: 18,
+                                  ),
+                                  onPressed: () async {
+                                    await ChapterEditHelper.addLesson(
+                                      context,
+                                      chapter['id'] as String,
+                                      _reload,
+                                      siblingCourses: siblingCourses,
+                                      currentCourseId:
+                                          course['id'] as String,
+                                    );
+                                  },
+                                ),
+                              ],
                             ],
                           ),
-                          children: lessons.isEmpty
-                              ? [
-                                  Text(
-                                    l10n.noLessons,
-                                    style: TextStyle(color: muted),
-                                  ),
-                                ]
-                              : lessons
-                                  .map(
-                                    (l) => ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      dense: true,
-                                      onTap: () => _openLesson(
-                                        l as Map<String, dynamic>,
-                                      ),
-                                      leading: Icon(
-                                        Icons.play_circle_outline,
-                                        size: 20,
-                                        color: muted,
-                                      ),
-                                      title: Text(
-                                        l['title'] as String,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: 13.5,
-                                        ),
-                                      ),
-                                      subtitle: (l['description'] as String?)
-                                                  ?.isNotEmpty ==
-                                              true
-                                          ? Text(l['description'] as String)
-                                          : null,
-                                      trailing: DirectionalIcon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
+                          children: [
+                            if (lessons.isEmpty)
+                              Text(
+                                l10n.noLessons,
+                                style: TextStyle(color: muted),
+                              )
+                            else
+                              ...lessons.map(
+                                (l) {
+                                  final lesson = l as Map<String, dynamic>;
+                                  final hasVideo = lesson['hasVideo'] == true;
+                                  return ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    dense: true,
+                                    onTap: () => _openLesson(lesson),
+                                    leading: Icon(
+                                      hasVideo
+                                          ? Icons.play_circle_outline
+                                          : Icons.menu_book_outlined,
+                                      size: 20,
+                                      color: muted,
+                                    ),
+                                    title: Text(
+                                      lesson['title'] as String,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 13.5,
                                       ),
                                     ),
-                                  )
-                                  .toList(),
+                                    subtitle: (lesson['description'] as String?)
+                                                ?.isNotEmpty ==
+                                            true
+                                        ? Text(
+                                            lesson['description'] as String,
+                                          )
+                                        : null,
+                                    trailing: DirectionalIcon(
+                                      Icons.chevron_right_rounded,
+                                      size: 18,
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
                         ),
                       );
                     },

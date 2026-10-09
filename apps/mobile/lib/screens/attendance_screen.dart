@@ -123,7 +123,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final muted = context.mutedInk;
     final listPad = floatingListPadding(
       context,
-      glassNav: false,
+      glassNav: true,
       hasActionFab: widget.isStaff,
     );
 
@@ -149,13 +149,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       body: FloatingSearchLayer(
         value: query,
         onChanged: (v) => setState(() => query = v),
-        glassNav: false,
+        glassNav: true,
         actionButton: widget.isStaff
-            ? FloatingActionButton(
+            ? GlassActionButton(
                 onPressed: () => _openTake(),
-                backgroundColor: primary,
+                icon: Icons.fact_check_outlined,
                 tooltip: l10n.takeAttendance,
-                child: const Icon(Icons.fact_check_outlined),
               )
             : null,
         child: RefreshIndicator(

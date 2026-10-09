@@ -12,7 +12,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import request from 'supertest';
 
-// Same limits as AuthController login/refresh (H8) — Nest JWT/passport are ESM and break Jest here.
+// Same limits as AuthController login/refresh (H8) — Nest JWT/passport are ESM and awkward under Vitest here.
 @Controller('auth')
 class AuthThrottleProbeController {
   @Throttle({ auth: { limit: 5, ttl: 60_000 } })

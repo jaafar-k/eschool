@@ -156,11 +156,15 @@ class _FloatingSearchLayerState extends State<FloatingSearchLayer> {
           customBorder: const CircleBorder(),
           child: GlassSurface(
             borderRadius: BorderRadius.circular(AppGlass.actionSize / 2),
-            padding: const EdgeInsets.all(12),
-            child: Icon(
-              Icons.search_rounded,
-              size: 22,
-              color: widget.value.isEmpty ? ink : primary,
+            padding: EdgeInsets.zero,
+            child: SizedBox(
+              width: AppGlass.actionSize,
+              height: AppGlass.actionSize,
+              child: Icon(
+                Icons.search_rounded,
+                size: 22,
+                color: widget.value.isEmpty ? ink : primary,
+              ),
             ),
           ),
         ),
@@ -170,14 +174,15 @@ class _FloatingSearchLayerState extends State<FloatingSearchLayer> {
 
   @override
   Widget build(BuildContext context) {
-    final safe = MediaQuery.paddingOf(context).bottom;
     // Shell keeps the nav on pushed pages — always clear it when present.
     final aboveNav = effectiveGlassNav(context, widget.glassNav);
+    // Search sits just above the nav; Add stacks above search in the column.
     final bottom = aboveNav
         ? floatingNavClearance(context) + AppGlass.fabStackGap
-        : (safe > 0 ? safe : AppGlass.inset) + AppGlass.fabStackGap;
+        : floatingSafeBottom(context) + AppGlass.fabStackGap;
 
     return Stack(
+      clipBehavior: Clip.none,
       children: [
         widget.child,
         if (widget.chromeActive)

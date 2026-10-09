@@ -382,6 +382,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get classLabel => 'Class';
 
   @override
+  String get courseLabel => 'Course';
+
+  @override
+  String get sectionLabel => 'Section';
+
+  @override
   String get dueDate => 'Due';
 
   @override
@@ -448,6 +454,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editChapter => 'Edit chapter';
+
+  @override
+  String get addChapter => 'Add chapter';
+
+  @override
+  String get addLesson => 'Add lesson';
+
+  @override
+  String get chapterTitleHint => 'Chapter title';
+
+  @override
+  String get lessonTitleHint => 'Lesson title';
+
+  @override
+  String get sectionsLabel => 'Sections';
+
+  @override
+  String get addSection => 'Add section';
+
+  @override
+  String get allSectionsSelected => 'All sections';
+
+  @override
+  String addedToSections(int count) {
+    return 'Linked to $count sections';
+  }
 
   @override
   String get editAssignment => 'Edit assignment';

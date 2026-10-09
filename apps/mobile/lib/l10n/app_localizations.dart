@@ -808,6 +808,18 @@ abstract class AppLocalizations {
   /// **'Class'**
   String get classLabel;
 
+  /// No description provided for @courseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Course'**
+  String get courseLabel;
+
+  /// No description provided for @sectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Section'**
+  String get sectionLabel;
+
   /// No description provided for @dueDate.
   ///
   /// In en, this message translates to:
@@ -939,6 +951,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit chapter'**
   String get editChapter;
+
+  /// No description provided for @addChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Add chapter'**
+  String get addChapter;
+
+  /// No description provided for @addLesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Add lesson'**
+  String get addLesson;
+
+  /// No description provided for @chapterTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter title'**
+  String get chapterTitleHint;
+
+  /// No description provided for @lessonTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson title'**
+  String get lessonTitleHint;
+
+  /// No description provided for @sectionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections'**
+  String get sectionsLabel;
+
+  /// No description provided for @addSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Add section'**
+  String get addSection;
+
+  /// No description provided for @allSectionsSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'All sections'**
+  String get allSectionsSelected;
+
+  /// No description provided for @addedToSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked to {count} sections'**
+  String addedToSections(int count);
 
   /// No description provided for @editAssignment.
   ///

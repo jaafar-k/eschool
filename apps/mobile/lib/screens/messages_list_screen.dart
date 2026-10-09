@@ -232,18 +232,16 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
     final l10n = AppLocalizations.of(context)!;
     final primary = brandingController.primary;
 
-    final compose = FloatingActionButton(
-      onPressed: _newMessage,
-      tooltip: l10n.newMessage,
-      child: const Icon(Icons.edit_rounded),
-    );
-
     final body = FloatingSearchLayer(
       value: query,
       onChanged: (v) => setState(() => query = v),
       glassNav: widget.embedded,
       chromeActive: widget.searchActive,
-      actionButton: compose,
+      actionButton: GlassActionButton(
+        onPressed: _newMessage,
+        icon: Icons.edit_rounded,
+        tooltip: l10n.newMessage,
+      ),
       child: _refreshableList(l10n, primary),
     );
 

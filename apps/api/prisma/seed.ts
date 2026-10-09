@@ -75,6 +75,7 @@ async function wipe() {
   await db.orm.QuizQuestion.deleteAll();
   await db.orm.AssignmentStep.deleteAll();
   await db.orm.Lesson.deleteAll();
+  await db.orm.ChapterCourse.deleteAll();
   await db.orm.Chapter.deleteAll();
   await db.orm.ScheduleSession.deleteAll();
   await db.orm.ScheduleHoliday.deleteAll();
@@ -332,49 +333,114 @@ async function main() {
       { name: 'Arabic (G6)', description: 'Arabic composition', teacherKey: 'arabic' },
     ];
 
-    async function seedCourses(classId: string, specs: CourseSpec[]) {
-      const map: Record<string, string> = {};
+    /**
+     * Per-section Course rows + shared Chapters linked via ChapterCourse.
+     * Curriculum content (chapters/lessons/attachments) is not duplicated per section.
+     */
+    async function linkChapterToCourses(chapterId: string, courseIds: string[]) {
+      await db.orm.ChapterCourse.createAll(
+        courseIds.map((courseId) => ({
+          id: newId(),
+          chapterId,
+          courseId,
+        })),
+      );
+    }
+
+    async function seedSharedUnit(
+      courseIds: string[],
+      title: string,
+      sortOrder: number,
+      lessons: { title: string; description: string }[],
+    ) {
+      const chapter = await db.orm.Chapter.create({
+        id: newId(),
+        title,
+        sortOrder,
+      });
+      await linkChapterToCourses(chapter.id, courseIds);
+      await db.orm.Lesson.createAll(
+        lessons.map((l, i) => ({
+          id: newId(),
+          chapterId: chapter.id,
+          title: l.title,
+          description: l.description,
+          sortOrder: i,
+        })),
+      );
+      return chapter.id;
+    }
+
+    async function seedCoursesForGroup(
+      classIds: string[],
+      specs: CourseSpec[],
+    ) {
+      const maps: Record<string, Record<string, string>> = {};
+      for (const classId of classIds) maps[classId] = {};
+
       for (const spec of specs) {
-        const course = await db.orm.Course.create({
-          id: newId(),
-          name: spec.name,
-          description: spec.description,
-          classId,
-          teacherId: teachers[spec.teacherKey].id,
-        });
-        map[spec.name] = course.id;
-        const ch = await db.orm.Chapter.create({
-          id: newId(),
-          courseId: course.id,
-          title: 'Unit 1',
-          sortOrder: 0,
-        });
-        await db.orm.Lesson.createAll([
-          {
+        const courseIds: string[] = [];
+        for (const classId of classIds) {
+          const course = await db.orm.Course.create({
             id: newId(),
-            chapterId: ch.id,
+            name: spec.name,
+            description: spec.description,
+            classId,
+            teacherId: teachers[spec.teacherKey].id,
+          });
+          maps[classId][spec.name] = course.id;
+          courseIds.push(course.id);
+        }
+
+        // Unit 1 — shared across every section of this subject
+        await seedSharedUnit(courseIds, 'Unit 1', 0, [
+          {
             title: 'Introduction',
             description: `Intro to ${spec.name}`,
-            sortOrder: 0,
           },
           {
-            id: newId(),
-            chapterId: ch.id,
             title: 'Practice',
             description: 'Exercises and review',
-            sortOrder: 1,
+          },
+        ]);
+
+        // Unit 2 — also shared (shows multi-unit shared curriculum)
+        await seedSharedUnit(courseIds, 'Unit 2', 1, [
+          {
+            title: 'Core concepts',
+            description: `Key ideas for ${spec.name}`,
+          },
+          {
+            title: 'Application',
+            description: 'Apply what you learned',
           },
         ]);
       }
-      return map;
+      return maps;
     }
 
+    const g5Maps = await seedCoursesForGroup([g5a.id, g5b.id], g5Courses);
+    const g6Maps = await seedCoursesForGroup([g6a.id, g6b.id], g6Courses);
     const courseMaps: Record<string, Record<string, string>> = {
-      [g5a.id]: await seedCourses(g5a.id, g5Courses),
-      [g5b.id]: await seedCourses(g5b.id, g5Courses),
-      [g6a.id]: await seedCourses(g6a.id, g6Courses),
-      [g6b.id]: await seedCourses(g6b.id, g6Courses),
+      ...g5Maps,
+      ...g6Maps,
     };
+
+    // Section-specific chapter: Math G6 remedial only for 6-B (not 6-A)
+    {
+      const mathG6b = courseMaps[g6b.id]['Math (G6)'];
+      await seedSharedUnit(
+        [mathG6b],
+        'Remedial — equations',
+        2,
+        [
+          {
+            title: 'Catch-up session',
+            description: 'Extra practice for section 6-B only',
+          },
+        ],
+      );
+    }
 
     const today = utcDay(0);
 
@@ -561,10 +627,12 @@ async function main() {
     if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 
     const physicsCourseId = courseMaps[g5a.id]['Physics (G5)'];
-    const physicsChapter = await db.orm.Chapter.where({
+    const physicsLink = await db.orm.ChapterCourse.where({
       courseId: physicsCourseId,
-      title: 'Unit 1',
-    }).first();
+    })
+      .include('chapter')
+      .first();
+    const physicsChapter = physicsLink?.chapter ?? null;
     const introLesson = physicsChapter
       ? await db.orm.Lesson.where({
           chapterId: physicsChapter.id,
@@ -806,6 +874,12 @@ async function main() {
       gradeLevel: '5',
     });
 
+    const chapterCount = await db.orm.Chapter.aggregate((a) => ({ n: a.count() }));
+    const linkCount = await db.orm.ChapterCourse.aggregate((a) => ({
+      n: a.count(),
+    }));
+    const courseCount = await db.orm.Course.aggregate((a) => ({ n: a.count() }));
+
     console.log(
       `Seeded Sunrise Academy org (${totalStudents} downtown students, 4 classes + North branch)`,
     );
@@ -827,6 +901,12 @@ async function main() {
     console.log('Branches: Downtown (DTN), North (NTH)');
     console.log('Class groups (Downtown): Grade 5 (5-A, 5-B), Grade 6 (6-A, 6-B)');
     console.log('Homeroom: 5-A (English), 6-B (Arabic)');
+    console.log(
+      `Curriculum: ${courseCount.n} section courses, ${chapterCount.n} shared chapters, ${linkCount.n} chapter↔section links`,
+    );
+    console.log(
+      '  Each subject has Unit 1 + Unit 2 shared across sibling sections; Math G6 also has a 6-B-only remedial chapter.',
+    );
     console.log('Sample DMs: student@eschool.test ↔ classmate + math-teacher');
     console.log(
       `Org id: ${organization.id} | Downtown: ${school.id} | North: ${northBranch.id} | OrgAdmin: ${admin.id}`,

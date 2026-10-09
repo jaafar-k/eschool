@@ -15,11 +15,14 @@ type Lesson = {
 
 type Chapter = {
   id: string;
-  courseId: string;
   title: string;
   sortOrder: number;
+  sectionCourseIds?: string[];
+  sections?: { courseId: string; classId: string; label: string }[];
   lessons: Lesson[];
 };
+
+type SiblingCourse = { id: string; classId: string; label: string };
 
 export function CourseCurriculumPage() {
   const { t } = useTranslation();
@@ -27,7 +30,10 @@ export function CourseCurriculumPage() {
   const [courseName, setCourseName] = useState('');
   const [classLabel, setClassLabel] = useState('');
   const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [siblingCourses, setSiblingCourses] = useState<SiblingCourse[]>([]);
+  const [selectedSectionIds, setSelectedSectionIds] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -52,14 +58,22 @@ export function CourseCurriculumPage() {
       const course = await api.courses.get(id);
       setCourseName(course.name);
       const cls = course.class;
-      setClassLabel(
-        cls
-          ? cls.group?.name
-            ? `${cls.group.name} · ${cls.name}`
-            : cls.name
-          : '',
-      );
+      const label = cls
+        ? cls.group?.name
+          ? `${cls.group.name} · ${cls.name}`
+          : cls.name
+        : '';
+      setClassLabel(label);
       setChapters(course.chapters ?? []);
+      const siblings =
+        course.siblingCourses ??
+        (course.siblingCourseIds ?? [id]).map((sid) => ({
+          id: sid,
+          classId: '',
+          label: sid === id ? label || course.name : sid,
+        }));
+      setSiblingCourses(siblings);
+      setSelectedSectionIds(siblings.map((s) => s.id));
     } catch (e) {
       setError(e instanceof Error ? e.message : t('common.error'));
       setChapters([]);
@@ -77,9 +91,15 @@ export function CourseCurriculumPage() {
     if (!id || !newChapterTitle.trim()) return;
     setBusy(true);
     setError('');
+    setNotice('');
     try {
-      await api.courses.addChapter(id, { title: newChapterTitle.trim() });
+      const result = (await api.courses.addChapter(id, {
+        title: newChapterTitle.trim(),
+        sectionCourseIds: selectedSectionIds,
+      })) as { appliedToCourseCount?: number };
       setNewChapterTitle('');
+      const n = result.appliedToCourseCount ?? 1;
+      if (n > 1) setNotice(t('courses.addedToSections', { count: n }));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'));
@@ -111,15 +131,19 @@ export function CourseCurriculumPage() {
     if (!draft?.title.trim()) return;
     setBusy(true);
     setError('');
+    setNotice('');
     try {
-      await api.courses.addLesson(chapterId, {
+      const result = (await api.courses.addLesson(chapterId, {
         title: draft.title.trim(),
         description: draft.description.trim() || undefined,
-      });
+        sectionCourseIds: selectedSectionIds,
+      })) as { appliedToCourseCount?: number };
       setLessonDrafts((prev) => ({
         ...prev,
         [chapterId]: { title: '', description: '' },
       }));
+      const n = result.appliedToCourseCount ?? 1;
+      if (n > 1) setNotice(t('courses.addedToSections', { count: n }));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'));
@@ -181,33 +205,91 @@ export function CourseCurriculumPage() {
         }
       />
       {error && <p className="es-error mb-4">{error}</p>}
+      {notice && <p className="text-sm text-[color:var(--brand-primary)] mb-4">{notice}</p>}
 
       {loading ? (
         <p className="es-muted">{t('common.loading')}</p>
       ) : (
         <div className="space-y-4">
-          <form
-            onSubmit={onAddChapter}
-            className="es-card p-4 flex flex-col sm:flex-row gap-2 sm:items-end"
-          >
-            <label className="block text-sm flex-1">
-              <span className="es-label">{t('courses.addChapter')}</span>
-              <input
-                className="mt-1 w-full es-input"
-                value={newChapterTitle}
-                onChange={(e) => setNewChapterTitle(e.target.value)}
-                placeholder={t('courses.chapterTitle')}
-                required
-              />
-            </label>
-            <button
-              type="submit"
-              className="es-btn inline-flex items-center gap-1.5 shrink-0"
-              disabled={busy || !newChapterTitle.trim()}
-            >
-              <Plus size={16} strokeWidth={2.5} />
-              {t('courses.addChapter')}
-            </button>
+          <form onSubmit={onAddChapter} className="es-card p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+              <label className="block text-sm flex-1">
+                <span className="es-label">{t('courses.addChapter')}</span>
+                <input
+                  className="mt-1 w-full es-input"
+                  value={newChapterTitle}
+                  onChange={(e) => setNewChapterTitle(e.target.value)}
+                  placeholder={t('courses.chapterTitle')}
+                  required
+                />
+              </label>
+              <button
+                type="submit"
+                className="es-btn inline-flex items-center gap-1.5 shrink-0"
+                disabled={
+                  busy ||
+                  !newChapterTitle.trim() ||
+                  selectedSectionIds.length === 0
+                }
+              >
+                <Plus size={16} strokeWidth={2.5} />
+                {t('courses.addChapter')}
+              </button>
+            </div>
+            {siblingCourses.length > 1 && (
+              <div className="space-y-1.5">
+                <div className="es-label text-xs">{t('courses.sectionsLabel')}</div>
+                <div className="flex flex-wrap items-center gap-1.5 min-h-[2.25rem] px-2 py-1.5 rounded-md border border-[color:var(--line)] bg-[color:var(--surface)]">
+                  {selectedSectionIds.map((sid) => {
+                    const s = siblingCourses.find((x) => x.id === sid);
+                    return (
+                      <span
+                        key={sid}
+                        className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-[color:var(--soft-bg)] border border-[color:var(--line)]"
+                      >
+                        {s?.label || sid}
+                        {selectedSectionIds.length > 1 && (
+                          <button
+                            type="button"
+                            className="opacity-60 hover:opacity-100"
+                            aria-label={t('common.cancel')}
+                            onClick={() =>
+                              setSelectedSectionIds((prev) =>
+                                prev.filter((x) => x !== sid),
+                              )
+                            }
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                  {siblingCourses.some((s) => !selectedSectionIds.includes(s.id)) && (
+                    <select
+                      className="es-input text-xs py-1 px-2 w-auto min-w-[8rem]"
+                      value=""
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (!v) return;
+                        setSelectedSectionIds((prev) =>
+                          prev.includes(v) ? prev : [...prev, v],
+                        );
+                      }}
+                    >
+                      <option value="">{t('courses.addSection')}</option>
+                      {siblingCourses
+                        .filter((s) => !selectedSectionIds.includes(s.id))
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.label}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+            )}
           </form>
 
           {chapters.length === 0 ? (
@@ -376,7 +458,11 @@ export function CourseCurriculumPage() {
                       <button
                         type="submit"
                         className="es-btn es-btn--ghost text-xs py-1.5 px-2.5 inline-flex items-center gap-1 shrink-0"
-                        disabled={busy || !draft.title.trim()}
+                        disabled={
+                          busy ||
+                          !draft.title.trim() ||
+                          selectedSectionIds.length === 0
+                        }
                       >
                         <Plus size={14} />
                         {t('courses.addLesson')}
@@ -396,6 +482,63 @@ export function CourseCurriculumPage() {
                       }
                       placeholder={t('courses.lessonDescription')}
                     />
+                    {siblingCourses.length > 1 && (
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium es-muted">
+                          {t('courses.sectionsLabel')}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 min-h-[2rem] px-2 py-1 rounded-md border border-[color:var(--line)] bg-[color:var(--surface)]">
+                          {selectedSectionIds.map((sid) => {
+                            const s = siblingCourses.find((x) => x.id === sid);
+                            return (
+                              <span
+                                key={sid}
+                                className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-[color:var(--soft-bg)] border border-[color:var(--line)]"
+                              >
+                                {s?.label || sid}
+                                {selectedSectionIds.length > 1 && (
+                                  <button
+                                    type="button"
+                                    className="opacity-60 hover:opacity-100"
+                                    onClick={() =>
+                                      setSelectedSectionIds((prev) =>
+                                        prev.filter((x) => x !== sid),
+                                      )
+                                    }
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </span>
+                            );
+                          })}
+                          {siblingCourses.some(
+                            (s) => !selectedSectionIds.includes(s.id),
+                          ) && (
+                            <select
+                              className="es-input text-xs py-1 px-2 w-auto min-w-[8rem]"
+                              value=""
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                if (!v) return;
+                                setSelectedSectionIds((prev) =>
+                                  prev.includes(v) ? prev : [...prev, v],
+                                );
+                              }}
+                            >
+                              <option value="">{t('courses.addSection')}</option>
+                              {siblingCourses
+                                .filter((s) => !selectedSectionIds.includes(s.id))
+                                .map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.label}
+                                  </option>
+                                ))}
+                            </select>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </form>
                 </section>
               );
