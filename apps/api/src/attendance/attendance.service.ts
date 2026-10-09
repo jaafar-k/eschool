@@ -4,13 +4,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import { Role } from '../prisma/enums.js';
 import { isAdminRole } from '../common/roles.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
 import {
   classIdsForSchool,
+  classIdsForStudent,
   classIdsOwnedByTeacher,
 } from '../prisma/query-helpers.js';
 import { AuthUser } from '../common/decorators.js';
@@ -37,7 +38,9 @@ export class AttendanceService {
       q = q.where((c) =>
         or(
           c.teacherId.eq(actor.id),
-          c.courses.some((course) => course.teacherId.eq(actor.id)),
+          c.courses.some((course) =>
+            and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+          ),
         ),
       );
     }
@@ -130,12 +133,22 @@ export class AttendanceService {
     const date = query.date ? this.startOfDay(new Date(query.date)) : undefined;
 
     if (studentId) {
+      // Scope to enrolled + active school classes before date/order/limit
+      const enrolledIds = await classIdsForStudent(this.prisma, studentId);
+      const schoolClassIds = await classIdsForSchool(this.prisma, actor.schoolId);
+      const schoolSet = new Set(schoolClassIds);
+      let allowedClassIds = enrolledIds.filter((id) => schoolSet.has(id));
+      if (query.classId) {
+        if (!allowedClassIds.includes(query.classId)) return [];
+        allowedClassIds = [query.classId];
+      }
+      if (allowedClassIds.length === 0) return [];
+
       // Resolve session IDs first — to-one session fields are Orderable-only
       let sessionsQ = this.prisma.orm.AttendanceSession.where((s) =>
         s.deletedAt.isNull(),
-      );
+      ).where((s) => s.classId.in(allowedClassIds));
       if (date) sessionsQ = sessionsQ.where({ date });
-      if (query.classId) sessionsQ = sessionsQ.where({ classId: query.classId });
       const sessions = await sessionsQ
         .select('id', 'date')
         .orderBy((s) => s.date.desc())

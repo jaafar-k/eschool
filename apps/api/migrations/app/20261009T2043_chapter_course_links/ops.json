@@ -1,0 +1,215 @@
+[
+  {
+    "id": "table.ChapterCourse",
+    "label": "Create table ChapterCourse",
+    "summary": "Creates table ChapterCourse with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "ChapterCourse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ChapterCourse\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ChapterCourse"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ChapterCourse\"",
+        "sql": "CREATE TABLE \"ChapterCourse\" (\n  \"chapterId\" TEXT NOT NULL,\n  \"courseId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"chapterId\", \"courseId\"),\n  FOREIGN KEY (\"chapterId\") REFERENCES \"Chapter\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"courseId\") REFERENCES \"Course\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ChapterCourse\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ChapterCourse"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ChapterCourse.ChapterCourse_chapterId_idx_411dd3d6",
+    "label": "Create index ChapterCourse_chapterId_idx_411dd3d6 on ChapterCourse",
+    "summary": "Creates index ChapterCourse_chapterId_idx_411dd3d6 on ChapterCourse",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ChapterCourse_chapterId_idx_411dd3d6",
+        "table": "ChapterCourse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ChapterCourse_chapterId_idx_411dd3d6\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ChapterCourse_chapterId_idx_411dd3d6"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ChapterCourse_chapterId_idx_411dd3d6\"",
+        "sql": "CREATE INDEX \"ChapterCourse_chapterId_idx_411dd3d6\" ON \"ChapterCourse\" (\"chapterId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ChapterCourse_chapterId_idx_411dd3d6\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ChapterCourse_chapterId_idx_411dd3d6"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ChapterCourse.ChapterCourse_courseId_idx_12f72d2a",
+    "label": "Create index ChapterCourse_courseId_idx_12f72d2a on ChapterCourse",
+    "summary": "Creates index ChapterCourse_courseId_idx_12f72d2a on ChapterCourse",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ChapterCourse_courseId_idx_12f72d2a",
+        "table": "ChapterCourse"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ChapterCourse_courseId_idx_12f72d2a\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ChapterCourse_courseId_idx_12f72d2a"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ChapterCourse_courseId_idx_12f72d2a\"",
+        "sql": "CREATE INDEX \"ChapterCourse_courseId_idx_12f72d2a\" ON \"ChapterCourse\" (\"courseId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ChapterCourse_courseId_idx_12f72d2a\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ChapterCourse_courseId_idx_12f72d2a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "backfill.ChapterCourse.fromChapter",
+    "label": "Backfill ChapterCourse from Chapter.courseId",
+    "summary": "Insert ChapterCourse rows from Chapter.id + Chapter.courseId",
+    "operationClass": "data",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "ChapterCourse"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Insert ChapterCourse rows from Chapter.id + Chapter.courseId",
+        "sql": "INSERT INTO \"ChapterCourse\" (\"id\", \"chapterId\", \"courseId\", \"createdAt\")\nSELECT lower(hex(randomblob(12))), \"id\", \"courseId\", COALESCE(\"createdAt\", datetime('now'))\nFROM \"Chapter\"\nWHERE \"courseId\" IS NOT NULL\n  AND NOT EXISTS (\n    SELECT 1 FROM \"ChapterCourse\" AS cc\n    WHERE cc.\"chapterId\" = \"Chapter\".\"id\" AND cc.\"courseId\" = \"Chapter\".\"courseId\"\n  )"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "recreateTable.Chapter",
+    "label": "Recreate table Chapter",
+    "summary": "Recreates table Chapter to drop courseId (links now live on ChapterCourse)",
+    "operationClass": "destructive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Chapter"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Chapter\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Chapter"
+        ]
+      },
+      {
+        "description": "ensure temp table \"_prisma_new_Chapter\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "_prisma_new_Chapter"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create new table \"_prisma_new_Chapter\" with desired schema",
+        "sql": "CREATE TABLE \"_prisma_new_Chapter\" (\n  \"createdAt\" TEXT DEFAULT (datetime('now')) NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"sortOrder\" INTEGER DEFAULT 0 NOT NULL,\n  \"title\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\")\n)"
+      },
+      {
+        "description": "copy data from \"Chapter\" to \"_prisma_new_Chapter\"",
+        "sql": "INSERT INTO \"_prisma_new_Chapter\" (\"createdAt\", \"id\", \"sortOrder\", \"title\") SELECT \"createdAt\", \"id\", \"sortOrder\", \"title\" FROM \"Chapter\""
+      },
+      {
+        "description": "drop old table \"Chapter\"",
+        "sql": "DROP TABLE \"Chapter\""
+      },
+      {
+        "description": "rename \"_prisma_new_Chapter\" to \"Chapter\"",
+        "sql": "ALTER TABLE \"_prisma_new_Chapter\" RENAME TO \"Chapter\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Chapter\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Chapter"
+        ]
+      },
+      {
+        "description": "verify temp table \"_prisma_new_Chapter\" is gone",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "_prisma_new_Chapter"
+        ]
+      }
+    ]
+  }
+]

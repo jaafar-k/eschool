@@ -4530,6 +4530,15 @@
                 },
                 {
                   "columns": [
+                    "classId",
+                    "deletedAt"
+                  ],
+                  "name": "Announcement_classId_deletedAt_idx_6beedff0",
+                  "prefix": "Announcement_classId_deletedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "classId"
                   ],
                   "name": "Announcement_classId_idx_0089e5e7",
@@ -4681,6 +4690,25 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "classId",
+                    "deletedAt",
+                    "dueAt"
+                  ],
+                  "name": "Assignment_classId_deletedAt_dueAt_idx_57280fc5",
+                  "prefix": "Assignment_classId_deletedAt_dueAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "classId",
+                    "deletedAt"
+                  ],
+                  "name": "Assignment_classId_deletedAt_idx_6beedff0",
+                  "prefix": "Assignment_classId_deletedAt_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "classId"
@@ -5036,6 +5064,16 @@
                 {
                   "columns": [
                     "targetType",
+                    "targetId",
+                    "deletedAt"
+                  ],
+                  "name": "Attachment_targetType_targetId_deletedAt_idx_9659efdf",
+                  "prefix": "Attachment_targetType_targetId_deletedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "targetType",
                     "targetId"
                   ],
                   "name": "Attachment_targetType_targetId_idx_7a5ee9cb",
@@ -5211,6 +5249,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "classId",
+                    "deletedAt"
+                  ],
+                  "name": "AttendanceSession_classId_deletedAt_idx_6beedff0",
+                  "prefix": "AttendanceSession_classId_deletedAt_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "classId"
@@ -5679,6 +5726,15 @@
                 },
                 {
                   "columns": [
+                    "schoolId",
+                    "deletedAt"
+                  ],
+                  "name": "ClassRoom_schoolId_deletedAt_idx_a1e99c2f",
+                  "prefix": "ClassRoom_schoolId_deletedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "schoolId"
                   ],
                   "name": "ClassRoom_schoolId_idx_82b454d7",
@@ -6042,6 +6098,15 @@
               "indexes": [
                 {
                   "columns": [
+                    "classId",
+                    "deletedAt"
+                  ],
+                  "name": "Course_classId_deletedAt_idx_6beedff0",
+                  "prefix": "Course_classId_deletedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "classId"
                   ],
                   "name": "Course_classId_idx_0089e5e7",
@@ -6335,6 +6400,15 @@
                   ],
                   "name": "GradeEntry_semesterId_idx_c8bca8d0",
                   "prefix": "GradeEntry_semesterId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "studentId",
+                    "deletedAt"
+                  ],
+                  "name": "GradeEntry_studentId_deletedAt_idx_e022676a",
+                  "prefix": "GradeEntry_studentId_deletedAt_idx",
                   "unique": false
                 },
                 {
@@ -7336,6 +7410,15 @@
                 },
                 {
                   "columns": [
+                    "classId",
+                    "startsAt"
+                  ],
+                  "name": "ScheduleSession_classId_startsAt_idx_06efb0c2",
+                  "prefix": "ScheduleSession_classId_startsAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "courseId"
                   ],
                   "name": "ScheduleSession_courseId_idx_12f72d2a",
@@ -7626,10 +7709,28 @@
               "indexes": [
                 {
                   "columns": [
+                    "schoolId",
+                    "deletedAt"
+                  ],
+                  "name": "User_schoolId_deletedAt_idx_a1e99c2f",
+                  "prefix": "User_schoolId_deletedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "schoolId"
                   ],
                   "name": "User_schoolId_idx_82b454d7",
                   "prefix": "User_schoolId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "schoolId",
+                    "role"
+                  ],
+                  "name": "User_schoolId_role_idx_d0d049d1",
+                  "prefix": "User_schoolId_role_idx",
                   "unique": false
                 }
               ],
@@ -7719,7 +7820,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "42baf0930b65b557a0d7442cc7bf350e558a8a0b80283ddd7aa77f1a311cbcf1"
+    "storageHash": "79581db75be9008a33ce569eef4c6a3e538efe86f349f233fbcb3b33c59f7958"
   },
   "execution": {
     "executionHash": "3ae787f7a0c6bc92f15d67c2149f7a4db47601496dc7823e7600b9c2900ca26f",

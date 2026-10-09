@@ -8,8 +8,11 @@ import { isAdminRole } from '../common/roles.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
 import { AuthUser } from '../common/decorators.js';
-import { teacherOwnsClassRoom } from '../common/teacher-access.js';
-import { classIdsForSchool } from '../prisma/query-helpers.js';
+import { teacherOwnsClassRoom, assertSchoolTeacher } from '../common/teacher-access.js';
+import {
+  classIdsForSchool,
+  classIdsForStudent as activeClassIdsForStudent,
+} from '../prisma/query-helpers.js';
 import { fromIntBool } from '../prisma/dates.js';
 import {
   CourseQueryDto,
@@ -42,12 +45,7 @@ export class CoursesService {
   }
 
   private async classIdsForStudent(studentId: string) {
-    const enrollments = await this.prisma.orm.Enrollment.where({
-      studentId,
-    })
-      .select('classId')
-      .all();
-    return enrollments.map((e) => e.classId);
+    return activeClassIdsForStudent(this.prisma, studentId);
   }
 
   private async schoolClassIds(schoolId: string) {
@@ -320,10 +318,17 @@ export class CoursesService {
     }
     const cls = await cq.first();
     if (!cls) throw new ForbiddenException('Class not found');
-    const teacherId =
-      actor.role === Role.TEACHER
-        ? actor.id
-        : dto.teacherId || cls.teacherId || actor.id;
+    let teacherId: string;
+    if (actor.role === Role.TEACHER) {
+      teacherId = actor.id;
+    } else if (dto.teacherId) {
+      await assertSchoolTeacher(this.prisma, dto.teacherId, actor.schoolId);
+      teacherId = dto.teacherId;
+    } else if (cls.teacherId) {
+      teacherId = cls.teacherId;
+    } else {
+      teacherId = actor.id;
+    }
     return this.prisma.orm.Course.create({
       id: newId(),
       name: dto.name,
@@ -345,14 +350,7 @@ export class CoursesService {
       if (!cls) throw new ForbiddenException('Class not found');
     }
     if (dto.teacherId) {
-      const teacher = await this.prisma.orm.User.where({
-        id: dto.teacherId,
-        schoolId: actor.schoolId,
-        role: Role.TEACHER,
-      })
-        .where((u) => u.deletedAt.isNull())
-        .first();
-      if (!teacher) throw new NotFoundException('Teacher not found');
+      await assertSchoolTeacher(this.prisma, dto.teacherId, actor.schoolId);
     }
     return this.prisma.orm.Course.where({ id }).update({
       ...(dto.name !== undefined ? { name: dto.name } : {}),

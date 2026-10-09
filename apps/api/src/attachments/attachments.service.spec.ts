@@ -21,6 +21,7 @@ function makeChain(terminals: Record<string, unknown> = {}) {
   chain.all = vi.fn().mockResolvedValue([]);
   chain.create = vi.fn().mockResolvedValue({});
   chain.update = vi.fn().mockResolvedValue({});
+  chain.upsert = vi.fn().mockResolvedValue({});
   Object.assign(chain, terminals);
   return chain;
 }

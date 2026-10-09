@@ -46,6 +46,10 @@ describe('DashboardService charts aggregates', () => {
       all: vi.fn(),
       aggregate: vi.fn().mockResolvedValue({ n: 0 }),
     });
+    const attendanceRecord = makeChain({
+      all: vi.fn(),
+      aggregate: vi.fn().mockResolvedValue([]),
+    });
     const prisma = {
       orm: {
         User: makeChain({
@@ -58,9 +62,7 @@ describe('DashboardService charts aggregates', () => {
         AttendanceSession: makeChain({
           all: vi.fn().mockResolvedValue([]),
         }),
-        AttendanceRecord: makeChain({
-          all: vi.fn().mockResolvedValue([]),
-        }),
+        AttendanceRecord: attendanceRecord,
         GradeEntry: gradeEntry,
         AssignmentCompletion: assignmentCompletion,
       },
@@ -71,6 +73,7 @@ describe('DashboardService charts aggregates', () => {
 
     expect(gradeEntry.all).not.toHaveBeenCalled();
     expect(assignmentCompletion.all).not.toHaveBeenCalled();
+    expect(attendanceRecord.all).not.toHaveBeenCalled();
     expect(gradeEntry.aggregate).toHaveBeenCalledTimes(5);
     expect(assignmentCompletion.aggregate).toHaveBeenCalledTimes(2);
     expect(result.gradesDistribution).toHaveLength(5);
@@ -78,6 +81,53 @@ describe('DashboardService charts aggregates', () => {
       done: 0,
       pending: 0,
       total: 0,
+    });
+  });
+
+  it('aggregates attendance trend via groupBy — not row all()', async () => {
+    const day = new Date(Date.UTC(2026, 9, 1));
+    const attendanceRecord = makeChain({
+      all: vi.fn(),
+      aggregate: vi.fn().mockResolvedValue([
+        { sessionId: 's1', status: 'PRESENT', count: 3 },
+        { sessionId: 's1', status: 'ABSENT', count: 1 },
+      ]),
+    });
+    const prisma = {
+      orm: {
+        User: makeChain({
+          aggregate: vi.fn().mockResolvedValue([]),
+        }),
+        Assignment: makeChain({
+          aggregate: vi.fn().mockResolvedValue([]),
+          all: vi.fn().mockResolvedValue([]),
+        }),
+        AttendanceSession: makeChain({
+          all: vi.fn().mockResolvedValue([{ id: 's1', date: day }]),
+        }),
+        AttendanceRecord: attendanceRecord,
+        GradeEntry: makeChain({
+          aggregate: vi.fn().mockResolvedValue({ n: 0 }),
+        }),
+        AssignmentCompletion: makeChain({
+          aggregate: vi.fn().mockResolvedValue({ n: 0 }),
+        }),
+      },
+    };
+    const service = new DashboardService(prisma as never);
+
+    const result = await service.charts(admin);
+
+    expect(attendanceRecord.all).not.toHaveBeenCalled();
+    expect(attendanceRecord.groupBy).toHaveBeenCalledWith('sessionId', 'status');
+    expect(attendanceRecord.aggregate).toHaveBeenCalled();
+    const trendDay = result.attendanceTrend.find((d) => d.date === '2026-10-01');
+    expect(trendDay).toMatchObject({
+      sessions: 1,
+      present: 3,
+      absent: 1,
+      late: 0,
+      excused: 0,
     });
   });
 });

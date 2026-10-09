@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import { Role } from '../prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
@@ -76,47 +76,60 @@ export class MessagesService {
     })
       .select('classId')
       .all();
-    const classIds = enrollments.map((e) => e.classId);
+    const enrolledClassIds = enrollments.map((e) => e.classId);
+    if (!enrolledClassIds.length) return [];
+
+    // Active classes only — soft-deleted rooms/courses must not seed contacts
+    const classes = await this.prisma.orm.ClassRoom.where((c) =>
+      c.id.in(enrolledClassIds),
+    )
+      .where({ schoolId: actor.schoolId })
+      .where((c) => c.deletedAt.isNull())
+      .include('teacher', (t) =>
+        t.select(...userPublicFields, 'deletedAt'),
+      )
+      .include('courses', (course) =>
+        course
+          .where((c) => c.deletedAt.isNull())
+          .include('teacher', (t) =>
+            t.select(...userPublicFields, 'deletedAt'),
+          ),
+      )
+      .all();
+    const classIds = classes.map((c) => c.id);
     if (!classIds.length) return [];
 
     const classmateEnrollments = await this.prisma.orm.Enrollment.where((e) =>
       e.classId.in(classIds),
     )
       .where((e) => e.studentId.neq(actor.id))
-      .include('student', (s) => s.select(...userPublicFields))
-      .all();
-
-    const classes = await this.prisma.orm.ClassRoom.where((c) =>
-      c.id.in(classIds),
-    )
-      .where({ schoolId: actor.schoolId })
-      .include('teacher', (t) => t.select(...userPublicFields))
-      .include('courses', (course) =>
-        course.include('teacher', (t) => t.select(...userPublicFields)),
-      )
+      .include('student', (s) => s.select(...userPublicFields, 'deletedAt'))
       .all();
 
     const byId = new Map<string, ContactUser>();
 
     for (const e of classmateEnrollments) {
-      if (!e.student) continue;
+      if (!e.student || e.student.deletedAt) continue;
+      const { deletedAt: _d, ...publicUser } = e.student;
       byId.set(e.student.id, {
-        ...(e.student as ContactUser),
+        ...(publicUser as ContactUser),
         reason: 'classmate',
       });
     }
     for (const cls of classes) {
-      if (cls.teacher) {
+      if (cls.teacher && !cls.teacher.deletedAt) {
+        const { deletedAt: _d, ...publicUser } = cls.teacher;
         byId.set(cls.teacher.id, {
-          ...(cls.teacher as ContactUser),
+          ...(publicUser as ContactUser),
           reason: 'homeroom',
         });
       }
       for (const course of cls.courses) {
-        if (!course.teacher) continue;
+        if (!course.teacher || course.teacher.deletedAt) continue;
         const existing = byId.get(course.teacher.id);
+        const { deletedAt: _d, ...publicUser } = course.teacher;
         byId.set(course.teacher.id, {
-          ...(course.teacher as ContactUser),
+          ...(publicUser as ContactUser),
           reason: existing?.reason ?? 'course',
         });
       }
@@ -133,14 +146,19 @@ export class MessagesService {
     const classes = await this.prisma.orm.ClassRoom.where({
       schoolId: actor.schoolId,
     })
+      .where((c) => c.deletedAt.isNull())
       .where((c) =>
         or(
           c.teacherId.eq(actor.id),
-          c.courses.some((course) => course.teacherId.eq(actor.id)),
+          c.courses.some((course) =>
+            and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+          ),
         ),
       )
       .include('enrollments', (e) =>
-        e.include('student', (s) => s.select(...userPublicFields)),
+        e.include('student', (s) =>
+          s.select(...userPublicFields, 'deletedAt'),
+        ),
       )
       .all();
 
@@ -148,9 +166,10 @@ export class MessagesService {
 
     for (const cls of classes) {
       for (const e of cls.enrollments) {
-        if (!e.student) continue;
+        if (!e.student || e.student.deletedAt) continue;
+        const { deletedAt: _d, ...publicUser } = e.student;
         byId.set(e.student.id, {
-          ...(e.student as ContactUser),
+          ...(publicUser as ContactUser),
           reason: 'student',
         });
       }
@@ -172,15 +191,103 @@ export class MessagesService {
       id: peerId,
       schoolId: actor.schoolId,
     })
+      .where((u) => u.deletedAt.isNull())
       .select(...userPublicFields)
       .first();
     if (!peer) throw new NotFoundException('User not found');
 
-    const contacts = await this.contacts(actor);
-    if (!contacts.some((c) => c.id === peerId)) {
+    const allowed = await this.canMessagePeer(actor, peerId, peer.role);
+    if (!allowed) {
       throw new ForbiddenException('Not allowed to message this user');
     }
     return peer;
+  }
+
+  /** Targeted eligibility check — avoids materializing the full contacts list. */
+  private async canMessagePeer(
+    actor: AuthUser,
+    peerId: string,
+    peerRole: Role,
+  ): Promise<boolean> {
+    if (actor.role === Role.STUDENT) {
+      const myEnrollments = await this.prisma.orm.Enrollment.where({
+        studentId: actor.id,
+      })
+        .select('classId')
+        .all();
+      const enrolledClassIds = myEnrollments.map((e) => e.classId);
+      if (!enrolledClassIds.length) return false;
+
+      // Active classrooms only — parity with contactsForStudent
+      const activeRooms = await this.prisma.orm.ClassRoom.where((c) =>
+        c.id.in(enrolledClassIds),
+      )
+        .where({ schoolId: actor.schoolId })
+        .where((c) => c.deletedAt.isNull())
+        .select('id')
+        .all();
+      const classIds = activeRooms.map((c) => c.id);
+      if (!classIds.length) return false;
+
+      if (peerRole === Role.STUDENT) {
+        const shared = await this.prisma.orm.Enrollment.where({
+          studentId: peerId,
+        })
+          .where((e) => e.classId.in(classIds))
+          .select('id')
+          .first();
+        return !!shared;
+      }
+      if (peerRole === Role.TEACHER) {
+        const asHomeroom = await this.prisma.orm.ClassRoom.where({
+          schoolId: actor.schoolId,
+          teacherId: peerId,
+        })
+          .where((c) => c.id.in(classIds))
+          .where((c) => c.deletedAt.isNull())
+          .select('id')
+          .first();
+        if (asHomeroom) return true;
+        const asCourse = await this.prisma.orm.Course.where({
+          teacherId: peerId,
+        })
+          .where((c) => c.classId.in(classIds))
+          .where((c) => c.deletedAt.isNull())
+          .select('id')
+          .first();
+        return !!asCourse;
+      }
+      return false;
+    }
+
+    if (actor.role === Role.TEACHER) {
+      if (peerRole !== Role.STUDENT) return false;
+      const peerEnrollment = await this.prisma.orm.Enrollment.where({
+        studentId: peerId,
+      })
+        .select('classId')
+        .all();
+      const peerClassIds = peerEnrollment.map((e) => e.classId);
+      if (!peerClassIds.length) return false;
+      const owned = await this.prisma.orm.ClassRoom.where({
+        schoolId: actor.schoolId,
+      })
+        .where((c) => c.id.in(peerClassIds))
+        .where((c) => c.deletedAt.isNull())
+        .where((c) =>
+          or(
+            c.teacherId.eq(actor.id),
+            c.courses.some((course) =>
+              and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+            ),
+          ),
+        )
+        .select('id')
+        .first();
+      return !!owned;
+    }
+
+    return false;
   }
 
   async listConversations(actor: AuthUser) {
@@ -204,6 +311,7 @@ export class MessagesService {
           .select('id', 'body', 'senderId', 'createdAt', 'readAt'),
       )
       .orderBy((c) => c.updatedAt.desc())
+      .limit(100)
       .all();
 
     return conversations.map((c) => {
@@ -289,45 +397,60 @@ export class MessagesService {
 
     const peer = await this.assertCanMessage(actor, dto.recipientId);
     const [aId, bId] = orderedPair(actor.id, peer.id);
+    const messageId = newId();
 
-    let conversation = await this.prisma.orm.Conversation.where({
-      participantAId: aId,
-      participantBId: bId,
-    }).first();
-
-    // Reject cross-school thread reuse if participants somehow share ids across schools
-    if (conversation && conversation.schoolId !== actor.schoolId) {
-      throw new ForbiddenException('Not allowed to message this user');
-    }
-
-    if (!conversation) {
-      conversation = await this.prisma.orm.Conversation.create({
-        id: newId(),
-        schoolId: actor.schoolId,
+    const conversationId = await this.prisma.transaction(async (tx) => {
+      let conversation = await tx.orm.Conversation.where({
         participantAId: aId,
         participantBId: bId,
-      });
-    }
+      }).first();
 
-    const created = await this.prisma.orm.Message.create({
-      id: newId(),
-      conversationId: conversation.id,
-      senderId: actor.id,
-      body,
+      if (conversation && conversation.schoolId !== actor.schoolId) {
+        throw new ForbiddenException('Not allowed to message this user');
+      }
+
+      if (!conversation) {
+        try {
+          conversation = await tx.orm.Conversation.create({
+            id: newId(),
+            schoolId: actor.schoolId,
+            participantAId: aId,
+            participantBId: bId,
+          });
+        } catch {
+          // Concurrent first-message race on unique pair — re-fetch
+          conversation = await tx.orm.Conversation.where({
+            participantAId: aId,
+            participantBId: bId,
+          }).first();
+          if (!conversation || conversation.schoolId !== actor.schoolId) {
+            throw new ForbiddenException('Not allowed to message this user');
+          }
+        }
+      }
+
+      await tx.orm.Message.create({
+        id: messageId,
+        conversationId: conversation.id,
+        senderId: actor.id,
+        body,
+      });
+
+      // Touch conversation so updatedAt advances for thread ordering
+      await tx.orm.Conversation.where({ id: conversation.id }).update({
+        schoolId: conversation.schoolId,
+      });
+
+      return conversation.id;
     });
 
-    const message = await this.prisma.orm.Message.where({ id: created.id })
+    const message = await this.prisma.orm.Message.where({ id: messageId })
       .include('sender', (u) => u.select(...userPublicFields))
       .first();
     if (!message) throw new NotFoundException('Message not found');
 
-    // Touch conversation so updatedAt (temporal) advances for thread ordering
-    await this.prisma.orm.Conversation.where({ id: conversation.id }).update({
-      schoolId: conversation.schoolId,
-    });
-
     return {
-      conversationId: conversation.id,
+      conversationId,
       message,
       peer,
     };

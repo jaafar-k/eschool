@@ -178,7 +178,13 @@ body {
   padding-inline-start: 2.5rem;
 }
 
-.es-btn {
+/**
+ * Theme chrome / primary actions: double-root class raises specificity to
+ * (0,3,0)+ so tokens win over Bootstrap/Tailwind utilities at (0,N,0).
+ * Roots: #root.eschool-ui, .eschool-app on the shell.
+ */
+.eschool-ui.eschool-ui .es-btn,
+.eschool-ui.eschool-ui .eschool-btn-primary {
   background: var(--btn-bg);
   color: var(--btn-fg);
   border: none;
@@ -190,16 +196,18 @@ body {
   cursor: pointer;
 }
 
-.es-btn:hover:not(:disabled) {
+.eschool-ui.eschool-ui .es-btn:hover:not(:disabled),
+.eschool-ui.eschool-ui .eschool-btn-primary:hover:not(:disabled) {
   background: var(--brand-primary-deep);
 }
 
-.es-btn:disabled {
+.eschool-ui.eschool-ui .es-btn:disabled,
+.eschool-ui.eschool-ui .eschool-btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-.es-btn--ghost {
+.eschool-ui.eschool-ui .es-btn--ghost {
   display: inline-flex;
   align-items: center;
   background: transparent;
@@ -212,14 +220,14 @@ body {
   cursor: pointer;
 }
 
-.es-btn.es-btn--ghost {
+.eschool-ui.eschool-ui .es-btn.es-btn--ghost {
   background: transparent;
   color: var(--page-fg);
   border: 1px solid var(--line);
   font-weight: 600;
 }
 
-.es-btn.es-btn--ghost:hover:not(:disabled) {
+.eschool-ui.eschool-ui .es-btn.es-btn--ghost:hover:not(:disabled) {
   background: var(--soft-bg);
 }
 
@@ -338,7 +346,8 @@ body {
 }
 
 /* —— Shell —— */
-.es-shell {
+.eschool-app.eschool-app.es-shell,
+.eschool-ui.eschool-ui .es-shell {
   height: 100vh;
   height: 100dvh;
   display: flex;
@@ -347,7 +356,9 @@ body {
   color: var(--page-fg);
 }
 
-.es-sidebar {
+.eschool-app.eschool-app .es-sidebar,
+.eschool-app.eschool-app .eschool-sidebar,
+.eschool-ui.eschool-ui .es-sidebar {
   width: 15rem;
   flex-shrink: 0;
   display: flex;
@@ -358,15 +369,19 @@ body {
   border-inline-end: 1px solid var(--line);
 }
 
-.es-sidebar-brand {
+.eschool-app.eschool-app .es-sidebar-brand,
+.eschool-app.eschool-app .eschool-topbar,
+.eschool-ui.eschool-ui .es-sidebar-brand {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   padding: 1.25rem var(--space-page);
   border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
 
-.es-sidebar-brand-bar {
+.eschool-app.eschool-app .es-sidebar-brand-bar,
+.eschool-ui.eschool-ui .es-sidebar-brand-bar {
   width: var(--accent-bar);
   align-self: stretch;
   min-height: 2.25rem;
@@ -484,8 +499,8 @@ body {
   gap: 0.5rem;
 }
 
-.es-btn--danger,
-.es-btn.es-btn--ghost.es-btn--danger {
+.eschool-ui.eschool-ui .es-btn--danger,
+.eschool-ui.eschool-ui .es-btn.es-btn--ghost.es-btn--danger {
   color: var(--brand-secondary);
   border-color: color-mix(in srgb, var(--brand-secondary) 45%, var(--line));
 }

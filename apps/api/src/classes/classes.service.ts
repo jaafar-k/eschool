@@ -17,7 +17,7 @@ import {
   UpdateClassGroupDto,
 } from './dto.js';
 import { AuthUser, sanitizeUser } from '../common/decorators.js';
-import { teacherOwnsClassRoom } from '../common/teacher-access.js';
+import { teacherOwnsClassRoom, assertSchoolTeacher } from '../common/teacher-access.js';
 import { classIdsForSchool } from '../prisma/query-helpers.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
@@ -249,6 +249,9 @@ export class ClassesService {
         .first();
       if (!group) throw new NotFoundException('Class group not found');
     }
+    if (dto.teacherId) {
+      await assertSchoolTeacher(this.prisma, dto.teacherId, actor.schoolId);
+    }
     const created = await this.prisma.orm.ClassRoom.create({
       id: newId(),
       name: dto.name,
@@ -273,6 +276,9 @@ export class ClassesService {
         .where((g) => g.deletedAt.isNull())
         .first();
       if (!group) throw new NotFoundException('Class group not found');
+    }
+    if (dto.teacherId) {
+      await assertSchoolTeacher(this.prisma, dto.teacherId, actor.schoolId);
     }
     await this.prisma.orm.ClassRoom.where({ id }).update({
       ...(dto.name !== undefined ? { name: dto.name } : {}),

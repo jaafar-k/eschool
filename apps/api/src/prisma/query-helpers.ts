@@ -1,4 +1,4 @@
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import type { PrismaService } from './prisma.service.js';
 
 /** Class IDs in a school (optionally excluding soft-deleted). */
@@ -15,7 +15,24 @@ export async function classIdsForSchool(
   return rows.map((r) => r.id);
 }
 
-/** Class IDs a teacher owns (homeroom or any course on the class). */
+/** Active (non-soft-deleted) class IDs a student is enrolled in. */
+export async function classIdsForStudent(
+  prisma: PrismaService,
+  studentId: string,
+): Promise<string[]> {
+  const enrollments = await prisma.orm.Enrollment.where({ studentId })
+    .select('classId')
+    .all();
+  const ids = enrollments.map((e) => e.classId);
+  if (!ids.length) return [];
+  const active = await prisma.orm.ClassRoom.where((c) => c.id.in(ids))
+    .where((c) => c.deletedAt.isNull())
+    .select('id')
+    .all();
+  return active.map((r) => r.id);
+}
+
+/** Class IDs a teacher owns (homeroom or any active course on the class). */
 export async function classIdsOwnedByTeacher(
   prisma: PrismaService,
   teacherId: string,
@@ -24,7 +41,9 @@ export async function classIdsOwnedByTeacher(
   let q = prisma.orm.ClassRoom.where((c) =>
     or(
       c.teacherId.eq(teacherId),
-      c.courses.some((course) => course.teacherId.eq(teacherId)),
+      c.courses.some((course) =>
+        and(course.teacherId.eq(teacherId), course.deletedAt.isNull()),
+      ),
     ),
   ).where((c) => c.deletedAt.isNull());
   if (schoolId) q = q.where({ schoolId });

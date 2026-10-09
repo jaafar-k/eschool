@@ -95,7 +95,11 @@ export function LoginPage() {
           autoComplete="current-password"
           required
         />
-        <button type="submit" disabled={busy} className="es-btn w-full">
+        <button
+          type="submit"
+          disabled={busy}
+          className="eschool-btn-primary es-btn w-full"
+        >
           {busy ? t('login.submitting') : t('login.submit')}
         </button>
       </form>

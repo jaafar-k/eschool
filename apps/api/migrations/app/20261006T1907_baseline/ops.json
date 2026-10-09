@@ -1,0 +1,3856 @@
+[
+  {
+    "id": "table.Announcement",
+    "label": "Create table Announcement",
+    "summary": "Creates table Announcement with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Announcement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Announcement\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Announcement"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Announcement\"",
+        "sql": "CREATE TABLE \"Announcement\" (\n  \"authorId\" TEXT NOT NULL,\n  \"body\" TEXT NOT NULL,\n  \"classId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"title\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"classId\") REFERENCES \"ClassRoom\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"authorId\") REFERENCES \"User\" (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Announcement\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Announcement"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Assignment",
+    "label": "Create table Assignment",
+    "summary": "Creates table Assignment with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Assignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Assignment\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Assignment"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Assignment\"",
+        "sql": "CREATE TABLE \"Assignment\" (\n  \"classId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"createdById\" TEXT NOT NULL,\n  \"deletedAt\" TEXT,\n  \"description\" TEXT NOT NULL DEFAULT '',\n  \"dueAt\" TEXT NOT NULL,\n  \"expectedMinutes\" INTEGER,\n  \"gradingMode\" TEXT NOT NULL DEFAULT 'NONE',\n  \"id\" TEXT NOT NULL,\n  \"maxRetries\" INTEGER NOT NULL DEFAULT 0,\n  \"maxScore\" REAL,\n  \"subject\" TEXT NOT NULL,\n  \"title\" TEXT NOT NULL,\n  \"type\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"classId\") REFERENCES \"ClassRoom\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"createdById\") REFERENCES \"User\" (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Assignment\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Assignment"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.AssignmentCompletion",
+    "label": "Create table AssignmentCompletion",
+    "summary": "Creates table AssignmentCompletion with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "AssignmentCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"AssignmentCompletion\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AssignmentCompletion"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"AssignmentCompletion\"",
+        "sql": "CREATE TABLE \"AssignmentCompletion\" (\n  \"assignmentId\" TEXT NOT NULL,\n  \"attemptCount\" INTEGER NOT NULL DEFAULT 0,\n  \"done\" INTEGER NOT NULL DEFAULT 0,\n  \"feedback\" TEXT,\n  \"gradedAt\" TEXT,\n  \"gradedById\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"score\" REAL,\n  \"studentId\" TEXT NOT NULL,\n  \"submissionText\" TEXT,\n  \"submittedAt\" TEXT,\n  \"updatedAt\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"assignmentId\", \"studentId\"),\n  FOREIGN KEY (\"gradedById\") REFERENCES \"User\" (\"id\") ON DELETE SET NULL,\n  FOREIGN KEY (\"assignmentId\") REFERENCES \"Assignment\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"studentId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"AssignmentCompletion\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AssignmentCompletion"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.AssignmentStep",
+    "label": "Create table AssignmentStep",
+    "summary": "Creates table AssignmentStep with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "AssignmentStep"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"AssignmentStep\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AssignmentStep"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"AssignmentStep\"",
+        "sql": "CREATE TABLE \"AssignmentStep\" (\n  \"assignmentId\" TEXT NOT NULL,\n  \"body\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"assignmentId\") REFERENCES \"Assignment\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"AssignmentStep\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AssignmentStep"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Attachment",
+    "label": "Create table Attachment",
+    "summary": "Creates table Attachment with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Attachment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Attachment\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Attachment"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Attachment\"",
+        "sql": "CREATE TABLE \"Attachment\" (\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"filename\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"mimeType\" TEXT NOT NULL,\n  \"size\" INTEGER NOT NULL,\n  \"storedName\" TEXT NOT NULL,\n  \"targetId\" TEXT NOT NULL,\n  \"targetType\" TEXT NOT NULL,\n  \"uploaderId\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"uploaderId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Attachment\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Attachment"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.AttendanceRecord",
+    "label": "Create table AttendanceRecord",
+    "summary": "Creates table AttendanceRecord with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "AttendanceRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"AttendanceRecord\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AttendanceRecord"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"AttendanceRecord\"",
+        "sql": "CREATE TABLE \"AttendanceRecord\" (\n  \"id\" TEXT NOT NULL,\n  \"sessionId\" TEXT NOT NULL,\n  \"status\" TEXT NOT NULL DEFAULT 'PRESENT',\n  \"studentId\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"sessionId\", \"studentId\"),\n  FOREIGN KEY (\"sessionId\") REFERENCES \"AttendanceSession\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"studentId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"AttendanceRecord\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AttendanceRecord"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.AttendanceSession",
+    "label": "Create table AttendanceSession",
+    "summary": "Creates table AttendanceSession with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "AttendanceSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"AttendanceSession\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AttendanceSession"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"AttendanceSession\"",
+        "sql": "CREATE TABLE \"AttendanceSession\" (\n  \"classId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"date\" TEXT NOT NULL,\n  \"deletedAt\" TEXT,\n  \"id\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"classId\", \"date\"),\n  FOREIGN KEY (\"classId\") REFERENCES \"ClassRoom\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"AttendanceSession\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AttendanceSession"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.AuditLog",
+    "label": "Create table AuditLog",
+    "summary": "Creates table AuditLog with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "AuditLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"AuditLog\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AuditLog"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"AuditLog\"",
+        "sql": "CREATE TABLE \"AuditLog\" (\n  \"action\" TEXT NOT NULL,\n  \"actorId\" TEXT,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"entityId\" TEXT,\n  \"entityType\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"metadata\" TEXT,\n  \"schoolId\" TEXT NOT NULL,\n  \"summary\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"actorId\") REFERENCES \"User\" (\"id\") ON DELETE SET NULL\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"AuditLog\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "AuditLog"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Chapter",
+    "label": "Create table Chapter",
+    "summary": "Creates table Chapter with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Chapter"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Chapter\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Chapter"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Chapter\"",
+        "sql": "CREATE TABLE \"Chapter\" (\n  \"courseId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n  \"title\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"courseId\") REFERENCES \"Course\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Chapter\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Chapter"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.ClassGroup",
+    "label": "Create table ClassGroup",
+    "summary": "Creates table ClassGroup with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "ClassGroup"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ClassGroup\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ClassGroup"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ClassGroup\"",
+        "sql": "CREATE TABLE \"ClassGroup\" (\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"gradeLevel\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"schoolId\" TEXT NOT NULL,\n  \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"schoolId\") REFERENCES \"School\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ClassGroup\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ClassGroup"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.ClassRoom",
+    "label": "Create table ClassRoom",
+    "summary": "Creates table ClassRoom with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "ClassRoom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ClassRoom\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ClassRoom"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ClassRoom\"",
+        "sql": "CREATE TABLE \"ClassRoom\" (\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"gradeLevel\" TEXT,\n  \"groupId\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"schoolId\" TEXT NOT NULL,\n  \"sectionCode\" TEXT,\n  \"teacherId\" TEXT,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"groupId\") REFERENCES \"ClassGroup\" (\"id\") ON DELETE SET NULL,\n  FOREIGN KEY (\"schoolId\") REFERENCES \"School\" (\"id\"),\n  FOREIGN KEY (\"teacherId\") REFERENCES \"User\" (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ClassRoom\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ClassRoom"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Comment",
+    "label": "Create table Comment",
+    "summary": "Creates table Comment with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Comment\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Comment"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Comment\"",
+        "sql": "CREATE TABLE \"Comment\" (\n  \"authorId\" TEXT NOT NULL,\n  \"body\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"hiddenAt\" TEXT,\n  \"hiddenById\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"targetId\" TEXT NOT NULL,\n  \"targetType\" TEXT NOT NULL,\n  \"updatedAt\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"authorId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"hiddenById\") REFERENCES \"User\" (\"id\") ON DELETE SET NULL\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Comment\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Comment"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Conversation",
+    "label": "Create table Conversation",
+    "summary": "Creates table Conversation with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Conversation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Conversation\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Conversation"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Conversation\"",
+        "sql": "CREATE TABLE \"Conversation\" (\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"participantAId\" TEXT NOT NULL,\n  \"participantBId\" TEXT NOT NULL,\n  \"schoolId\" TEXT NOT NULL,\n  \"updatedAt\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"participantAId\", \"participantBId\"),\n  FOREIGN KEY (\"participantAId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"participantBId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Conversation\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Conversation"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Course",
+    "label": "Create table Course",
+    "summary": "Creates table Course with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Course"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Course\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Course"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Course\"",
+        "sql": "CREATE TABLE \"Course\" (\n  \"classId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"description\" TEXT NOT NULL DEFAULT '',\n  \"id\" TEXT NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"teacherId\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"classId\") REFERENCES \"ClassRoom\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"teacherId\") REFERENCES \"User\" (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Course\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Course"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Enrollment",
+    "label": "Create table Enrollment",
+    "summary": "Creates table Enrollment with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Enrollment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Enrollment\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Enrollment"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Enrollment\"",
+        "sql": "CREATE TABLE \"Enrollment\" (\n  \"classId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"studentId\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"classId\", \"studentId\"),\n  FOREIGN KEY (\"classId\") REFERENCES \"ClassRoom\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"studentId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Enrollment\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Enrollment"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.GradeEntry",
+    "label": "Create table GradeEntry",
+    "summary": "Creates table GradeEntry with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "GradeEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"GradeEntry\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "GradeEntry"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"GradeEntry\"",
+        "sql": "CREATE TABLE \"GradeEntry\" (\n  \"classId\" TEXT NOT NULL,\n  \"courseId\" TEXT,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"datedAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"letter\" TEXT,\n  \"score\" REAL,\n  \"semesterId\" TEXT,\n  \"studentId\" TEXT NOT NULL,\n  \"subject\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"classId\") REFERENCES \"ClassRoom\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"studentId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"courseId\") REFERENCES \"Course\" (\"id\") ON DELETE SET NULL,\n  FOREIGN KEY (\"semesterId\") REFERENCES \"Semester\" (\"id\") ON DELETE SET NULL\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"GradeEntry\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "GradeEntry"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Lesson",
+    "label": "Create table Lesson",
+    "summary": "Creates table Lesson with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Lesson"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Lesson\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Lesson"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Lesson\"",
+        "sql": "CREATE TABLE \"Lesson\" (\n  \"chapterId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"description\" TEXT NOT NULL DEFAULT '',\n  \"id\" TEXT NOT NULL,\n  \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n  \"title\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"chapterId\") REFERENCES \"Chapter\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Lesson\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Lesson"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Message",
+    "label": "Create table Message",
+    "summary": "Creates table Message with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Message\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Message"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Message\"",
+        "sql": "CREATE TABLE \"Message\" (\n  \"body\" TEXT NOT NULL,\n  \"conversationId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"hiddenAt\" TEXT,\n  \"hiddenById\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"readAt\" TEXT,\n  \"senderId\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"conversationId\") REFERENCES \"Conversation\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"senderId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"hiddenById\") REFERENCES \"User\" (\"id\") ON DELETE SET NULL\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Message\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Message"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Organization",
+    "label": "Create table Organization",
+    "summary": "Creates table Organization with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Organization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Organization\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Organization"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Organization\"",
+        "sql": "CREATE TABLE \"Organization\" (\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"name\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Organization\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Organization"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.ParentLink",
+    "label": "Create table ParentLink",
+    "summary": "Creates table ParentLink with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "ParentLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ParentLink\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ParentLink"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ParentLink\"",
+        "sql": "CREATE TABLE \"ParentLink\" (\n  \"childId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"parentId\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"parentId\", \"childId\"),\n  FOREIGN KEY (\"parentId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"childId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ParentLink\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ParentLink"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.QuizAnswer",
+    "label": "Create table QuizAnswer",
+    "summary": "Creates table QuizAnswer with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "QuizAnswer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"QuizAnswer\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "QuizAnswer"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"QuizAnswer\"",
+        "sql": "CREATE TABLE \"QuizAnswer\" (\n  \"completionId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"isCorrect\" INTEGER,\n  \"optionId\" TEXT,\n  \"pointsAwarded\" REAL,\n  \"questionId\" TEXT NOT NULL,\n  \"updatedAt\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"completionId\", \"questionId\"),\n  FOREIGN KEY (\"completionId\") REFERENCES \"AssignmentCompletion\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"questionId\") REFERENCES \"QuizQuestion\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"optionId\") REFERENCES \"QuizOption\" (\"id\") ON DELETE SET NULL\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"QuizAnswer\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "QuizAnswer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.QuizOption",
+    "label": "Create table QuizOption",
+    "summary": "Creates table QuizOption with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "QuizOption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"QuizOption\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "QuizOption"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"QuizOption\"",
+        "sql": "CREATE TABLE \"QuizOption\" (\n  \"id\" TEXT NOT NULL,\n  \"isCorrect\" INTEGER NOT NULL DEFAULT 0,\n  \"label\" TEXT NOT NULL,\n  \"questionId\" TEXT NOT NULL,\n  \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"questionId\") REFERENCES \"QuizQuestion\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"QuizOption\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "QuizOption"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.QuizQuestion",
+    "label": "Create table QuizQuestion",
+    "summary": "Creates table QuizQuestion with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "QuizQuestion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"QuizQuestion\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "QuizQuestion"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"QuizQuestion\"",
+        "sql": "CREATE TABLE \"QuizQuestion\" (\n  \"assignmentId\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"points\" REAL NOT NULL DEFAULT 1,\n  \"prompt\" TEXT NOT NULL,\n  \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n  \"type\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"assignmentId\") REFERENCES \"Assignment\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"QuizQuestion\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "QuizQuestion"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.RefreshToken",
+    "label": "Create table RefreshToken",
+    "summary": "Creates table RefreshToken with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "RefreshToken"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"RefreshToken\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "RefreshToken"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"RefreshToken\"",
+        "sql": "CREATE TABLE \"RefreshToken\" (\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"expiresAt\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"token\" TEXT NOT NULL,\n  \"userId\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"token\"),\n  FOREIGN KEY (\"userId\") REFERENCES \"User\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"RefreshToken\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "RefreshToken"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.ScheduleHoliday",
+    "label": "Create table ScheduleHoliday",
+    "summary": "Creates table ScheduleHoliday with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "ScheduleHoliday"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ScheduleHoliday\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ScheduleHoliday"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ScheduleHoliday\"",
+        "sql": "CREATE TABLE \"ScheduleHoliday\" (\n  \"classId\" TEXT,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"date\" TEXT NOT NULL,\n  \"deletedAt\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"schoolId\" TEXT NOT NULL,\n  \"updatedAt\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"schoolId\") REFERENCES \"School\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"classId\") REFERENCES \"ClassRoom\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ScheduleHoliday\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ScheduleHoliday"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.ScheduleSession",
+    "label": "Create table ScheduleSession",
+    "summary": "Creates table ScheduleSession with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "ScheduleSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ScheduleSession\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ScheduleSession"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ScheduleSession\"",
+        "sql": "CREATE TABLE \"ScheduleSession\" (\n  \"classId\" TEXT NOT NULL,\n  \"courseId\" TEXT,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"endsAt\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"kind\" TEXT NOT NULL DEFAULT 'LESSON',\n  \"room\" TEXT NOT NULL DEFAULT '',\n  \"startsAt\" TEXT NOT NULL,\n  \"subject\" TEXT NOT NULL,\n  \"title\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"classId\") REFERENCES \"ClassRoom\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"courseId\") REFERENCES \"Course\" (\"id\") ON DELETE SET NULL\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ScheduleSession\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "ScheduleSession"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.School",
+    "label": "Create table School",
+    "summary": "Creates table School with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "School"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"School\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "School"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"School\"",
+        "sql": "CREATE TABLE \"School\" (\n  \"area\" TEXT,\n  \"code\" TEXT,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"logoUrl\" TEXT,\n  \"name\" TEXT NOT NULL,\n  \"organizationId\" TEXT NOT NULL,\n  \"primaryColor\" TEXT,\n  \"secondaryColor\" TEXT,\n  \"timezone\" TEXT NOT NULL DEFAULT 'UTC',\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"organizationId\") REFERENCES \"Organization\" (\"id\") ON DELETE RESTRICT\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"School\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "School"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.Semester",
+    "label": "Create table Semester",
+    "summary": "Creates table Semester with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "Semester"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Semester\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Semester"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Semester\"",
+        "sql": "CREATE TABLE \"Semester\" (\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"endsAt\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"schoolId\" TEXT NOT NULL,\n  \"sortOrder\" INTEGER NOT NULL DEFAULT 0,\n  \"startsAt\" TEXT,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"schoolId\") REFERENCES \"School\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Semester\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "Semester"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.User",
+    "label": "Create table User",
+    "summary": "Creates table User with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"User\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "User"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"User\"",
+        "sql": "CREATE TABLE \"User\" (\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"deletedAt\" TEXT,\n  \"email\" TEXT NOT NULL,\n  \"firstName\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"lastName\" TEXT NOT NULL,\n  \"passwordHash\" TEXT NOT NULL,\n  \"phone\" TEXT,\n  \"role\" TEXT NOT NULL,\n  \"schoolId\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"email\"),\n  FOREIGN KEY (\"schoolId\") REFERENCES \"School\" (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"User\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "User"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Announcement.Announcement_authorId_idx_e47547ed",
+    "label": "Create index Announcement_authorId_idx_e47547ed on Announcement",
+    "summary": "Creates index Announcement_authorId_idx_e47547ed on Announcement",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Announcement_authorId_idx_e47547ed",
+        "table": "Announcement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Announcement_authorId_idx_e47547ed\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Announcement_authorId_idx_e47547ed"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Announcement_authorId_idx_e47547ed\"",
+        "sql": "CREATE INDEX \"Announcement_authorId_idx_e47547ed\" ON \"Announcement\" (\"authorId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Announcement_authorId_idx_e47547ed\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Announcement_authorId_idx_e47547ed"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Announcement.Announcement_classId_idx_0089e5e7",
+    "label": "Create index Announcement_classId_idx_0089e5e7 on Announcement",
+    "summary": "Creates index Announcement_classId_idx_0089e5e7 on Announcement",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Announcement_classId_idx_0089e5e7",
+        "table": "Announcement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Announcement_classId_idx_0089e5e7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Announcement_classId_idx_0089e5e7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Announcement_classId_idx_0089e5e7\"",
+        "sql": "CREATE INDEX \"Announcement_classId_idx_0089e5e7\" ON \"Announcement\" (\"classId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Announcement_classId_idx_0089e5e7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Announcement_classId_idx_0089e5e7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Assignment.Assignment_classId_idx_0089e5e7",
+    "label": "Create index Assignment_classId_idx_0089e5e7 on Assignment",
+    "summary": "Creates index Assignment_classId_idx_0089e5e7 on Assignment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Assignment_classId_idx_0089e5e7",
+        "table": "Assignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Assignment_classId_idx_0089e5e7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Assignment_classId_idx_0089e5e7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Assignment_classId_idx_0089e5e7\"",
+        "sql": "CREATE INDEX \"Assignment_classId_idx_0089e5e7\" ON \"Assignment\" (\"classId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Assignment_classId_idx_0089e5e7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Assignment_classId_idx_0089e5e7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Assignment.Assignment_createdById_idx_8bf640ed",
+    "label": "Create index Assignment_createdById_idx_8bf640ed on Assignment",
+    "summary": "Creates index Assignment_createdById_idx_8bf640ed on Assignment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Assignment_createdById_idx_8bf640ed",
+        "table": "Assignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Assignment_createdById_idx_8bf640ed\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Assignment_createdById_idx_8bf640ed"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Assignment_createdById_idx_8bf640ed\"",
+        "sql": "CREATE INDEX \"Assignment_createdById_idx_8bf640ed\" ON \"Assignment\" (\"createdById\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Assignment_createdById_idx_8bf640ed\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Assignment_createdById_idx_8bf640ed"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AssignmentCompletion.AssignmentCompletion_assignmentId_done_idx_5bb74cea",
+    "label": "Create index AssignmentCompletion_assignmentId_done_idx_5bb74cea on AssignmentCompletion",
+    "summary": "Creates index AssignmentCompletion_assignmentId_done_idx_5bb74cea on AssignmentCompletion",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AssignmentCompletion_assignmentId_done_idx_5bb74cea",
+        "table": "AssignmentCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AssignmentCompletion_assignmentId_done_idx_5bb74cea\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentCompletion_assignmentId_done_idx_5bb74cea"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AssignmentCompletion_assignmentId_done_idx_5bb74cea\"",
+        "sql": "CREATE INDEX \"AssignmentCompletion_assignmentId_done_idx_5bb74cea\" ON \"AssignmentCompletion\" (\"assignmentId\", \"done\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AssignmentCompletion_assignmentId_done_idx_5bb74cea\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentCompletion_assignmentId_done_idx_5bb74cea"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AssignmentCompletion.AssignmentCompletion_assignmentId_idx_8cfb4ac4",
+    "label": "Create index AssignmentCompletion_assignmentId_idx_8cfb4ac4 on AssignmentCompletion",
+    "summary": "Creates index AssignmentCompletion_assignmentId_idx_8cfb4ac4 on AssignmentCompletion",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AssignmentCompletion_assignmentId_idx_8cfb4ac4",
+        "table": "AssignmentCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AssignmentCompletion_assignmentId_idx_8cfb4ac4\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentCompletion_assignmentId_idx_8cfb4ac4"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AssignmentCompletion_assignmentId_idx_8cfb4ac4\"",
+        "sql": "CREATE INDEX \"AssignmentCompletion_assignmentId_idx_8cfb4ac4\" ON \"AssignmentCompletion\" (\"assignmentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AssignmentCompletion_assignmentId_idx_8cfb4ac4\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentCompletion_assignmentId_idx_8cfb4ac4"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AssignmentCompletion.AssignmentCompletion_gradedById_idx_1cf331f5",
+    "label": "Create index AssignmentCompletion_gradedById_idx_1cf331f5 on AssignmentCompletion",
+    "summary": "Creates index AssignmentCompletion_gradedById_idx_1cf331f5 on AssignmentCompletion",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AssignmentCompletion_gradedById_idx_1cf331f5",
+        "table": "AssignmentCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AssignmentCompletion_gradedById_idx_1cf331f5\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentCompletion_gradedById_idx_1cf331f5"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AssignmentCompletion_gradedById_idx_1cf331f5\"",
+        "sql": "CREATE INDEX \"AssignmentCompletion_gradedById_idx_1cf331f5\" ON \"AssignmentCompletion\" (\"gradedById\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AssignmentCompletion_gradedById_idx_1cf331f5\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentCompletion_gradedById_idx_1cf331f5"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AssignmentCompletion.AssignmentCompletion_studentId_idx_bf255322",
+    "label": "Create index AssignmentCompletion_studentId_idx_bf255322 on AssignmentCompletion",
+    "summary": "Creates index AssignmentCompletion_studentId_idx_bf255322 on AssignmentCompletion",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AssignmentCompletion_studentId_idx_bf255322",
+        "table": "AssignmentCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AssignmentCompletion_studentId_idx_bf255322\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentCompletion_studentId_idx_bf255322"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AssignmentCompletion_studentId_idx_bf255322\"",
+        "sql": "CREATE INDEX \"AssignmentCompletion_studentId_idx_bf255322\" ON \"AssignmentCompletion\" (\"studentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AssignmentCompletion_studentId_idx_bf255322\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentCompletion_studentId_idx_bf255322"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AssignmentStep.AssignmentStep_assignmentId_idx_8cfb4ac4",
+    "label": "Create index AssignmentStep_assignmentId_idx_8cfb4ac4 on AssignmentStep",
+    "summary": "Creates index AssignmentStep_assignmentId_idx_8cfb4ac4 on AssignmentStep",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AssignmentStep_assignmentId_idx_8cfb4ac4",
+        "table": "AssignmentStep"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AssignmentStep_assignmentId_idx_8cfb4ac4\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentStep_assignmentId_idx_8cfb4ac4"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AssignmentStep_assignmentId_idx_8cfb4ac4\"",
+        "sql": "CREATE INDEX \"AssignmentStep_assignmentId_idx_8cfb4ac4\" ON \"AssignmentStep\" (\"assignmentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AssignmentStep_assignmentId_idx_8cfb4ac4\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AssignmentStep_assignmentId_idx_8cfb4ac4"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Attachment.Attachment_targetType_targetId_idx_7a5ee9cb",
+    "label": "Create index Attachment_targetType_targetId_idx_7a5ee9cb on Attachment",
+    "summary": "Creates index Attachment_targetType_targetId_idx_7a5ee9cb on Attachment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Attachment_targetType_targetId_idx_7a5ee9cb",
+        "table": "Attachment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Attachment_targetType_targetId_idx_7a5ee9cb\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Attachment_targetType_targetId_idx_7a5ee9cb"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Attachment_targetType_targetId_idx_7a5ee9cb\"",
+        "sql": "CREATE INDEX \"Attachment_targetType_targetId_idx_7a5ee9cb\" ON \"Attachment\" (\"targetType\", \"targetId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Attachment_targetType_targetId_idx_7a5ee9cb\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Attachment_targetType_targetId_idx_7a5ee9cb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Attachment.Attachment_uploaderId_idx_debae170",
+    "label": "Create index Attachment_uploaderId_idx_debae170 on Attachment",
+    "summary": "Creates index Attachment_uploaderId_idx_debae170 on Attachment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Attachment_uploaderId_idx_debae170",
+        "table": "Attachment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Attachment_uploaderId_idx_debae170\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Attachment_uploaderId_idx_debae170"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Attachment_uploaderId_idx_debae170\"",
+        "sql": "CREATE INDEX \"Attachment_uploaderId_idx_debae170\" ON \"Attachment\" (\"uploaderId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Attachment_uploaderId_idx_debae170\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Attachment_uploaderId_idx_debae170"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AttendanceRecord.AttendanceRecord_sessionId_idx_29f415d4",
+    "label": "Create index AttendanceRecord_sessionId_idx_29f415d4 on AttendanceRecord",
+    "summary": "Creates index AttendanceRecord_sessionId_idx_29f415d4 on AttendanceRecord",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AttendanceRecord_sessionId_idx_29f415d4",
+        "table": "AttendanceRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AttendanceRecord_sessionId_idx_29f415d4\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AttendanceRecord_sessionId_idx_29f415d4"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AttendanceRecord_sessionId_idx_29f415d4\"",
+        "sql": "CREATE INDEX \"AttendanceRecord_sessionId_idx_29f415d4\" ON \"AttendanceRecord\" (\"sessionId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AttendanceRecord_sessionId_idx_29f415d4\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AttendanceRecord_sessionId_idx_29f415d4"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AttendanceRecord.AttendanceRecord_studentId_idx_bf255322",
+    "label": "Create index AttendanceRecord_studentId_idx_bf255322 on AttendanceRecord",
+    "summary": "Creates index AttendanceRecord_studentId_idx_bf255322 on AttendanceRecord",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AttendanceRecord_studentId_idx_bf255322",
+        "table": "AttendanceRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AttendanceRecord_studentId_idx_bf255322\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AttendanceRecord_studentId_idx_bf255322"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AttendanceRecord_studentId_idx_bf255322\"",
+        "sql": "CREATE INDEX \"AttendanceRecord_studentId_idx_bf255322\" ON \"AttendanceRecord\" (\"studentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AttendanceRecord_studentId_idx_bf255322\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AttendanceRecord_studentId_idx_bf255322"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AttendanceSession.AttendanceSession_classId_idx_0089e5e7",
+    "label": "Create index AttendanceSession_classId_idx_0089e5e7 on AttendanceSession",
+    "summary": "Creates index AttendanceSession_classId_idx_0089e5e7 on AttendanceSession",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AttendanceSession_classId_idx_0089e5e7",
+        "table": "AttendanceSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AttendanceSession_classId_idx_0089e5e7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AttendanceSession_classId_idx_0089e5e7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AttendanceSession_classId_idx_0089e5e7\"",
+        "sql": "CREATE INDEX \"AttendanceSession_classId_idx_0089e5e7\" ON \"AttendanceSession\" (\"classId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AttendanceSession_classId_idx_0089e5e7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AttendanceSession_classId_idx_0089e5e7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AuditLog.AuditLog_action_idx_cd0d2116",
+    "label": "Create index AuditLog_action_idx_cd0d2116 on AuditLog",
+    "summary": "Creates index AuditLog_action_idx_cd0d2116 on AuditLog",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AuditLog_action_idx_cd0d2116",
+        "table": "AuditLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AuditLog_action_idx_cd0d2116\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AuditLog_action_idx_cd0d2116"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AuditLog_action_idx_cd0d2116\"",
+        "sql": "CREATE INDEX \"AuditLog_action_idx_cd0d2116\" ON \"AuditLog\" (\"action\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AuditLog_action_idx_cd0d2116\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AuditLog_action_idx_cd0d2116"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AuditLog.AuditLog_actorId_idx_a58f6b4b",
+    "label": "Create index AuditLog_actorId_idx_a58f6b4b on AuditLog",
+    "summary": "Creates index AuditLog_actorId_idx_a58f6b4b on AuditLog",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AuditLog_actorId_idx_a58f6b4b",
+        "table": "AuditLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AuditLog_actorId_idx_a58f6b4b\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AuditLog_actorId_idx_a58f6b4b"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AuditLog_actorId_idx_a58f6b4b\"",
+        "sql": "CREATE INDEX \"AuditLog_actorId_idx_a58f6b4b\" ON \"AuditLog\" (\"actorId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AuditLog_actorId_idx_a58f6b4b\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AuditLog_actorId_idx_a58f6b4b"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AuditLog.AuditLog_entityType_entityId_idx_ea0fa809",
+    "label": "Create index AuditLog_entityType_entityId_idx_ea0fa809 on AuditLog",
+    "summary": "Creates index AuditLog_entityType_entityId_idx_ea0fa809 on AuditLog",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AuditLog_entityType_entityId_idx_ea0fa809",
+        "table": "AuditLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AuditLog_entityType_entityId_idx_ea0fa809\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AuditLog_entityType_entityId_idx_ea0fa809"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AuditLog_entityType_entityId_idx_ea0fa809\"",
+        "sql": "CREATE INDEX \"AuditLog_entityType_entityId_idx_ea0fa809\" ON \"AuditLog\" (\"entityType\", \"entityId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AuditLog_entityType_entityId_idx_ea0fa809\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AuditLog_entityType_entityId_idx_ea0fa809"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AuditLog.AuditLog_schoolId_createdAt_idx_1d6ae506",
+    "label": "Create index AuditLog_schoolId_createdAt_idx_1d6ae506 on AuditLog",
+    "summary": "Creates index AuditLog_schoolId_createdAt_idx_1d6ae506 on AuditLog",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "AuditLog_schoolId_createdAt_idx_1d6ae506",
+        "table": "AuditLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AuditLog_schoolId_createdAt_idx_1d6ae506\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AuditLog_schoolId_createdAt_idx_1d6ae506"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AuditLog_schoolId_createdAt_idx_1d6ae506\"",
+        "sql": "CREATE INDEX \"AuditLog_schoolId_createdAt_idx_1d6ae506\" ON \"AuditLog\" (\"schoolId\", \"createdAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AuditLog_schoolId_createdAt_idx_1d6ae506\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "AuditLog_schoolId_createdAt_idx_1d6ae506"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Chapter.Chapter_courseId_idx_12f72d2a",
+    "label": "Create index Chapter_courseId_idx_12f72d2a on Chapter",
+    "summary": "Creates index Chapter_courseId_idx_12f72d2a on Chapter",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Chapter_courseId_idx_12f72d2a",
+        "table": "Chapter"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Chapter_courseId_idx_12f72d2a\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Chapter_courseId_idx_12f72d2a"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Chapter_courseId_idx_12f72d2a\"",
+        "sql": "CREATE INDEX \"Chapter_courseId_idx_12f72d2a\" ON \"Chapter\" (\"courseId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Chapter_courseId_idx_12f72d2a\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Chapter_courseId_idx_12f72d2a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ClassGroup.ClassGroup_schoolId_idx_82b454d7",
+    "label": "Create index ClassGroup_schoolId_idx_82b454d7 on ClassGroup",
+    "summary": "Creates index ClassGroup_schoolId_idx_82b454d7 on ClassGroup",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ClassGroup_schoolId_idx_82b454d7",
+        "table": "ClassGroup"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ClassGroup_schoolId_idx_82b454d7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ClassGroup_schoolId_idx_82b454d7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ClassGroup_schoolId_idx_82b454d7\"",
+        "sql": "CREATE INDEX \"ClassGroup_schoolId_idx_82b454d7\" ON \"ClassGroup\" (\"schoolId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ClassGroup_schoolId_idx_82b454d7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ClassGroup_schoolId_idx_82b454d7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ClassRoom.ClassRoom_groupId_idx_e2fb5578",
+    "label": "Create index ClassRoom_groupId_idx_e2fb5578 on ClassRoom",
+    "summary": "Creates index ClassRoom_groupId_idx_e2fb5578 on ClassRoom",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ClassRoom_groupId_idx_e2fb5578",
+        "table": "ClassRoom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ClassRoom_groupId_idx_e2fb5578\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ClassRoom_groupId_idx_e2fb5578"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ClassRoom_groupId_idx_e2fb5578\"",
+        "sql": "CREATE INDEX \"ClassRoom_groupId_idx_e2fb5578\" ON \"ClassRoom\" (\"groupId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ClassRoom_groupId_idx_e2fb5578\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ClassRoom_groupId_idx_e2fb5578"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ClassRoom.ClassRoom_schoolId_idx_82b454d7",
+    "label": "Create index ClassRoom_schoolId_idx_82b454d7 on ClassRoom",
+    "summary": "Creates index ClassRoom_schoolId_idx_82b454d7 on ClassRoom",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ClassRoom_schoolId_idx_82b454d7",
+        "table": "ClassRoom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ClassRoom_schoolId_idx_82b454d7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ClassRoom_schoolId_idx_82b454d7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ClassRoom_schoolId_idx_82b454d7\"",
+        "sql": "CREATE INDEX \"ClassRoom_schoolId_idx_82b454d7\" ON \"ClassRoom\" (\"schoolId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ClassRoom_schoolId_idx_82b454d7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ClassRoom_schoolId_idx_82b454d7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ClassRoom.ClassRoom_teacherId_idx_bc266660",
+    "label": "Create index ClassRoom_teacherId_idx_bc266660 on ClassRoom",
+    "summary": "Creates index ClassRoom_teacherId_idx_bc266660 on ClassRoom",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ClassRoom_teacherId_idx_bc266660",
+        "table": "ClassRoom"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ClassRoom_teacherId_idx_bc266660\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ClassRoom_teacherId_idx_bc266660"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ClassRoom_teacherId_idx_bc266660\"",
+        "sql": "CREATE INDEX \"ClassRoom_teacherId_idx_bc266660\" ON \"ClassRoom\" (\"teacherId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ClassRoom_teacherId_idx_bc266660\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ClassRoom_teacherId_idx_bc266660"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Comment.Comment_authorId_idx_e47547ed",
+    "label": "Create index Comment_authorId_idx_e47547ed on Comment",
+    "summary": "Creates index Comment_authorId_idx_e47547ed on Comment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Comment_authorId_idx_e47547ed",
+        "table": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Comment_authorId_idx_e47547ed\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_authorId_idx_e47547ed"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Comment_authorId_idx_e47547ed\"",
+        "sql": "CREATE INDEX \"Comment_authorId_idx_e47547ed\" ON \"Comment\" (\"authorId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Comment_authorId_idx_e47547ed\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_authorId_idx_e47547ed"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Comment.Comment_createdAt_idx_9575dbd7",
+    "label": "Create index Comment_createdAt_idx_9575dbd7 on Comment",
+    "summary": "Creates index Comment_createdAt_idx_9575dbd7 on Comment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Comment_createdAt_idx_9575dbd7",
+        "table": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Comment_createdAt_idx_9575dbd7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_createdAt_idx_9575dbd7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Comment_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"Comment_createdAt_idx_9575dbd7\" ON \"Comment\" (\"createdAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Comment_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_createdAt_idx_9575dbd7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Comment.Comment_hiddenAt_idx_1c412f03",
+    "label": "Create index Comment_hiddenAt_idx_1c412f03 on Comment",
+    "summary": "Creates index Comment_hiddenAt_idx_1c412f03 on Comment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Comment_hiddenAt_idx_1c412f03",
+        "table": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Comment_hiddenAt_idx_1c412f03\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_hiddenAt_idx_1c412f03"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Comment_hiddenAt_idx_1c412f03\"",
+        "sql": "CREATE INDEX \"Comment_hiddenAt_idx_1c412f03\" ON \"Comment\" (\"hiddenAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Comment_hiddenAt_idx_1c412f03\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_hiddenAt_idx_1c412f03"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Comment.Comment_hiddenById_idx_f65aed99",
+    "label": "Create index Comment_hiddenById_idx_f65aed99 on Comment",
+    "summary": "Creates index Comment_hiddenById_idx_f65aed99 on Comment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Comment_hiddenById_idx_f65aed99",
+        "table": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Comment_hiddenById_idx_f65aed99\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_hiddenById_idx_f65aed99"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Comment_hiddenById_idx_f65aed99\"",
+        "sql": "CREATE INDEX \"Comment_hiddenById_idx_f65aed99\" ON \"Comment\" (\"hiddenById\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Comment_hiddenById_idx_f65aed99\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_hiddenById_idx_f65aed99"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Comment.Comment_targetType_targetId_idx_7a5ee9cb",
+    "label": "Create index Comment_targetType_targetId_idx_7a5ee9cb on Comment",
+    "summary": "Creates index Comment_targetType_targetId_idx_7a5ee9cb on Comment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Comment_targetType_targetId_idx_7a5ee9cb",
+        "table": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Comment_targetType_targetId_idx_7a5ee9cb\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_targetType_targetId_idx_7a5ee9cb"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Comment_targetType_targetId_idx_7a5ee9cb\"",
+        "sql": "CREATE INDEX \"Comment_targetType_targetId_idx_7a5ee9cb\" ON \"Comment\" (\"targetType\", \"targetId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Comment_targetType_targetId_idx_7a5ee9cb\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Comment_targetType_targetId_idx_7a5ee9cb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Conversation.Conversation_participantAId_idx_22a25f32",
+    "label": "Create index Conversation_participantAId_idx_22a25f32 on Conversation",
+    "summary": "Creates index Conversation_participantAId_idx_22a25f32 on Conversation",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Conversation_participantAId_idx_22a25f32",
+        "table": "Conversation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Conversation_participantAId_idx_22a25f32\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_participantAId_idx_22a25f32"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Conversation_participantAId_idx_22a25f32\"",
+        "sql": "CREATE INDEX \"Conversation_participantAId_idx_22a25f32\" ON \"Conversation\" (\"participantAId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Conversation_participantAId_idx_22a25f32\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_participantAId_idx_22a25f32"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Conversation.Conversation_participantBId_idx_2510e119",
+    "label": "Create index Conversation_participantBId_idx_2510e119 on Conversation",
+    "summary": "Creates index Conversation_participantBId_idx_2510e119 on Conversation",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Conversation_participantBId_idx_2510e119",
+        "table": "Conversation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Conversation_participantBId_idx_2510e119\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_participantBId_idx_2510e119"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Conversation_participantBId_idx_2510e119\"",
+        "sql": "CREATE INDEX \"Conversation_participantBId_idx_2510e119\" ON \"Conversation\" (\"participantBId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Conversation_participantBId_idx_2510e119\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_participantBId_idx_2510e119"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Conversation.Conversation_schoolId_idx_82b454d7",
+    "label": "Create index Conversation_schoolId_idx_82b454d7 on Conversation",
+    "summary": "Creates index Conversation_schoolId_idx_82b454d7 on Conversation",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Conversation_schoolId_idx_82b454d7",
+        "table": "Conversation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Conversation_schoolId_idx_82b454d7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_schoolId_idx_82b454d7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Conversation_schoolId_idx_82b454d7\"",
+        "sql": "CREATE INDEX \"Conversation_schoolId_idx_82b454d7\" ON \"Conversation\" (\"schoolId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Conversation_schoolId_idx_82b454d7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_schoolId_idx_82b454d7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Course.Course_classId_idx_0089e5e7",
+    "label": "Create index Course_classId_idx_0089e5e7 on Course",
+    "summary": "Creates index Course_classId_idx_0089e5e7 on Course",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Course_classId_idx_0089e5e7",
+        "table": "Course"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Course_classId_idx_0089e5e7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Course_classId_idx_0089e5e7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Course_classId_idx_0089e5e7\"",
+        "sql": "CREATE INDEX \"Course_classId_idx_0089e5e7\" ON \"Course\" (\"classId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Course_classId_idx_0089e5e7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Course_classId_idx_0089e5e7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Course.Course_teacherId_idx_bc266660",
+    "label": "Create index Course_teacherId_idx_bc266660 on Course",
+    "summary": "Creates index Course_teacherId_idx_bc266660 on Course",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Course_teacherId_idx_bc266660",
+        "table": "Course"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Course_teacherId_idx_bc266660\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Course_teacherId_idx_bc266660"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Course_teacherId_idx_bc266660\"",
+        "sql": "CREATE INDEX \"Course_teacherId_idx_bc266660\" ON \"Course\" (\"teacherId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Course_teacherId_idx_bc266660\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Course_teacherId_idx_bc266660"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Enrollment.Enrollment_classId_idx_0089e5e7",
+    "label": "Create index Enrollment_classId_idx_0089e5e7 on Enrollment",
+    "summary": "Creates index Enrollment_classId_idx_0089e5e7 on Enrollment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Enrollment_classId_idx_0089e5e7",
+        "table": "Enrollment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Enrollment_classId_idx_0089e5e7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Enrollment_classId_idx_0089e5e7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Enrollment_classId_idx_0089e5e7\"",
+        "sql": "CREATE INDEX \"Enrollment_classId_idx_0089e5e7\" ON \"Enrollment\" (\"classId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Enrollment_classId_idx_0089e5e7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Enrollment_classId_idx_0089e5e7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Enrollment.Enrollment_studentId_idx_bf255322",
+    "label": "Create index Enrollment_studentId_idx_bf255322 on Enrollment",
+    "summary": "Creates index Enrollment_studentId_idx_bf255322 on Enrollment",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Enrollment_studentId_idx_bf255322",
+        "table": "Enrollment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Enrollment_studentId_idx_bf255322\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Enrollment_studentId_idx_bf255322"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Enrollment_studentId_idx_bf255322\"",
+        "sql": "CREATE INDEX \"Enrollment_studentId_idx_bf255322\" ON \"Enrollment\" (\"studentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Enrollment_studentId_idx_bf255322\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Enrollment_studentId_idx_bf255322"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.GradeEntry.GradeEntry_classId_deletedAt_idx_6beedff0",
+    "label": "Create index GradeEntry_classId_deletedAt_idx_6beedff0 on GradeEntry",
+    "summary": "Creates index GradeEntry_classId_deletedAt_idx_6beedff0 on GradeEntry",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "GradeEntry_classId_deletedAt_idx_6beedff0",
+        "table": "GradeEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"GradeEntry_classId_deletedAt_idx_6beedff0\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_classId_deletedAt_idx_6beedff0"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"GradeEntry_classId_deletedAt_idx_6beedff0\"",
+        "sql": "CREATE INDEX \"GradeEntry_classId_deletedAt_idx_6beedff0\" ON \"GradeEntry\" (\"classId\", \"deletedAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"GradeEntry_classId_deletedAt_idx_6beedff0\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_classId_deletedAt_idx_6beedff0"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.GradeEntry.GradeEntry_classId_idx_0089e5e7",
+    "label": "Create index GradeEntry_classId_idx_0089e5e7 on GradeEntry",
+    "summary": "Creates index GradeEntry_classId_idx_0089e5e7 on GradeEntry",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "GradeEntry_classId_idx_0089e5e7",
+        "table": "GradeEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"GradeEntry_classId_idx_0089e5e7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_classId_idx_0089e5e7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"GradeEntry_classId_idx_0089e5e7\"",
+        "sql": "CREATE INDEX \"GradeEntry_classId_idx_0089e5e7\" ON \"GradeEntry\" (\"classId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"GradeEntry_classId_idx_0089e5e7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_classId_idx_0089e5e7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.GradeEntry.GradeEntry_courseId_idx_12f72d2a",
+    "label": "Create index GradeEntry_courseId_idx_12f72d2a on GradeEntry",
+    "summary": "Creates index GradeEntry_courseId_idx_12f72d2a on GradeEntry",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "GradeEntry_courseId_idx_12f72d2a",
+        "table": "GradeEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"GradeEntry_courseId_idx_12f72d2a\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_courseId_idx_12f72d2a"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"GradeEntry_courseId_idx_12f72d2a\"",
+        "sql": "CREATE INDEX \"GradeEntry_courseId_idx_12f72d2a\" ON \"GradeEntry\" (\"courseId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"GradeEntry_courseId_idx_12f72d2a\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_courseId_idx_12f72d2a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.GradeEntry.GradeEntry_deletedAt_idx_a39f721c",
+    "label": "Create index GradeEntry_deletedAt_idx_a39f721c on GradeEntry",
+    "summary": "Creates index GradeEntry_deletedAt_idx_a39f721c on GradeEntry",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "GradeEntry_deletedAt_idx_a39f721c",
+        "table": "GradeEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"GradeEntry_deletedAt_idx_a39f721c\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_deletedAt_idx_a39f721c"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"GradeEntry_deletedAt_idx_a39f721c\"",
+        "sql": "CREATE INDEX \"GradeEntry_deletedAt_idx_a39f721c\" ON \"GradeEntry\" (\"deletedAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"GradeEntry_deletedAt_idx_a39f721c\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_deletedAt_idx_a39f721c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.GradeEntry.GradeEntry_semesterId_idx_c8bca8d0",
+    "label": "Create index GradeEntry_semesterId_idx_c8bca8d0 on GradeEntry",
+    "summary": "Creates index GradeEntry_semesterId_idx_c8bca8d0 on GradeEntry",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "GradeEntry_semesterId_idx_c8bca8d0",
+        "table": "GradeEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"GradeEntry_semesterId_idx_c8bca8d0\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_semesterId_idx_c8bca8d0"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"GradeEntry_semesterId_idx_c8bca8d0\"",
+        "sql": "CREATE INDEX \"GradeEntry_semesterId_idx_c8bca8d0\" ON \"GradeEntry\" (\"semesterId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"GradeEntry_semesterId_idx_c8bca8d0\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_semesterId_idx_c8bca8d0"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.GradeEntry.GradeEntry_studentId_idx_bf255322",
+    "label": "Create index GradeEntry_studentId_idx_bf255322 on GradeEntry",
+    "summary": "Creates index GradeEntry_studentId_idx_bf255322 on GradeEntry",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "GradeEntry_studentId_idx_bf255322",
+        "table": "GradeEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"GradeEntry_studentId_idx_bf255322\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_studentId_idx_bf255322"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"GradeEntry_studentId_idx_bf255322\"",
+        "sql": "CREATE INDEX \"GradeEntry_studentId_idx_bf255322\" ON \"GradeEntry\" (\"studentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"GradeEntry_studentId_idx_bf255322\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "GradeEntry_studentId_idx_bf255322"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Lesson.Lesson_chapterId_idx_411dd3d6",
+    "label": "Create index Lesson_chapterId_idx_411dd3d6 on Lesson",
+    "summary": "Creates index Lesson_chapterId_idx_411dd3d6 on Lesson",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Lesson_chapterId_idx_411dd3d6",
+        "table": "Lesson"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Lesson_chapterId_idx_411dd3d6\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Lesson_chapterId_idx_411dd3d6"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Lesson_chapterId_idx_411dd3d6\"",
+        "sql": "CREATE INDEX \"Lesson_chapterId_idx_411dd3d6\" ON \"Lesson\" (\"chapterId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Lesson_chapterId_idx_411dd3d6\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Lesson_chapterId_idx_411dd3d6"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_conversationId_createdAt_idx_44d4ac61",
+    "label": "Create index Message_conversationId_createdAt_idx_44d4ac61 on Message",
+    "summary": "Creates index Message_conversationId_createdAt_idx_44d4ac61 on Message",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Message_conversationId_createdAt_idx_44d4ac61",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_conversationId_createdAt_idx_44d4ac61\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_conversationId_createdAt_idx_44d4ac61"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_conversationId_createdAt_idx_44d4ac61\"",
+        "sql": "CREATE INDEX \"Message_conversationId_createdAt_idx_44d4ac61\" ON \"Message\" (\"conversationId\", \"createdAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_conversationId_createdAt_idx_44d4ac61\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_conversationId_createdAt_idx_44d4ac61"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_conversationId_idx_669215a6",
+    "label": "Create index Message_conversationId_idx_669215a6 on Message",
+    "summary": "Creates index Message_conversationId_idx_669215a6 on Message",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Message_conversationId_idx_669215a6",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_conversationId_idx_669215a6\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_conversationId_idx_669215a6"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_conversationId_idx_669215a6\"",
+        "sql": "CREATE INDEX \"Message_conversationId_idx_669215a6\" ON \"Message\" (\"conversationId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_conversationId_idx_669215a6\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_conversationId_idx_669215a6"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_createdAt_idx_9575dbd7",
+    "label": "Create index Message_createdAt_idx_9575dbd7 on Message",
+    "summary": "Creates index Message_createdAt_idx_9575dbd7 on Message",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Message_createdAt_idx_9575dbd7",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_createdAt_idx_9575dbd7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_createdAt_idx_9575dbd7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"Message_createdAt_idx_9575dbd7\" ON \"Message\" (\"createdAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_createdAt_idx_9575dbd7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_createdAt_idx_9575dbd7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_hiddenAt_idx_1c412f03",
+    "label": "Create index Message_hiddenAt_idx_1c412f03 on Message",
+    "summary": "Creates index Message_hiddenAt_idx_1c412f03 on Message",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Message_hiddenAt_idx_1c412f03",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_hiddenAt_idx_1c412f03\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_hiddenAt_idx_1c412f03"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_hiddenAt_idx_1c412f03\"",
+        "sql": "CREATE INDEX \"Message_hiddenAt_idx_1c412f03\" ON \"Message\" (\"hiddenAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_hiddenAt_idx_1c412f03\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_hiddenAt_idx_1c412f03"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_hiddenById_idx_f65aed99",
+    "label": "Create index Message_hiddenById_idx_f65aed99 on Message",
+    "summary": "Creates index Message_hiddenById_idx_f65aed99 on Message",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Message_hiddenById_idx_f65aed99",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_hiddenById_idx_f65aed99\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_hiddenById_idx_f65aed99"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_hiddenById_idx_f65aed99\"",
+        "sql": "CREATE INDEX \"Message_hiddenById_idx_f65aed99\" ON \"Message\" (\"hiddenById\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_hiddenById_idx_f65aed99\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_hiddenById_idx_f65aed99"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_senderId_idx_4689c490",
+    "label": "Create index Message_senderId_idx_4689c490 on Message",
+    "summary": "Creates index Message_senderId_idx_4689c490 on Message",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Message_senderId_idx_4689c490",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_senderId_idx_4689c490\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_senderId_idx_4689c490"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_senderId_idx_4689c490\"",
+        "sql": "CREATE INDEX \"Message_senderId_idx_4689c490\" ON \"Message\" (\"senderId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_senderId_idx_4689c490\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Message_senderId_idx_4689c490"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ParentLink.ParentLink_childId_idx_df878a0a",
+    "label": "Create index ParentLink_childId_idx_df878a0a on ParentLink",
+    "summary": "Creates index ParentLink_childId_idx_df878a0a on ParentLink",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ParentLink_childId_idx_df878a0a",
+        "table": "ParentLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ParentLink_childId_idx_df878a0a\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ParentLink_childId_idx_df878a0a"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ParentLink_childId_idx_df878a0a\"",
+        "sql": "CREATE INDEX \"ParentLink_childId_idx_df878a0a\" ON \"ParentLink\" (\"childId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ParentLink_childId_idx_df878a0a\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ParentLink_childId_idx_df878a0a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ParentLink.ParentLink_parentId_idx_6a68f597",
+    "label": "Create index ParentLink_parentId_idx_6a68f597 on ParentLink",
+    "summary": "Creates index ParentLink_parentId_idx_6a68f597 on ParentLink",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ParentLink_parentId_idx_6a68f597",
+        "table": "ParentLink"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ParentLink_parentId_idx_6a68f597\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ParentLink_parentId_idx_6a68f597"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ParentLink_parentId_idx_6a68f597\"",
+        "sql": "CREATE INDEX \"ParentLink_parentId_idx_6a68f597\" ON \"ParentLink\" (\"parentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ParentLink_parentId_idx_6a68f597\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ParentLink_parentId_idx_6a68f597"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.QuizAnswer.QuizAnswer_completionId_idx_386e7a86",
+    "label": "Create index QuizAnswer_completionId_idx_386e7a86 on QuizAnswer",
+    "summary": "Creates index QuizAnswer_completionId_idx_386e7a86 on QuizAnswer",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "QuizAnswer_completionId_idx_386e7a86",
+        "table": "QuizAnswer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"QuizAnswer_completionId_idx_386e7a86\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizAnswer_completionId_idx_386e7a86"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"QuizAnswer_completionId_idx_386e7a86\"",
+        "sql": "CREATE INDEX \"QuizAnswer_completionId_idx_386e7a86\" ON \"QuizAnswer\" (\"completionId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"QuizAnswer_completionId_idx_386e7a86\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizAnswer_completionId_idx_386e7a86"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.QuizAnswer.QuizAnswer_optionId_idx_b1d5fce5",
+    "label": "Create index QuizAnswer_optionId_idx_b1d5fce5 on QuizAnswer",
+    "summary": "Creates index QuizAnswer_optionId_idx_b1d5fce5 on QuizAnswer",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "QuizAnswer_optionId_idx_b1d5fce5",
+        "table": "QuizAnswer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"QuizAnswer_optionId_idx_b1d5fce5\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizAnswer_optionId_idx_b1d5fce5"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"QuizAnswer_optionId_idx_b1d5fce5\"",
+        "sql": "CREATE INDEX \"QuizAnswer_optionId_idx_b1d5fce5\" ON \"QuizAnswer\" (\"optionId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"QuizAnswer_optionId_idx_b1d5fce5\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizAnswer_optionId_idx_b1d5fce5"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.QuizAnswer.QuizAnswer_questionId_idx_fdb42076",
+    "label": "Create index QuizAnswer_questionId_idx_fdb42076 on QuizAnswer",
+    "summary": "Creates index QuizAnswer_questionId_idx_fdb42076 on QuizAnswer",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "QuizAnswer_questionId_idx_fdb42076",
+        "table": "QuizAnswer"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"QuizAnswer_questionId_idx_fdb42076\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizAnswer_questionId_idx_fdb42076"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"QuizAnswer_questionId_idx_fdb42076\"",
+        "sql": "CREATE INDEX \"QuizAnswer_questionId_idx_fdb42076\" ON \"QuizAnswer\" (\"questionId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"QuizAnswer_questionId_idx_fdb42076\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizAnswer_questionId_idx_fdb42076"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.QuizOption.QuizOption_questionId_idx_fdb42076",
+    "label": "Create index QuizOption_questionId_idx_fdb42076 on QuizOption",
+    "summary": "Creates index QuizOption_questionId_idx_fdb42076 on QuizOption",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "QuizOption_questionId_idx_fdb42076",
+        "table": "QuizOption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"QuizOption_questionId_idx_fdb42076\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizOption_questionId_idx_fdb42076"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"QuizOption_questionId_idx_fdb42076\"",
+        "sql": "CREATE INDEX \"QuizOption_questionId_idx_fdb42076\" ON \"QuizOption\" (\"questionId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"QuizOption_questionId_idx_fdb42076\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizOption_questionId_idx_fdb42076"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.QuizQuestion.QuizQuestion_assignmentId_idx_8cfb4ac4",
+    "label": "Create index QuizQuestion_assignmentId_idx_8cfb4ac4 on QuizQuestion",
+    "summary": "Creates index QuizQuestion_assignmentId_idx_8cfb4ac4 on QuizQuestion",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "QuizQuestion_assignmentId_idx_8cfb4ac4",
+        "table": "QuizQuestion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"QuizQuestion_assignmentId_idx_8cfb4ac4\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizQuestion_assignmentId_idx_8cfb4ac4"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"QuizQuestion_assignmentId_idx_8cfb4ac4\"",
+        "sql": "CREATE INDEX \"QuizQuestion_assignmentId_idx_8cfb4ac4\" ON \"QuizQuestion\" (\"assignmentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"QuizQuestion_assignmentId_idx_8cfb4ac4\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "QuizQuestion_assignmentId_idx_8cfb4ac4"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RefreshToken.RefreshToken_userId_idx_a489d58a",
+    "label": "Create index RefreshToken_userId_idx_a489d58a on RefreshToken",
+    "summary": "Creates index RefreshToken_userId_idx_a489d58a on RefreshToken",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "RefreshToken_userId_idx_a489d58a",
+        "table": "RefreshToken"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RefreshToken_userId_idx_a489d58a\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "RefreshToken_userId_idx_a489d58a"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RefreshToken_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"RefreshToken_userId_idx_a489d58a\" ON \"RefreshToken\" (\"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RefreshToken_userId_idx_a489d58a\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "RefreshToken_userId_idx_a489d58a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ScheduleHoliday.ScheduleHoliday_classId_idx_0089e5e7",
+    "label": "Create index ScheduleHoliday_classId_idx_0089e5e7 on ScheduleHoliday",
+    "summary": "Creates index ScheduleHoliday_classId_idx_0089e5e7 on ScheduleHoliday",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ScheduleHoliday_classId_idx_0089e5e7",
+        "table": "ScheduleHoliday"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ScheduleHoliday_classId_idx_0089e5e7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleHoliday_classId_idx_0089e5e7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ScheduleHoliday_classId_idx_0089e5e7\"",
+        "sql": "CREATE INDEX \"ScheduleHoliday_classId_idx_0089e5e7\" ON \"ScheduleHoliday\" (\"classId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ScheduleHoliday_classId_idx_0089e5e7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleHoliday_classId_idx_0089e5e7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ScheduleHoliday.ScheduleHoliday_schoolId_date_idx_5cf1f1ac",
+    "label": "Create index ScheduleHoliday_schoolId_date_idx_5cf1f1ac on ScheduleHoliday",
+    "summary": "Creates index ScheduleHoliday_schoolId_date_idx_5cf1f1ac on ScheduleHoliday",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ScheduleHoliday_schoolId_date_idx_5cf1f1ac",
+        "table": "ScheduleHoliday"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ScheduleHoliday_schoolId_date_idx_5cf1f1ac\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleHoliday_schoolId_date_idx_5cf1f1ac"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ScheduleHoliday_schoolId_date_idx_5cf1f1ac\"",
+        "sql": "CREATE INDEX \"ScheduleHoliday_schoolId_date_idx_5cf1f1ac\" ON \"ScheduleHoliday\" (\"schoolId\", \"date\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ScheduleHoliday_schoolId_date_idx_5cf1f1ac\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleHoliday_schoolId_date_idx_5cf1f1ac"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ScheduleHoliday.ScheduleHoliday_schoolId_idx_82b454d7",
+    "label": "Create index ScheduleHoliday_schoolId_idx_82b454d7 on ScheduleHoliday",
+    "summary": "Creates index ScheduleHoliday_schoolId_idx_82b454d7 on ScheduleHoliday",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ScheduleHoliday_schoolId_idx_82b454d7",
+        "table": "ScheduleHoliday"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ScheduleHoliday_schoolId_idx_82b454d7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleHoliday_schoolId_idx_82b454d7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ScheduleHoliday_schoolId_idx_82b454d7\"",
+        "sql": "CREATE INDEX \"ScheduleHoliday_schoolId_idx_82b454d7\" ON \"ScheduleHoliday\" (\"schoolId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ScheduleHoliday_schoolId_idx_82b454d7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleHoliday_schoolId_idx_82b454d7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ScheduleSession.ScheduleSession_classId_idx_0089e5e7",
+    "label": "Create index ScheduleSession_classId_idx_0089e5e7 on ScheduleSession",
+    "summary": "Creates index ScheduleSession_classId_idx_0089e5e7 on ScheduleSession",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ScheduleSession_classId_idx_0089e5e7",
+        "table": "ScheduleSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ScheduleSession_classId_idx_0089e5e7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleSession_classId_idx_0089e5e7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ScheduleSession_classId_idx_0089e5e7\"",
+        "sql": "CREATE INDEX \"ScheduleSession_classId_idx_0089e5e7\" ON \"ScheduleSession\" (\"classId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ScheduleSession_classId_idx_0089e5e7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleSession_classId_idx_0089e5e7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ScheduleSession.ScheduleSession_courseId_idx_12f72d2a",
+    "label": "Create index ScheduleSession_courseId_idx_12f72d2a on ScheduleSession",
+    "summary": "Creates index ScheduleSession_courseId_idx_12f72d2a on ScheduleSession",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ScheduleSession_courseId_idx_12f72d2a",
+        "table": "ScheduleSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ScheduleSession_courseId_idx_12f72d2a\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleSession_courseId_idx_12f72d2a"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ScheduleSession_courseId_idx_12f72d2a\"",
+        "sql": "CREATE INDEX \"ScheduleSession_courseId_idx_12f72d2a\" ON \"ScheduleSession\" (\"courseId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ScheduleSession_courseId_idx_12f72d2a\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleSession_courseId_idx_12f72d2a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ScheduleSession.ScheduleSession_startsAt_idx_5ff0df68",
+    "label": "Create index ScheduleSession_startsAt_idx_5ff0df68 on ScheduleSession",
+    "summary": "Creates index ScheduleSession_startsAt_idx_5ff0df68 on ScheduleSession",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "ScheduleSession_startsAt_idx_5ff0df68",
+        "table": "ScheduleSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ScheduleSession_startsAt_idx_5ff0df68\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleSession_startsAt_idx_5ff0df68"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ScheduleSession_startsAt_idx_5ff0df68\"",
+        "sql": "CREATE INDEX \"ScheduleSession_startsAt_idx_5ff0df68\" ON \"ScheduleSession\" (\"startsAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ScheduleSession_startsAt_idx_5ff0df68\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "ScheduleSession_startsAt_idx_5ff0df68"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.School.School_organizationId_idx_2e17ef41",
+    "label": "Create index School_organizationId_idx_2e17ef41 on School",
+    "summary": "Creates index School_organizationId_idx_2e17ef41 on School",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "School_organizationId_idx_2e17ef41",
+        "table": "School"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"School_organizationId_idx_2e17ef41\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "School_organizationId_idx_2e17ef41"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"School_organizationId_idx_2e17ef41\"",
+        "sql": "CREATE INDEX \"School_organizationId_idx_2e17ef41\" ON \"School\" (\"organizationId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"School_organizationId_idx_2e17ef41\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "School_organizationId_idx_2e17ef41"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Semester.Semester_schoolId_idx_82b454d7",
+    "label": "Create index Semester_schoolId_idx_82b454d7 on Semester",
+    "summary": "Creates index Semester_schoolId_idx_82b454d7 on Semester",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Semester_schoolId_idx_82b454d7",
+        "table": "Semester"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Semester_schoolId_idx_82b454d7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Semester_schoolId_idx_82b454d7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Semester_schoolId_idx_82b454d7\"",
+        "sql": "CREATE INDEX \"Semester_schoolId_idx_82b454d7\" ON \"Semester\" (\"schoolId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Semester_schoolId_idx_82b454d7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Semester_schoolId_idx_82b454d7"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.User.User_schoolId_idx_82b454d7",
+    "label": "Create index User_schoolId_idx_82b454d7 on User",
+    "summary": "Creates index User_schoolId_idx_82b454d7 on User",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "User_schoolId_idx_82b454d7",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"User_schoolId_idx_82b454d7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "User_schoolId_idx_82b454d7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"User_schoolId_idx_82b454d7\"",
+        "sql": "CREATE INDEX \"User_schoolId_idx_82b454d7\" ON \"User\" (\"schoolId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"User_schoolId_idx_82b454d7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "User_schoolId_idx_82b454d7"
+        ]
+      }
+    ]
+  }
+]

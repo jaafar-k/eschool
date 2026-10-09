@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { and } from '@prisma/orm-sqlite/orm-client';
 import {
   AssignmentType,
   AttachmentTargetType,
@@ -12,7 +13,7 @@ import {
   Role,
 } from '../prisma/enums.js';
 import { isAdminRole } from '../common/roles.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type AppDb } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
 import { asIntBool, fromIntBool } from '../prisma/dates.js';
 import { AuthUser } from '../common/decorators.js';
@@ -34,6 +35,7 @@ import {
 } from '../common/teacher-access.js';
 import {
   classIdsForSchool,
+  classIdsForStudent as activeClassIdsForStudent,
   classIdsOwnedByTeacher,
 } from '../prisma/query-helpers.js';
 
@@ -100,12 +102,7 @@ export class HomeworkService {
   }
 
   private async classIdsForStudent(studentId: string) {
-    const enrollments = await this.prisma.orm.Enrollment.where({
-      studentId,
-    })
-      .select('classId')
-      .all();
-    return enrollments.map((e) => e.classId);
+    return activeClassIdsForStudent(this.prisma, studentId);
   }
 
   async create(dto: CreateAssignmentDto, actor: AuthUser) {
@@ -384,11 +381,15 @@ export class HomeworkService {
     }
   }
 
-  private async syncMaxScoreFromQuestions(assignmentId: string) {
-    const agg = await this.prisma.orm.QuizQuestion.where({
+  /** Recalculate Assignment.maxScore from question points (call inside the same tx). */
+  private async syncMaxScoreFromQuestions(
+    assignmentId: string,
+    orm: AppDb['orm'] = this.prisma.orm,
+  ) {
+    const agg = await orm.QuizQuestion.where({
       assignmentId,
     }).aggregate((a) => ({ points: a.sum('points') }));
-    await this.prisma.orm.Assignment.where({ id: assignmentId }).update({
+    await orm.Assignment.where({ id: assignmentId }).update({
       maxScore: agg.points ?? 0,
     });
   }
@@ -430,8 +431,8 @@ export class HomeworkService {
           sortOrder: o.sortOrder ?? i,
         })),
       );
+      await this.syncMaxScoreFromQuestions(assignmentId, tx.orm);
     });
-    await this.syncMaxScoreFromQuestions(assignmentId);
     const question = await this.prisma.orm.QuizQuestion.where({
       id: questionId,
     })
@@ -480,8 +481,8 @@ export class HomeworkService {
           })),
         );
       }
+      await this.syncMaxScoreFromQuestions(existing.assignmentId, tx.orm);
     });
-    await this.syncMaxScoreFromQuestions(existing.assignmentId);
     const question = await this.prisma.orm.QuizQuestion.where({
       id: questionId,
     })
@@ -502,8 +503,10 @@ export class HomeworkService {
     });
     if (!existing) throw new NotFoundException('Question not found');
     await this.assertCanEditAssignment(existing.assignmentId, actor);
-    await this.prisma.orm.QuizQuestion.where({ id: questionId }).delete();
-    await this.syncMaxScoreFromQuestions(existing.assignmentId);
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.QuizQuestion.where({ id: questionId }).delete();
+      await this.syncMaxScoreFromQuestions(existing.assignmentId, tx.orm);
+    });
     return { ok: true };
   }
 
@@ -538,18 +541,20 @@ export class HomeworkService {
       throw new ForbiddenException('Not enrolled');
     }
 
+    const maxRetries = assignment.maxRetries ?? 0;
+    const maxAttempts = maxRetries + 1;
+
+    // Fast-fail before scoring; authoritative check runs inside the transaction
     const existing = await this.prisma.orm.AssignmentCompletion.where({
       assignmentId,
       studentId,
     }).first();
-    const maxRetries = assignment.maxRetries ?? 0;
-    const maxAttempts = maxRetries + 1;
-    const usedAttempts = existing?.attemptCount ?? 0;
+    const usedAttemptsEarly = existing?.attemptCount ?? 0;
     if (
       existing &&
       fromIntBool(existing.done) &&
       existing.gradedAt &&
-      usedAttempts >= maxAttempts
+      usedAttemptsEarly >= maxAttempts
     ) {
       throw new BadRequestException(
         maxRetries === 0
@@ -588,50 +593,69 @@ export class HomeworkService {
     const maxScore =
       assignment.maxScore ??
       assignment.questions.reduce((s, q) => s + q.points, 0);
-    const nextAttempt = usedAttempts + 1;
 
-    const completion = await this.prisma.transaction(async (tx) => {
-      const c = await tx.orm.AssignmentCompletion.where({
-        assignmentId,
-        studentId,
-      }).upsert({
-        create: {
-          id: newId(),
+    const { completion, nextAttempt } = await this.prisma.transaction(
+      async (tx) => {
+        const current = await tx.orm.AssignmentCompletion.where({
           assignmentId,
           studentId,
-          done: asIntBool(true),
-          submittedAt: now,
-          score: total,
-          gradedAt: now,
-          feedback: null,
-          attemptCount: 1,
-        },
-        update: {
-          done: asIntBool(true),
-          submittedAt: now,
-          score: total,
-          gradedAt: now,
-          attemptCount: nextAttempt,
-        },
-      });
-      await tx.orm.QuizAnswer.where({ completionId: c.id }).delete();
-      await tx.orm.QuizAnswer.createAll(
-        answerRows.map((r) => ({
-          id: newId(),
-          completionId: c.id,
-          questionId: r.questionId,
-          optionId: r.optionId,
-          isCorrect: asIntBool(r.isCorrect),
-          pointsAwarded: r.pointsAwarded,
-        })),
-      );
-      if (assignment.maxScore == null) {
-        await tx.orm.Assignment.where({ id: assignmentId }).update({
-          maxScore,
+        }).first();
+        const usedAttempts = current?.attemptCount ?? 0;
+        if (
+          current &&
+          fromIntBool(current.done) &&
+          current.gradedAt &&
+          usedAttempts >= maxAttempts
+        ) {
+          throw new BadRequestException(
+            maxRetries === 0
+              ? 'Quiz already submitted'
+              : 'No quiz retries remaining',
+          );
+        }
+        const attempt = usedAttempts + 1;
+        const c = await tx.orm.AssignmentCompletion.where({
+          assignmentId,
+          studentId,
+        }).upsert({
+          create: {
+            id: newId(),
+            assignmentId,
+            studentId,
+            done: asIntBool(true),
+            submittedAt: now,
+            score: total,
+            gradedAt: now,
+            feedback: null,
+            attemptCount: 1,
+          },
+          update: {
+            done: asIntBool(true),
+            submittedAt: now,
+            score: total,
+            gradedAt: now,
+            attemptCount: attempt,
+          },
         });
-      }
-      return c;
-    });
+        await tx.orm.QuizAnswer.where({ completionId: c.id }).delete();
+        await tx.orm.QuizAnswer.createAll(
+          answerRows.map((r) => ({
+            id: newId(),
+            completionId: c.id,
+            questionId: r.questionId,
+            optionId: r.optionId,
+            isCorrect: asIntBool(r.isCorrect),
+            pointsAwarded: r.pointsAwarded,
+          })),
+        );
+        if (assignment.maxScore == null) {
+          await tx.orm.Assignment.where({ id: assignmentId }).update({
+            maxScore,
+          });
+        }
+        return { completion: c, nextAttempt: attempt };
+      },
+    );
 
     return {
       completion: {
@@ -695,13 +719,16 @@ export class HomeworkService {
     const step = await this.prisma.orm.AssignmentStep.first({ id: stepId });
     if (!step) throw new NotFoundException('Step not found');
     await this.assertCanEditAssignment(step.assignmentId, actor);
-    await this.prisma.orm.Attachment.where({
-      targetType: AttachmentTargetType.STEP,
-      targetId: stepId,
-    })
-      .where((a) => a.deletedAt.isNull())
-      .update({ deletedAt: new Date() });
-    await this.prisma.orm.AssignmentStep.where({ id: stepId }).delete();
+    const now = new Date();
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.Attachment.where({
+        targetType: AttachmentTargetType.STEP,
+        targetId: stepId,
+      })
+        .where((a) => a.deletedAt.isNull())
+        .update({ deletedAt: now });
+      await tx.orm.AssignmentStep.where({ id: stepId }).delete();
+    });
     return { ok: true };
   }
 
@@ -847,6 +874,7 @@ export class HomeworkService {
     if (query.courseId) {
       const course = await this.prisma.orm.Course.where({ id: query.courseId })
         .where((c) => c.classId.in(schoolClassIds))
+        .where((c) => c.deletedAt.isNull())
         .first();
       if (course) {
         q = q.where({ classId: course.classId, subject: course.name });
@@ -859,6 +887,23 @@ export class HomeworkService {
     } else if (query.upcoming === 'true' || query.upcoming === '1') {
       const today = this.dayBounds(new Date()).start;
       q = q.where((a) => a.dueAt.gte(today));
+    }
+
+    // Apply completion status in the query (before limit) so pages are complete
+    if (studentId && query.status === 'done') {
+      const sid = studentId;
+      q = q.where((a) =>
+        a.completions.some((c) =>
+          and(c.studentId.eq(sid), c.done.eq(asIntBool(true))),
+        ),
+      );
+    } else if (studentId && query.status === 'undone') {
+      const sid = studentId;
+      q = q.where((a) =>
+        a.completions.none((c) =>
+          and(c.studentId.eq(sid), c.done.eq(asIntBool(true))),
+        ),
+      );
     }
 
     let listQ = q
@@ -883,7 +928,7 @@ export class HomeworkService {
       .limit(200)
       .all();
 
-    let mapped = assignments.map((a) => {
+    return assignments.map((a) => {
       const { completions, ...rest } = a as typeof a & {
         completions?: { done: number }[];
       };
@@ -892,14 +937,6 @@ export class HomeworkService {
         done: fromIntBool(completions?.[0]?.done) ?? false,
       };
     });
-
-    if (studentId && query.status === 'done') {
-      mapped = mapped.filter((a) => a.done);
-    } else if (studentId && query.status === 'undone') {
-      mapped = mapped.filter((a) => !a.done);
-    }
-
-    return mapped;
   }
 
   async focus(query: FocusQueryDto, actor: AuthUser) {

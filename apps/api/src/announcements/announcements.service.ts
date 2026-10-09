@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import { Role } from '../prisma/enums.js';
 import { isAdminRole } from '../common/roles.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -63,7 +63,9 @@ export class AnnouncementsService {
       q = q.where((c) =>
         or(
           c.teacherId.eq(actor.id),
-          c.courses.some((course) => course.teacherId.eq(actor.id)),
+          c.courses.some((course) =>
+            and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+          ),
         ),
       );
     }

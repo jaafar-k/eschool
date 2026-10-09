@@ -7,6 +7,10 @@ vi.mock('../prisma/query-helpers.js', () => ({
     'class-enrolled',
     'class-mine',
   ]),
+  classIdsForStudent: vi.fn(async (_prisma: unknown, studentId: string) => {
+    void studentId;
+    return ['class-enrolled', 'class-mine', 'class-1'];
+  }),
   classIdsOwnedByTeacher: vi.fn(async () => ['class-1', 'class-owned']),
 }));
 
@@ -120,6 +124,9 @@ describe('CoursesService create teacher ownership (H5)', () => {
       orm: {
         ClassRoom: ormModel({ first }),
         Course: ormModel({ create }),
+        User: ormModel({
+          first: vi.fn().mockResolvedValue({ id: 'teacher-9' }),
+        }),
       },
     };
     const service = new CoursesService(prisma as never);
@@ -155,12 +162,10 @@ describe('CoursesService list/getOne scoping', () => {
   };
 
   it('lists only courses on enrolled classes for students', async () => {
-    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-enrolled' }]);
     const courseAll = vi.fn().mockResolvedValue([]);
     const assignmentAll = vi.fn().mockResolvedValue([]);
     const prisma = {
       orm: {
-        Enrollment: ormModel({ all: enrollAll }),
         Course: ormModel({ all: courseAll }),
         Assignment: ormModel({ all: assignmentAll }),
       },
@@ -169,7 +174,6 @@ describe('CoursesService list/getOne scoping', () => {
 
     await service.list({}, student);
 
-    expect(enrollAll).toHaveBeenCalled();
     expect(courseAll).toHaveBeenCalled();
   });
 
@@ -232,11 +236,9 @@ describe('CoursesService list/getOne scoping', () => {
       name: 'Math',
       teacherId: 't1',
     });
-    const enrollAll = vi.fn().mockResolvedValue([{ classId: 'class-mine' }]);
     const prisma = {
       orm: {
         Course: ormModel({ first: courseFirst }),
-        Enrollment: ormModel({ all: enrollAll }),
       },
     };
     const service = new CoursesService(prisma as never);

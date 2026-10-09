@@ -96,6 +96,16 @@ export class GradesService {
       }
     }
 
+    const student = await this.prisma.orm.User.where({
+      id: dto.studentId,
+      schoolId: actor.schoolId,
+      role: Role.STUDENT,
+    })
+      .where((u) => u.deletedAt.isNull())
+      .select('id')
+      .first();
+    if (!student) throw new ForbiddenException('Student not found');
+
     const enrolled = await this.prisma.orm.Enrollment.where({
       classId: dto.classId,
       studentId: dto.studentId,
@@ -691,6 +701,21 @@ export class GradesService {
           result.errors.push({ row: rowNum, message: 'score must be a number' });
           continue;
         }
+        if (score < 0 || score > 100) {
+          result.errors.push({
+            row: rowNum,
+            message: 'score must be between 0 and 100',
+          });
+          continue;
+        }
+      }
+
+      if (datedAt && Number.isNaN(new Date(datedAt).getTime())) {
+        result.errors.push({
+          row: rowNum,
+          message: 'datedAt must be a valid date',
+        });
+        continue;
       }
 
       pending.push({

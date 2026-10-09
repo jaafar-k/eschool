@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { or } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import { CommentTargetType, Role } from '../prisma/enums.js';
 import { isAdminRole } from '../common/roles.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -61,6 +61,7 @@ export class CommentsService {
     return q
       .include('author', (a) => a.select(...authorFields))
       .orderBy((c) => c.createdAt.asc())
+      .limit(200)
       .all();
   }
 
@@ -205,23 +206,23 @@ export class CommentsService {
       .limit(take)
       .all();
 
-    const enriched = await Promise.all(
-      rows.map(async (row) => {
-        const targetLabel = await this.resolveTargetLabel(
-          row.targetType as CommentTargetType,
-          row.targetId,
-        );
-        const blockedHits = findBlockedWords(row.body);
-        return {
-          ...row,
-          targetLabel,
-          blockedHits,
-          hasBlockedLanguage: blockedHits.length > 0,
-        };
-      }),
+    const labelByKey = await this.resolveTargetLabelsBatch(
+      rows.map((r) => ({
+        targetType: r.targetType as CommentTargetType,
+        targetId: r.targetId,
+      })),
     );
 
-    return enriched;
+    return rows.map((row) => {
+      const key = `${row.targetType}:${row.targetId}`;
+      const blockedHits = findBlockedWords(row.body);
+      return {
+        ...row,
+        targetLabel: labelByKey.get(key) ?? row.targetId,
+        blockedHits,
+        hasBlockedLanguage: blockedHits.length > 0,
+      };
+    });
   }
 
   blockedWordsCatalog() {
@@ -242,19 +243,48 @@ export class CommentsService {
     if (!author) throw new NotFoundException('Comment not found');
   }
 
-  private async resolveTargetLabel(
-    targetType: CommentTargetType,
-    targetId: string,
-  ): Promise<string> {
-    if (targetType === CommentTargetType.ASSIGNMENT) {
-      const a = await this.prisma.orm.Assignment.where({ id: targetId })
-        .select('title', 'subject')
-        .first();
-      if (!a) return targetId;
-      return a.subject ? `${a.title} (${a.subject})` : a.title;
+  /** Batch-resolve target labels to avoid N+1 on moderation lists. */
+  private async resolveTargetLabelsBatch(
+    targets: { targetType: CommentTargetType; targetId: string }[],
+  ): Promise<Map<string, string>> {
+    const labels = new Map<string, string>();
+    const assignmentIds = [
+      ...new Set(
+        targets
+          .filter((t) => t.targetType === CommentTargetType.ASSIGNMENT)
+          .map((t) => t.targetId),
+      ),
+    ];
+    const lessonIds = [
+      ...new Set(
+        targets
+          .filter((t) => t.targetType === CommentTargetType.LESSON)
+          .map((t) => t.targetId),
+      ),
+    ];
+    const chapterIds = [
+      ...new Set(
+        targets
+          .filter((t) => t.targetType === CommentTargetType.CHAPTER)
+          .map((t) => t.targetId),
+      ),
+    ];
+
+    if (assignmentIds.length) {
+      const rows = await this.prisma.orm.Assignment.where((a) =>
+        a.id.in(assignmentIds),
+      )
+        .select('id', 'title', 'subject')
+        .all();
+      for (const a of rows) {
+        labels.set(
+          `${CommentTargetType.ASSIGNMENT}:${a.id}`,
+          a.subject ? `${a.title} (${a.subject})` : a.title,
+        );
+      }
     }
-    if (targetType === CommentTargetType.LESSON) {
-      const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
+    if (lessonIds.length) {
+      const rows = await this.prisma.orm.Lesson.where((l) => l.id.in(lessonIds))
         .include('chapter', (ch) =>
           ch
             .select('title')
@@ -262,24 +292,37 @@ export class CommentsService {
               cl.include('course', (c) => c.select('name')),
             ),
         )
-        .select('title')
-        .first();
-      if (!lesson) return targetId;
-      const courseName = lesson.chapter?.courseLinks?.[0]?.course?.name ?? '?';
-      return `${courseName} · ${lesson.chapter?.title ?? '?'} · ${lesson.title}`;
+        .select('id', 'title')
+        .all();
+      for (const lesson of rows) {
+        labels.set(
+          `${CommentTargetType.LESSON}:${lesson.id}`,
+          `${lesson.chapter?.courseLinks?.[0]?.course?.name ?? '?'} · ${lesson.chapter?.title ?? '?'} · ${lesson.title}`,
+        );
+      }
     }
-    if (targetType === CommentTargetType.CHAPTER) {
-      const ch = await this.prisma.orm.Chapter.where({ id: targetId })
+    if (chapterIds.length) {
+      const rows = await this.prisma.orm.Chapter.where((c) =>
+        c.id.in(chapterIds),
+      )
         .include('courseLinks', (cl) =>
           cl.include('course', (c) => c.select('name')),
         )
-        .select('title')
-        .first();
-      if (!ch) return targetId;
-      const courseName = ch.courseLinks?.[0]?.course?.name ?? '?';
-      return `${courseName} · ${ch.title}`;
+        .select('id', 'title')
+        .all();
+      for (const ch of rows) {
+        labels.set(
+          `${CommentTargetType.CHAPTER}:${ch.id}`,
+          `${ch.courseLinks?.[0]?.course?.name ?? '?'} · ${ch.title}`,
+        );
+      }
     }
-    return targetId;
+
+    for (const t of targets) {
+      const key = `${t.targetType}:${t.targetId}`;
+      if (!labels.has(key)) labels.set(key, t.targetId);
+    }
+    return labels;
   }
 
   /** Grant access if ANY classId behind the target matches (shared-chapter aware). */
@@ -295,6 +338,7 @@ export class CommentsService {
       c.id.in(classIds),
     )
       .where({ schoolId: actor.schoolId })
+      .where((c) => c.deletedAt.isNull())
       .first();
     if (!anyInSchool) throw new NotFoundException('Target not found');
 
@@ -305,10 +349,13 @@ export class CommentsService {
         c.id.in(classIds),
       )
         .where({ schoolId: actor.schoolId })
+        .where((c) => c.deletedAt.isNull())
         .where((c) =>
           or(
             c.teacherId.eq(actor.id),
-            c.courses.some((course) => course.teacherId.eq(actor.id)),
+            c.courses.some((course) =>
+              and(course.teacherId.eq(actor.id), course.deletedAt.isNull()),
+            ),
           ),
         )
         .first();
@@ -356,35 +403,51 @@ export class CommentsService {
     if (targetType === CommentTargetType.LESSON) {
       const lesson = await this.prisma.orm.Lesson.where({ id: targetId })
         .include('chapter', (ch) =>
-          ch.include('courseLinks', (cl) => cl.include('course')),
+          ch.include('courseLinks', (cl) =>
+            cl.include('course', (c) => c.include('class')),
+          ),
         )
         .first();
       const links = lesson?.chapter?.courseLinks ?? [];
       return [
         ...new Set(
           links
-            .map((l) => l.course?.classId)
-            .filter((x): x is string => !!x),
+            .filter(
+              (l) =>
+                l.course &&
+                !l.course.deletedAt &&
+                !l.course.class?.deletedAt,
+            )
+            .map((l) => l.course!.classId),
         ),
       ];
     }
     if (targetType === CommentTargetType.CHAPTER) {
       const ch = await this.prisma.orm.Chapter.where({ id: targetId })
-        .include('courseLinks', (cl) => cl.include('course'))
+        .include('courseLinks', (cl) =>
+          cl.include('course', (c) => c.include('class')),
+        )
         .first();
       const links = ch?.courseLinks ?? [];
       return [
         ...new Set(
           links
-            .map((l) => l.course?.classId)
-            .filter((x): x is string => !!x),
+            .filter(
+              (l) =>
+                l.course &&
+                !l.course.deletedAt &&
+                !l.course.class?.deletedAt,
+            )
+            .map((l) => l.course!.classId),
         ),
       ];
     }
     if (targetType === CommentTargetType.ASSIGNMENT) {
       const a = await this.prisma.orm.Assignment.where({
         id: targetId,
-      }).first();
+      })
+        .where((asg) => asg.deletedAt.isNull())
+        .first();
       return a ? [a.classId] : [];
     }
     return [];

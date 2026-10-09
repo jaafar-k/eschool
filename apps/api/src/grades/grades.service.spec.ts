@@ -71,11 +71,13 @@ describe('GradesService create authorization', () => {
       id: 'class-1',
       courses: [{ teacherId: 'teacher-1' }],
     });
+    const studentFirst = vi.fn().mockResolvedValue({ id: 'stu-other' });
     const enrollFirst = vi.fn().mockResolvedValue(null);
     const create = vi.fn();
     const prisma = {
       orm: {
         ClassRoom: ormModel({ first: classFirst }),
+        User: ormModel({ first: studentFirst }),
         Enrollment: ormModel({ first: enrollFirst }),
         GradeEntry: ormModel({ create }),
       },
@@ -143,6 +145,7 @@ describe('GradesService create authorization', () => {
       id: 'class-1',
       courses: [{ teacherId: 'teacher-1' }],
     });
+    const studentFirst = vi.fn().mockResolvedValue({ id: 'stu-1' });
     const enrollFirst = vi.fn().mockResolvedValue({
       classId: 'class-1',
       studentId: 'stu-1',
@@ -152,6 +155,7 @@ describe('GradesService create authorization', () => {
     const prisma = {
       orm: {
         ClassRoom: ormModel({ first: classFirst }),
+        User: ormModel({ first: studentFirst }),
         Enrollment: ormModel({ first: enrollFirst }),
         GradeEntry: ormModel({ create, first: gradeFirst }),
       },
