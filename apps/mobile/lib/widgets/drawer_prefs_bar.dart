@@ -30,7 +30,7 @@ class DrawerPrefsBar extends StatelessWidget {
             icon: const Icon(Icons.logout, size: 20),
             label: Text(l10n.signOut),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.coral,
+              foregroundColor: AppColors.danger,
               visualDensity: VisualDensity.compact,
             ),
           ),
@@ -82,7 +82,7 @@ class _LocaleIconButton extends StatelessWidget {
                     ),
                     Expanded(child: Text(lang.label)),
                     if (localeController.locale.languageCode == lang.code)
-                      Icon(Icons.check_rounded, size: 18, color: primary),
+                      Icon(Icons.check_rounded, size: 18, color: brandFg(primary)),
                   ],
                 ),
               ),

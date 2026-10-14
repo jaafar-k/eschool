@@ -73,8 +73,8 @@ changes:
         - '\b(CodecDescriptorImpl|PostgresCodecDescriptor|SqliteCodecDescriptor)\b'
   - id: a-pack-registers-its-data-types
     summary: |
-      A pack registers its data types through `dataTypes` on its component metadata — a sibling of
-      `types`, not a member of it — as an array of `dataType(...)` declarations.
+      A pack registers its data types through `dataTypes` on its component metadata - a sibling of
+      `types`, not a member of it - as an array of `dataType(...)` declarations.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -246,7 +246,7 @@ changes:
         - '"version": "8.0.0-rc.11"'
 ---
 
-# 8.0.0-rc.11 → 8.0.0-rc.12 — Extension author upgrade instructions
+# 8.0.0-rc.11 → 8.0.0-rc.12 - Extension author upgrade instructions
 
 ## `define-config-becomes-define-prisma-config`
 
@@ -262,7 +262,7 @@ import { definePrismaConfig } from '@prisma/cli-engine';
 export default definePrismaConfig({ ... });
 ```
 
-`definePrismaConfig` has been the engine's name for the marker since `@prisma/cli-engine@0.2.0`. `defineConfig` was a deprecated alias, and `@prisma/cli-engine@0.6.1` removes it, so this rename is required before the engine pin moves (`engine-pin-moves-to-0-6-1`, next). Leave any `defineConfig` imported from a product package (for example `@prisma/orm-postgres/config`) untouched — those helpers keep their name. The engine function's behaviour is identical; only the name changes.
+`definePrismaConfig` has been the engine's name for the marker since `@prisma/cli-engine@0.2.0`. `defineConfig` was a deprecated alias, and `@prisma/cli-engine@0.6.1` removes it, so this rename is required before the engine pin moves (`engine-pin-moves-to-0-6-1`, next). Leave any `defineConfig` imported from a product package (for example `@prisma/orm-postgres/config`) untouched - those helpers keep their name. The engine function's behaviour is identical; only the name changes.
 
 ## `engine-pin-moves-to-0-6-1`
 
@@ -461,7 +461,7 @@ Assembly refuses a cast whose source type no contract source can write, with `CO
 
 A data type names one **canonical form**: the single JSON shape `contract.json` stores for its values. `pg/int8` stores digit text, `pg/int4` a JSON number, `pg/jsonb` the document. Every codec of a type stores and reads exactly that form.
 
-So `decodeJson` takes that form and nothing else, and `encodeJson` produces it. Remove every branch a codec had for a shape it does not itself write — the cast has already produced the canonical form by the time the codec is called:
+So `decodeJson` takes that form and nothing else, and `encodeJson` produces it. Remove every branch a codec had for a shape it does not itself write - the cast has already produced the canonical form by the time the codec is called:
 
 ```diff
  decodeJson(json: JsonValue): number {
@@ -503,9 +503,9 @@ export function postgresDataTypeEntries(): Readonly<Record<string, AuthoringData
 
 There are four written forms:
 
-- `{ kind: 'tag', tag, parse }` — a qualified name followed by a body in any of PSL's quote styles. A target may register an unprefixed tag; every other pack prefixes, as `postgis.geometry` does.
-- `{ kind: 'plain', syntax: 'string', parse }` and `{ kind: 'plain', syntax: 'boolean', parse }` — a quoted string, and `true`/`false`.
-- `{ kind: 'plain', syntax: 'number', types, classify }` — a written number. This is the one form that yields several types, so instead of `parse` it carries a classifier that picks the type from the digits and returns the canonical form with it, plus `types`, every type the classifier can return. Naming `types` is how assembly knows those types can be written.
+- `{ kind: 'tag', tag, parse }` - a qualified name followed by a body in any of PSL's quote styles. A target may register an unprefixed tag; every other pack prefixes, as `postgis.geometry` does.
+- `{ kind: 'plain', syntax: 'string', parse }` and `{ kind: 'plain', syntax: 'boolean', parse }` - a quoted string, and `true`/`false`.
+- `{ kind: 'plain', syntax: 'number', types, classify }` - a written number. This is the one form that yields several types, so instead of `parse` it carries a classifier that picks the type from the digits and returns the canonical form with it, plus `types`, every type the classifier can return. Naming `types` is how assembly knows those types can be written.
 
 ```ts
 const classifyPostgresNumber = createNumberClassifier({
@@ -544,10 +544,10 @@ Assembly refuses two entries claiming one tag or one plain form with `CONTRACT.D
 
 `mapDefault` (`@internal/family-sql/psl-infer`) classifies the stored value with the same rules a written value uses, confirms the column's type takes it, prints it with the classified type's authoring entry, and reads the text straight back. `DefaultMappingOptions` lost `literalTypes` and gained:
 
-- `dataTypeEntries` — the stack's authoring entries, keyed by data type id;
-- `dataTypes` — a `DataTypeLookup` over the stack's types, whose casts say what each one takes;
-- `columnDataType` — the data type of this column's codec;
-- `list` — whether the column is a list, whose elements each carry the column's own type. A written list on a column that is not a list goes through that type's `listCast` instead.
+- `dataTypeEntries` - the stack's authoring entries, keyed by data type id;
+- `dataTypes` - a `DataTypeLookup` over the stack's types, whose casts say what each one takes;
+- `columnDataType` - the data type of this column's codec;
+- `list` - whether the column is a list, whose elements each carry the column's own type. A written list on a column that is not a list goes through that type's `listCast` instead.
 
 A target builds the first two once:
 
@@ -630,7 +630,7 @@ export const postgresSqlTextDescriptor = postgresCodec(sqlTextDescriptor, {
 });
 ```
 
-`dataType` is required in the adapter's options, so a target cannot adapt a template without deciding which of its types the codec represents. Every other descriptor — one written for a single target — extends `CodecDescriptorImpl` (or a target's subclass of it, such as `PostgresCodecDescriptor`) and declares `dataType` directly.
+`dataType` is required in the adapter's options, so a target cannot adapt a template without deciding which of its types the codec represents. Every other descriptor - one written for a single target - extends `CodecDescriptorImpl` (or a target's subclass of it, such as `PostgresCodecDescriptor`) and declares `dataType` directly.
 
 ## `codec-without-params-has-no-params-schema`
 
@@ -840,7 +840,7 @@ The `@prisma/orm-extension-supabase` contract is now exactly what `contract:gene
 
 Five things changed in the contract.
 
-**43 check constraints are now declared.** Every `CHECK` that the pack's reference Supabase build declares on an `auth` or `storage` table — for example `users_email_change_confirm_status_check` and `one_time_tokens_token_hash_check` — is now part of the contract. The reference build is supabase/postgres 17.6.1.106 with gotrue 2.188.1 and storage-api 1.54.1. On a database at or near that version the constraints are already present, so `prisma db verify` passes without a schema change. This is the one item that can newly fail for you: the checks used to be a tolerated live extra and are now a declared shape, so if your Supabase build's constraint set differs, verify reports the missing ones. You cannot repair that with a migration, because Prisma emits no DDL against an externally controlled table; report the difference so the pack's reference fixture can be refreshed.
+**43 check constraints are now declared.** Every `CHECK` that the pack's reference Supabase build declares on an `auth` or `storage` table - for example `users_email_change_confirm_status_check` and `one_time_tokens_token_hash_check` - is now part of the contract. The reference build is supabase/postgres 17.6.1.106 with gotrue 2.188.1 and storage-api 1.54.1. On a database at or near that version the constraints are already present, so `prisma db verify` passes without a schema change. This is the one item that can newly fail for you: the checks used to be a tolerated live extra and are now a declared shape, so if your Supabase build's constraint set differs, verify reports the missing ones. You cannot repair that with a migration, because Prisma emits no DDL against an externally controlled table; report the difference so the pack's reference fixture can be refreshed.
 
 **Six native-enum column defaults are declared as member literals.** `auth.oauth_clients.client_type`, `auth.oauth_authorizations.response_type`, `auth.oauth_authorizations.status`, and the `type` column of `storage.buckets`, `storage.buckets_analytics` and `storage.buckets_vectors` previously carried the raw cast expression as their default, for example `{ "kind": "function", "expression": "'STANDARD'::storage.buckettype" }`. They now carry the enum member itself: `{ "kind": "literal", "value": "STANDARD" }`. This is the same live default read a more precise way, so the live databases need no change; if you read a column's declared default out of the contract, expect a literal rather than an expression.
 

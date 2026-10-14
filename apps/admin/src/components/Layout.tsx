@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   LayoutDashboard,
@@ -18,13 +18,17 @@ import {
   MessagesSquare,
   Building2,
   LogOut,
+  Menu,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { useBranding } from '../branding';
 import { api, type School as SchoolType } from '../lib/api';
+import { BranchSwitcher } from './BranchSwitcher';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
+import { ToastHost } from './ToastHost';
 
 const navIcons: Record<string, LucideIcon> = {
   '/': LayoutDashboard,
@@ -44,15 +48,29 @@ const navIcons: Record<string, LucideIcon> = {
   '/branding': Palette,
 };
 
+/** Matches CSS: persistent sidebar from this width up */
+const DESKTOP_NAV_MQ = '(min-width: 1024px)';
+
 type NavItem = { to: string; label: string; end?: boolean };
 
 export function Layout() {
   const { user, logout, setUserFromSwitch } = useAuth();
   const { school, refresh } = useBranding();
   const { t } = useTranslation();
+  const location = useLocation();
   const isOrgAdmin = user?.role === 'ORG_ADMIN';
   const [branches, setBranches] = useState<SchoolType[]>([]);
   const [switching, setSwitching] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [desktopNav, setDesktopNav] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia(DESKTOP_NAV_MQ).matches,
+  );
+  const navId = useId();
+  const drawerMode = !desktopNav;
+
+  const closeNav = useCallback(() => setNavOpen(false), []);
 
   const loadBranches = useCallback(async () => {
     if (!user) return;
@@ -67,6 +85,37 @@ export function Layout() {
   useEffect(() => {
     void loadBranches();
   }, [loadBranches, user?.schoolId]);
+
+  // Close drawer on navigation
+  useEffect(() => {
+    setNavOpen(false);
+  }, [location.pathname]);
+
+  // Track desktop breakpoint; close drawer when crossing up
+  useEffect(() => {
+    const mq = window.matchMedia(DESKTOP_NAV_MQ);
+    const onMq = () => {
+      setDesktopNav(mq.matches);
+      if (mq.matches) setNavOpen(false);
+    };
+    onMq();
+    mq.addEventListener('change', onMq);
+    return () => mq.removeEventListener('change', onMq);
+  }, []);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeNav();
+    };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [navOpen, closeNav]);
 
   async function onBranchChange(schoolId: string) {
     if (!isOrgAdmin || !schoolId || schoolId === user?.schoolId) return;
@@ -125,8 +174,56 @@ export function Layout() {
     (school?.organization?.name ? t('nav.branch') : null);
 
   return (
-    <div className="eschool-app es-shell">
-      <aside className="eschool-sidebar es-sidebar">
+    <div
+      className={`eschool-app es-shell${navOpen ? ' is-nav-open' : ''}`}
+    >
+      <header className="es-mobile-bar">
+        <button
+          type="button"
+          className="es-nav-toggle"
+          aria-expanded={navOpen}
+          aria-controls={navId}
+          aria-label={navOpen ? t('nav.closeMenu') : t('nav.openMenu')}
+          onClick={() => setNavOpen((o) => !o)}
+        >
+          {navOpen ? <X size={20} strokeWidth={2} /> : <Menu size={20} strokeWidth={2} />}
+        </button>
+        <div className="es-mobile-bar-brand min-w-0">
+          {school?.logoUrl ? (
+            <img
+              src={school.logoUrl}
+              alt=""
+              className="h-7 w-7 shrink-0 rounded-[var(--radius-sm)] object-cover bg-[var(--soft-bg)]"
+            />
+          ) : null}
+          <div className="min-w-0">
+            <div className="text-[0.875rem] font-semibold tracking-tight truncate text-[var(--page-fg)]">
+              {school?.name || 'eSchool'}
+            </div>
+            {branchLabel ? (
+              <div className="text-[0.6875rem] es-muted truncate">{branchLabel}</div>
+            ) : null}
+          </div>
+        </div>
+        <div className="es-mobile-bar-tools">
+          <LanguageSwitcher variant="icon" />
+          <ThemeSwitcher variant="icon" />
+        </div>
+      </header>
+
+      <div
+        className="es-nav-backdrop"
+        aria-hidden={!navOpen}
+        onClick={closeNav}
+      />
+
+      <aside
+        id={navId}
+        className="eschool-sidebar es-sidebar"
+        aria-label={t('nav.adminPanel')}
+        aria-hidden={drawerMode && !navOpen ? true : undefined}
+        inert={drawerMode && !navOpen ? true : undefined}
+      >
         <div className="eschool-topbar es-sidebar-brand">
           <div className="es-sidebar-brand-bar" aria-hidden />
           {school?.logoUrl ? (
@@ -146,26 +243,24 @@ export function Layout() {
                 : t('nav.adminPanel')}
             </div>
           </div>
+          <button
+            type="button"
+            className="es-nav-toggle es-nav-toggle--sidebar ms-auto"
+            aria-label={t('nav.closeMenu')}
+            onClick={closeNav}
+          >
+            <X size={18} strokeWidth={2} />
+          </button>
         </div>
 
         {isOrgAdmin && branches.length > 0 ? (
           <div className="px-3 pt-3 pb-1">
-            <label className="block">
-              <span className="es-nav-group-label px-0">{t('nav.activeBranch')}</span>
-              <select
-                className="mt-1 w-full es-input text-xs py-1.5"
-                value={user?.schoolId ?? ''}
-                disabled={switching}
-                onChange={(e) => void onBranchChange(e.target.value)}
-                aria-label={t('nav.activeBranch')}
-              >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.area ? `${b.area} — ${b.name}` : b.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <BranchSwitcher
+              branches={branches}
+              value={user?.schoolId ?? ''}
+              disabled={switching}
+              onChange={(id) => void onBranchChange(id)}
+            />
           </div>
         ) : null}
 
@@ -195,11 +290,7 @@ export function Layout() {
           ))}
         </nav>
 
-        <div className="p-3 border-t border-[var(--line)] space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <LanguageSwitcher />
-            <ThemeSwitcher />
-          </div>
+        <div className="es-sidebar-footer p-3 border-t border-[var(--line)] space-y-3">
           <div className="text-[0.8125rem] font-medium truncate text-[var(--page-fg)]">
             {user?.firstName} {user?.lastName}
             {user?.role === 'ORG_ADMIN' ? (
@@ -208,19 +299,26 @@ export function Layout() {
               </span>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={logout}
-            className="inline-flex items-center gap-1.5 text-xs es-muted hover:text-[var(--page-fg)]"
-          >
-            <LogOut size={13} />
-            {t('nav.signOut')}
-          </button>
+          <div className="flex items-center gap-1">
+            <div className="es-sidebar-chrome-tools flex items-center gap-1">
+              <LanguageSwitcher variant="icon" />
+              <ThemeSwitcher variant="icon" />
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              className="es-sign-out ms-auto"
+            >
+              <LogOut size={13} />
+              {t('nav.signOut')}
+            </button>
+          </div>
         </div>
       </aside>
       <main className="es-main">
         <Outlet />
       </main>
+      <ToastHost />
     </div>
   );
 }

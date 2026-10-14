@@ -15,10 +15,8 @@ import {
   ModerationQueryDto,
   UpdateCommentDto,
 } from './dto.js';
-import {
-  blockedWordsByLang,
-  findBlockedWords,
-} from './blocked-words.js';
+import { findBlockedWords } from './blocked-words.js';
+import { BlockedWordsService } from '../common/blocked-words.service.js';
 
 const authorFields = ['id', 'firstName', 'lastName', 'role', 'email'] as const;
 
@@ -28,10 +26,14 @@ function likeContains(q: string) {
 
 @Injectable()
 export class CommentsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private blockedWords: BlockedWordsService,
+  ) {}
 
-  private assertCleanBody(body: string) {
-    const hits = findBlockedWords(body);
+  private async assertCleanBody(body: string, schoolId: string) {
+    const dict = await this.blockedWords.flatDictionary(schoolId);
+    const hits = findBlockedWords(body, dict);
     if (hits.length === 0) return;
     throw new BadRequestException({
       message: `Comment blocked: inappropriate language detected`,
@@ -67,7 +69,7 @@ export class CommentsService {
 
   async create(dto: CreateCommentDto, actor: AuthUser) {
     await this.assertCanAccess(dto.targetType, dto.targetId, actor);
-    this.assertCleanBody(dto.body);
+    await this.assertCleanBody(dto.body, actor.schoolId);
     const created = await this.prisma.orm.Comment.create({
       id: newId(),
       targetType: dto.targetType,
@@ -84,7 +86,7 @@ export class CommentsService {
     if (comment.authorId !== actor.id && !isAdminRole(actor.role)) {
       throw new ForbiddenException();
     }
-    this.assertCleanBody(dto.body);
+    await this.assertCleanBody(dto.body, actor.schoolId);
     await this.assertCanAccess(
       comment.targetType as CommentTargetType,
       comment.targetId,
@@ -146,7 +148,7 @@ export class CommentsService {
     const visibility = (query.visibility || 'all').toLowerCase();
     const q = query.q?.trim();
 
-    // Resolve school authors first — to-one author fields are Orderable-only
+    // Resolve school authors first - to-one author fields are Orderable-only
     const schoolAuthors = await this.prisma.orm.User.where({
       schoolId: actor.schoolId,
     })
@@ -213,9 +215,11 @@ export class CommentsService {
       })),
     );
 
+    const dict = await this.blockedWords.flatDictionary(actor.schoolId);
+
     return rows.map((row) => {
       const key = `${row.targetType}:${row.targetId}`;
-      const blockedHits = findBlockedWords(row.body);
+      const blockedHits = findBlockedWords(row.body, dict);
       return {
         ...row,
         targetLabel: labelByKey.get(key) ?? row.targetId,
@@ -225,8 +229,18 @@ export class CommentsService {
     });
   }
 
-  blockedWordsCatalog() {
-    return blockedWordsByLang();
+  blockedWordsCatalog(actor: AuthUser) {
+    return this.blockedWords.catalogForSchool(actor.schoolId);
+  }
+
+  addBlockedWord(actor: AuthUser, lang: string, word: string) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    return this.blockedWords.addWord(actor.schoolId, lang, word);
+  }
+
+  removeBlockedWord(actor: AuthUser, lang: string, word: string) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    return this.blockedWords.removeWord(actor.schoolId, lang, word);
   }
 
   private async assertCommentInSchool(id: string, schoolId: string) {
@@ -393,7 +407,7 @@ export class CommentsService {
   }
 
   /**
-   * All classIds behind a comment target. LESSON/CHAPTER may resolve to several — one
+   * All classIds behind a comment target. LESSON/CHAPTER may resolve to several - one
    * per section course the shared chapter is linked to.
    */
   private async resolveClassIds(

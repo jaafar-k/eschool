@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, Upload } from 'lucide-react';
 import type { CsvImportResult } from '../lib/api';
+import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 
 type Props = {
   onExport: () => Promise<void>;
@@ -11,7 +12,7 @@ type Props = {
   onNotice?: (message: string) => void;
 };
 
-/** Compact export + import controls for admin list headers. */
+/** Export + import; collapses to ⋮ on narrow screens. */
 export function CsvTools({
   onExport,
   onImport,
@@ -20,7 +21,6 @@ export function CsvTools({
   onNotice,
 }: Props) {
   const { t } = useTranslation();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
   async function handleExport() {
@@ -34,8 +34,7 @@ export function CsvTools({
     }
   }
 
-  async function handleFile(file: File | undefined) {
-    if (!file) return;
+  async function handleFile(file: File) {
     setBusy(true);
     try {
       const result = await onImport(file);
@@ -59,37 +58,31 @@ export function CsvTools({
       onError?.(e instanceof Error ? e.message : t('common.error'));
     } finally {
       setBusy(false);
-      if (inputRef.current) inputRef.current.value = '';
     }
   }
 
+  const items: MoreMenuItem[] = [
+    {
+      key: 'export',
+      label: t('csv.export'),
+      icon: Download,
+      disabled: busy,
+      onClick: () => void handleExport(),
+    },
+    {
+      key: 'import',
+      label: t('csv.import'),
+      icon: Upload,
+      disabled: busy,
+      accept: '.csv,text/csv',
+      onFile: (file) => handleFile(file),
+    },
+  ];
+
   return (
-    <div className="inline-flex items-center gap-2">
-      <button
-        type="button"
-        className="es-btn es-btn--ghost inline-flex items-center gap-1.5"
-        disabled={busy}
-        onClick={() => void handleExport()}
-      >
-        <Download size={15} />
-        {t('csv.export')}
-      </button>
-      <button
-        type="button"
-        className="es-btn es-btn--ghost inline-flex items-center gap-1.5"
-        disabled={busy}
-        onClick={() => inputRef.current?.click()}
-      >
-        <Upload size={15} />
-        {t('csv.import')}
-      </button>
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".csv,text/csv"
-        className="hidden"
-        onChange={(e) => void handleFile(e.target.files?.[0])}
-      />
-    </div>
+    <>
+      <MoreMenu items={items} variant="inline" className="es-only-desktop" />
+      <MoreMenu items={items} className="es-only-phone" />
+    </>
   );
 }

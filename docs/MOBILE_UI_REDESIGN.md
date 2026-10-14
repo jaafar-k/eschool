@@ -1,4 +1,4 @@
-# eSchool Mobile UI Redesign — Design Brief
+# eSchool Mobile UI Redesign - Design Brief
 
 > **Status:** **Approved & implemented** (updated 2026-10-06). Locked decisions below are reflected in `apps/mobile`.  
 > **Scope:** `apps/mobile` student/parent shell, teacher shell, and shared theme primitives.  
@@ -13,12 +13,12 @@
 | 1 | **Divider lists** (not heavy SoftCards) as default for assignments, courses, messages, etc. | `DenseListRow` + hairline `Divider`; SoftCard only for forms / settings / rare modules |
 | 2 | Subject color as a **left accent bar** (not big color icon badges) | 3px bar via `DenseListRow.accent` / SoftCard accent |
 | 3 | **Telegram-style floating bottom nav** + **transparent top header** (no bar/divider); tight insets | `FloatingGlassNav` + `SchoolHomeHeader` + ⋮ `HeaderPrefsMenu` |
-| 4 | **No** Home 2×2 stat cards — denser Home focused on due work + tomorrow’s schedule | Swipeable Due Tomorrow / This Week card; schedule list below |
+| 4 | **No** Home 2×2 stat cards - denser Home focused on due work + tomorrow’s schedule | Swipeable Due Tomorrow / This Week card; schedule list below |
 | 5 | **Cool** neutral gray/white surfaces; school `primaryColor` for selected nav / CTAs only | Solid page bg (no gradient wash); monochrome nav icons; primary for selection |
 | 6 | **Search circle above nav** (bottom-right, small gap) | `FloatingSearchLayer` + `floatingListPadding(hasSearchFab: …)` |
-| 7 | **Pull-to-refresh always** — including empty / loading | `RefreshIndicator` + `AlwaysScrollableScrollPhysics` |
+| 7 | **Pull-to-refresh always** - including empty / loading | `RefreshIndicator` + `AlwaysScrollableScrollPhysics` |
 | 8 | **Floating chrome never covers content** | `floatingListPadding` / `floatingFabInset` / `floatingNavClearance` |
-| 9 | **Circular FABs only** — compose / add / take-roll (no extended pills) | `FloatingActionButton` + `CircleBorder` theme; tooltips for labels |
+| 9 | **Circular FABs only** - compose / add / take-roll (no extended pills) | `FloatingActionButton` + `CircleBorder` theme; tooltips for labels |
 | 10 | **Nav = Home · Courses · Messages · More** | Homework + Timetable via Home title+chevron / More list |
 | 11 | **Home = carded sections** | `HomeSectionCard`: bold title + › → full screen; SoftCard body; compact empty |
 | 11 | **More tab** replaces hamburger | Profile + Set photo / Settings / Sign out + destination list |
@@ -122,7 +122,7 @@ Do **not** ship (or reintroduce):
 10. Oversized touch targets that waste space on secondary actions.
 11. Persistent top search bars on tab list screens (use the floating search FAB).
 12. Floating nav / FABs that cover the last list rows (always pad with clearance helpers).
-13. Extended / pill-shaped FABs for primary actions — use **circles** + tooltip.
+13. Extended / pill-shaped FABs for primary actions - use **circles** + tooltip.
 
 ---
 
@@ -163,15 +163,15 @@ Glass: `AppGlass.inset` **8**, nav height **48**, item width **72**, icon↔labe
 
 ### 6.4 Components
 
-- **`DenseListRow`** — default list primitive.
-- **`SoftCard`** — radius 12, border only, no shadow; forms / settings / Home section bodies.
-- **`HomeSectionCard`** — bold title + chevron → full screen; SoftCard body (student/teacher Home).
-- **`GlassSurface` / `FloatingSchoolHeader` / `FloatingGlassNav`** — shell chrome.
-- **`FloatingSearchLayer`** — search circle sits **above** the nav pill (bottom-right); compose stacks above the circle.
-- **`ColorIcon`** — default size 28; rare callouts.
-- **`EmptyHint`** — quiet centered empty; `compact: true` inside Home cards.
-- **`InitialsAvatar`** — 36px for people lists.
-- **`DrawerPrefsBar`** — language + theme icons next to sign out.
+- **`DenseListRow`** - default list primitive.
+- **`SoftCard`** - radius 12, border only, no shadow; forms / settings / Home section bodies.
+- **`HomeSectionCard`** - bold title + chevron → full screen; SoftCard body (student/teacher Home).
+- **`GlassSurface` / `FloatingSchoolHeader` / `FloatingGlassNav`** - shell chrome.
+- **`FloatingSearchLayer`** - search circle sits **above** the nav pill (bottom-right); compose stacks above the circle.
+- **`ColorIcon`** - default size 28; rare callouts.
+- **`EmptyHint`** - quiet centered empty; `compact: true` inside Home cards.
+- **`InitialsAvatar`** - 36px for people lists.
+- **`DrawerPrefsBar`** - language + theme icons next to sign out.
 - Clearance helpers: `floatingHeaderClearance`, `floatingNavClearance`, `floatingListPadding`, `floatingFabInset`.
 
 ---
@@ -181,7 +181,7 @@ Glass: `AppGlass.inset` **8**, nav height **48**, item width **72**, icon↔labe
 | Screen | Notes |
 | --- | --- |
 | Shell (student / teacher) | Flat header + floating bottom nav; tabs Home · Courses · Messages · More |
-| Home | Two equal half-height cards (assignments + schedule); page not scrollable — scroll inside each card; swipe Due Tomorrow ↔ This Week with fade/scale |
+| Home | Two equal half-height cards (assignments + schedule); page not scrollable - scroll inside each card; swipe Due Tomorrow ↔ This Week with fade/scale |
 | More | Profile photo/initial, Set photo · Settings · Sign out, then list destinations |
 | Homework / Timetable | Pushed screens (not bottom tabs) |
 | Courses | Accent-bar rows; floating search |
@@ -194,14 +194,14 @@ Glass: `AppGlass.inset` **8**, nav height **48**, item width **72**, icon↔labe
 
 ## 8. Implementation checklist
 
-1. ~~Tokens~~ — `theme.dart` spacing, type, cool surfaces, SoftCard/ColorIcon.
-2. ~~List primitives~~ — `DenseListRow` across shells.
-3. ~~Glass chrome~~ — floating header + nav; **tight insets**; clearance padding.
-4. ~~Floating search~~ — `FloatingSearchLayer` on list screens.
-5. ~~Circular FABs~~ — no extended pills; theme `CircleBorder`.
-6. ~~Pull-to-refresh~~ — always-scrollable lists including loading/empty.
-7. ~~Home~~ — stats removed; denser **carded** sections (title + chevron).
-8. ~~Polish~~ — empties, homework chips, dark mode coherent.
+1. ~~Tokens~~ - `theme.dart` spacing, type, cool surfaces, SoftCard/ColorIcon.
+2. ~~List primitives~~ - `DenseListRow` across shells.
+3. ~~Glass chrome~~ - floating header + nav; **tight insets**; clearance padding.
+4. ~~Floating search~~ - `FloatingSearchLayer` on list screens.
+5. ~~Circular FABs~~ - no extended pills; theme `CircleBorder`.
+6. ~~Pull-to-refresh~~ - always-scrollable lists including loading/empty.
+7. ~~Home~~ - stats removed; denser **carded** sections (title + chevron).
+8. ~~Polish~~ - empties, homework chips, dark mode coherent.
 
 ---
 
@@ -218,17 +218,17 @@ Glass: `AppGlass.inset` **8**, nav height **48**, item width **72**, icon↔labe
 
 ## 10. Decisions (resolved)
 
-1. **Row chrome:** Divider list — **done**.
-2. **Subject color:** Left accent bar — **done**.
-3. **Home header / nav:** Flat header + floating bottom nav; More tab — **done**.
-4. **Dashboard stats:** Removed entirely — **done**.
-5. **Surfaces:** Cool gray/white + school primary accent — **done**.
-6. **Search placement:** Circle above nav (bottom-right) — **done**.
-7. **Refresh:** Always available on list bodies — **done**.
-8. **FAB shape:** Circles only (Telegram-like) — **done**.
-9. **Chrome density:** Tight floating insets — **done**.
-10. **Homework / Timetable:** Off navbar; Home title+chevron + More — **done**.
-11. **Home carded sections:** `HomeSectionCard` + compact empties — **done**.
+1. **Row chrome:** Divider list - **done**.
+2. **Subject color:** Left accent bar - **done**.
+3. **Home header / nav:** Flat header + floating bottom nav; More tab - **done**.
+4. **Dashboard stats:** Removed entirely - **done**.
+5. **Surfaces:** Cool gray/white + school primary accent - **done**.
+6. **Search placement:** Circle above nav (bottom-right) - **done**.
+7. **Refresh:** Always available on list bodies - **done**.
+8. **FAB shape:** Circles only (Telegram-like) - **done**.
+9. **Chrome density:** Tight floating insets - **done**.
+10. **Homework / Timetable:** Off navbar; Home title+chevron + More - **done**.
+11. **Home carded sections:** `HomeSectionCard` + compact empties - **done**.
 
 ---
 

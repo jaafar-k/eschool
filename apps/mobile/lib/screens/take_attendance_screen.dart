@@ -62,7 +62,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       'PRESENT' => AppColors.leaf,
       'LATE' => AppColors.sun,
       'EXCUSED' => AppColors.dusk,
-      _ => AppColors.coral,
+      _ => AppColors.danger,
     };
   }
 
@@ -195,7 +195,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   }
 
   String _classLabel(Map<String, dynamic> c) {
-    final name = c['name'] as String? ?? '—';
+    final name = c['name'] as String? ?? '-';
     final group = c['group']?['name'] as String?;
     if (group != null && group.isNotEmpty) return '$group · $name';
     return name;
@@ -229,7 +229,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                           padding: const EdgeInsets.only(bottom: AppSpace.sm),
                           child: Text(
                             error!,
-                            style: const TextStyle(color: AppColors.coral),
+                            style: const TextStyle(color: AppColors.danger),
                           ),
                         ),
                       InputDecorator(
@@ -392,13 +392,17 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                           : _save,
                       style: FilledButton.styleFrom(
                         backgroundColor: primary,
+                        foregroundColor: onBrandFill(primary),
                         minimumSize: const Size.fromHeight(48),
                       ),
                       child: saving
-                          ? const SizedBox(
+                          ? SizedBox(
                               height: 22,
                               width: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: onBrandFill(primary),
+                              ),
                             )
                           : Text(l10n.saveAttendance),
                     ),

@@ -159,7 +159,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
       onChanged: (v) => setState(() => query = v),
       chromeActive: widget.searchActive,
       child: RefreshIndicator(
-        color: primary,
+        color: brandFg(primary),
         onRefresh: _load,
         child: loading
             ? ListView(
@@ -180,7 +180,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         child: Center(
                           child: Text(
                             error!,
-                            style: const TextStyle(color: AppColors.coral),
+                            style: const TextStyle(color: AppColors.danger),
                           ),
                         ),
                       ),
@@ -287,8 +287,8 @@ class _CourseRow extends StatelessWidget {
               padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
               child: Text(
                 '$unfinished',
-                style: const TextStyle(
-                  color: AppColors.coral,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.secondary,
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),

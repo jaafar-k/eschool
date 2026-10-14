@@ -94,7 +94,7 @@ changes:
       still accepts every builder.
 ---
 
-# 8.0.0-rc.13 → 8.0.0-rc.14 — Extension author upgrade instructions
+# 8.0.0-rc.13 → 8.0.0-rc.14 - Extension author upgrade instructions
 
 ## `engine-pin-moves-to-0-6-2`
 

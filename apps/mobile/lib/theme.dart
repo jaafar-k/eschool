@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'brand_contrast.dart';
 import 'locale_branding.dart';
+
+export 'brand_contrast.dart';
 
 /// Mirrors chevrons / forward arrows in RTL layouts.
 class DirectionalIcon extends StatelessWidget {
@@ -18,21 +21,25 @@ class DirectionalIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = Icon(icon, size: size, color: color);
-    // Material nav icons already set matchTextDirection — don't double-flip.
+    // Material nav icons already set matchTextDirection - don't double-flip.
     if (icon.matchTextDirection) return child;
     if (Directionality.of(context) != TextDirection.rtl) return child;
     return Transform.flip(flipX: true, child: child);
   }
 }
 
-/// Cool neutral school palette — brand primary as accent only.
+/// Cool neutral school palette.
+/// [ocean]/[coral] are fallback brand defaults only - prefer
+/// [brandingController.primary]/[brandingController.secondary] for chrome.
 class AppColors {
-  static const ocean = Color(0xFF1A6B7A);
-  static const oceanDeep = Color(0xFF0F4C59);
+  static const ocean = Color(0xFFCCEABC);
+  static const oceanDeep = Color(0xFF5F8F45);
   /// Cool gray scaffold (page).
   static const sand = Color(0xFFF3F5F7);
   static const cream = Color(0xFFFFFFFF);
-  static const coral = Color(0xFFE07A5F);
+  static const coral = Color(0xFFFDCC9D);
+  /// Destructive / error text (not brand secondary).
+  static const danger = Color(0xFFC0352B);
   static const leaf = Color(0xFF3D8B6E);
   static const sky = Color(0xFFE6ECF0);
   static const ink = Color(0xFF152028);
@@ -42,7 +49,7 @@ class AppColors {
   static const sun = Color(0xFFC47A2C);
   static const dusk = Color(0xFF5B6EA8);
 
-  // Dark surfaces — cool charcoal
+  // Dark surfaces - cool charcoal
   static const darkSand = Color(0xFF0F1417);
   static const darkCream = Color(0xFF151A1E);
   static const darkCard = Color(0xFF1A2126);
@@ -52,12 +59,13 @@ class AppColors {
   static const darkSky = Color(0xFF243038);
   static const darkOceanDeep = Color(0xFF062E38);
 
+  /// Fixed subject hash palette (not live school branding).
   static const subjectColors = [
-    Color(0xFF1A6B7A),
-    Color(0xFF3D8B6E),
-    Color(0xFFE07A5F),
-    Color(0xFF5B6EA8),
-    Color(0xFFC47A2C),
+    ocean,
+    leaf,
+    coral,
+    dusk,
+    sun,
   ];
 
   static Color forSubject(String subject) {
@@ -66,7 +74,7 @@ class AppColors {
   }
 }
 
-/// Readable spacing scale — denser in lists, calmer in chrome.
+/// Readable spacing scale - denser in lists, calmer in chrome.
 class AppSpace {
   static const double xs = 2;
   static const double sm = 4;
@@ -91,11 +99,15 @@ extension AppThemeColors on BuildContext {
       Theme.of(this).cardTheme.color ?? scheme.surfaceContainerHighest;
   Color get lineColor => scheme.outlineVariant;
   Color get pageBg => Theme.of(this).scaffoldBackgroundColor;
+  /// Brand color safe for icons/labels on light surfaces (admin --brand-fg).
+  Color get brandAccent => brandFg(scheme.primary);
+  /// Label/icon on a primary-filled control (admin --btn-fg).
+  Color get onPrimaryFill => scheme.onPrimary;
 }
 
 const _themeKey = 'eschool_theme';
 const _fontScaleKey = 'eschool_font_scale';
-/// Legacy key — migrated once into [_fontScaleKey].
+/// Legacy key - migrated once into [_fontScaleKey].
 const _fontScaleLegacyKey = 'eschool_font_size';
 
 class ThemeController extends ChangeNotifier {
@@ -185,14 +197,24 @@ class FontSizeController extends ChangeNotifier {
 final themeController = ThemeController();
 final fontSizeController = FontSizeController();
 
-ThemeData buildAppTheme({Color primary = AppColors.ocean}) {
+ThemeData buildAppTheme({
+  Color primary = AppColors.ocean,
+  Color secondary = AppColors.coral,
+}) {
+  final fg = brandFg(primary);
+  final onFill = onBrandFill(primary);
   final base = ColorScheme.fromSeed(
     seedColor: primary,
     brightness: Brightness.light,
     primary: primary,
-    secondary: AppColors.coral,
+    secondary: secondary,
     surface: AppColors.cream,
   ).copyWith(
+    onPrimary: onFill,
+    onSecondary: onBrandFill(secondary),
+    // Tonal fills stay light; labels use deepened brand (admin --brand-fg).
+    onPrimaryContainer: fg,
+    onSecondaryContainer: brandFg(secondary),
     onSurface: AppColors.ink,
     onSurfaceVariant: AppColors.muted,
     outlineVariant: AppColors.line,
@@ -203,6 +225,8 @@ ThemeData buildAppTheme({Color primary = AppColors.ocean}) {
     brightness: Brightness.light,
     scheme: base,
     primary: primary,
+    accentFg: fg,
+    onFill: onFill,
     scaffold: AppColors.sand,
     card: AppColors.card,
     line: AppColors.line,
@@ -214,27 +238,38 @@ ThemeData buildAppTheme({Color primary = AppColors.ocean}) {
   );
 }
 
-ThemeData buildAppDarkTheme({Color primary = AppColors.ocean}) {
+ThemeData buildAppDarkTheme({
+  Color primary = AppColors.ocean,
+  Color secondary = AppColors.coral,
+}) {
   // Lift school primary slightly so accents stay visible on dark surfaces.
   final darkPrimary = Color.lerp(primary, Colors.white, 0.18) ?? primary;
+  final darkSecondary = Color.lerp(secondary, Colors.white, 0.12) ?? secondary;
+  final fg = brandFg(darkPrimary);
+  final onFill = onBrandFill(darkPrimary);
   final base = ColorScheme.fromSeed(
     seedColor: primary,
     brightness: Brightness.dark,
     primary: darkPrimary,
-    secondary: AppColors.coral,
+    secondary: darkSecondary,
     surface: AppColors.darkCard,
   ).copyWith(
     onSurface: AppColors.darkInk,
     onSurfaceVariant: AppColors.darkMuted,
     outlineVariant: AppColors.darkLine,
     surfaceContainerHighest: AppColors.darkCard,
-    onPrimary: Colors.white,
+    onPrimary: onFill,
+    onSecondary: onBrandFill(darkSecondary),
+    onPrimaryContainer: fg,
+    onSecondaryContainer: brandFg(darkSecondary),
   );
 
   return _finishTheme(
     brightness: Brightness.dark,
     scheme: base,
     primary: darkPrimary,
+    accentFg: fg,
+    onFill: onFill,
     scaffold: AppColors.darkSand,
     card: AppColors.darkCard,
     line: AppColors.darkLine,
@@ -250,6 +285,8 @@ ThemeData _finishTheme({
   required Brightness brightness,
   required ColorScheme scheme,
   required Color primary,
+  required Color accentFg,
+  required Color onFill,
   required Color scaffold,
   required Color card,
   required Color line,
@@ -316,19 +353,40 @@ ThemeData _finishTheme({
       margin: EdgeInsets.zero,
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: primary,
-        foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpace.radius),
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(primary),
+        foregroundColor: WidgetStatePropertyAll(onFill),
+        iconColor: WidgetStatePropertyAll(onFill),
+        minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpace.radius),
+          ),
         ),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(primary),
+        foregroundColor: WidgetStatePropertyAll(onFill),
+        iconColor: WidgetStatePropertyAll(onFill),
+        minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpace.radius),
+          ),
+        ),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: primary,
-      foregroundColor: Colors.white,
+      foregroundColor: onFill,
       shape: const CircleBorder(),
       elevation: 3,
       highlightElevation: 4,
@@ -344,12 +402,12 @@ ThemeData _finishTheme({
         return TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: selected ? primary : muted,
+          color: selected ? accentFg : muted,
         );
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return IconThemeData(color: primary, size: 24);
+          return IconThemeData(color: accentFg, size: 24);
         }
         return IconThemeData(color: muted, size: 22);
       }),
@@ -397,8 +455,19 @@ ThemeData _finishTheme({
         if (states.contains(WidgetState.selected)) return primary;
         return null;
       }),
+      checkColor: WidgetStatePropertyAll(onFill),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return onFill;
+        return null;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return primary;
+        return null;
+      }),
     ),
     listTileTheme: ListTileThemeData(
       dense: true,
@@ -410,29 +479,31 @@ ThemeData _finishTheme({
   );
 }
 
-/// Soft rounded icon badge — rare feature callouts only (default 28).
+/// Soft rounded icon badge - rare feature callouts only (default 28).
 class ColorIcon extends StatelessWidget {
   const ColorIcon(
     this.icon, {
     super.key,
-    this.color = AppColors.ocean,
+    this.color,
     this.size = 28,
   });
 
   final IconData icon;
-  final Color color;
+  /// Defaults to the school's live brand primary from [ThemeData].
+  final Color? color;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final c = color ?? brandFg(Theme.of(context).colorScheme.primary);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: context.isDark ? 0.22 : 0.14),
+        color: c.withValues(alpha: context.isDark ? 0.22 : 0.14),
         borderRadius: BorderRadius.circular(size * 0.3),
       ),
-      child: Icon(icon, color: color, size: size * 0.5),
+      child: Icon(icon, color: c, size: size * 0.5),
     );
   }
 }
@@ -463,13 +534,22 @@ class SoftCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = color ?? context.cardBg;
     final r = BorderRadius.circular(radius ?? AppSpace.radius);
-    final body = Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (accent != null) Container(width: AppSpace.accentBar, color: accent),
-        Expanded(child: Padding(padding: padding, child: child)),
-      ],
-    );
+    final padded = Padding(padding: padding, child: child);
+    // IntrinsicHeight under-measures TextField helper/error text (~8px overflow).
+    // Only use it when an accent bar must stretch to the card height.
+    final Widget body;
+    if (accent != null) {
+      final row = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(width: AppSpace.accentBar, color: accent),
+          Expanded(child: padded),
+        ],
+      );
+      body = fill ? row : IntrinsicHeight(child: row);
+    } else {
+      body = padded;
+    }
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(
@@ -479,7 +559,7 @@ class SoftCard extends StatelessWidget {
             : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
-      child: fill ? body : IntrinsicHeight(child: body),
+      child: body,
     );
   }
 }
@@ -603,13 +683,13 @@ class SectionHeader extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: primary,
+                            color: brandFg(primary),
                           ),
                         ),
                         DirectionalIcon(
                           Icons.arrow_forward_ios_rounded,
                           size: 12,
-                          color: primary,
+                          color: brandFg(primary),
                         ),
                       ],
                     ),
@@ -627,7 +707,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Quiet empty state — no SoftCard / accent bar.
+/// Quiet empty state - no SoftCard / accent bar.
 class EmptyHint extends StatelessWidget {
   const EmptyHint(
     this.text, {
@@ -793,7 +873,7 @@ class HomeSectionCard extends StatelessWidget {
   }
 }
 
-/// Transparent in-flow header — logo / school / user / actions on the page backdrop.
+/// Transparent in-flow header - logo / school / user / actions on the page backdrop.
 class SchoolHomeHeader extends StatelessWidget {
   const SchoolHomeHeader({
     super.key,
@@ -929,7 +1009,7 @@ NavigationDestination navDest({
   );
 }
 
-/// @Deprecated — use [navDest]; kept for any lingering call sites.
+/// @Deprecated - use [navDest]; kept for any lingering call sites.
 NavigationDestination colorfulDest({
   required IconData icon,
   required IconData selectedIcon,
@@ -963,6 +1043,7 @@ class InitialsAvatar extends StatelessWidget {
             ? firstChar(parts.first).toUpperCase()
             : '${firstChar(parts.first)}${firstChar(parts.last)}'.toUpperCase();
     final bg = color ?? brandingController.primary;
+    final fg = brandFg(bg);
     return Container(
       width: size,
       height: size,
@@ -976,7 +1057,7 @@ class InitialsAvatar extends StatelessWidget {
         style: TextStyle(
           fontSize: size * 0.36,
           fontWeight: FontWeight.w700,
-          color: bg,
+          color: fg,
         ),
       ),
     );

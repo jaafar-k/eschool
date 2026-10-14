@@ -63,7 +63,7 @@ class _StudentParentHomeState extends State<StudentParentHome> {
   void _onTabSelected(int i) {
     _popShellToRoot();
     if (i == tab) return;
-    // Remount only the active tab — keeps memory low on older devices
+    // Remount only the active tab - keeps memory low on older devices
     setState(() => tab = i);
   }
 
@@ -217,7 +217,7 @@ class _StudentParentHomeState extends State<StudentParentHome> {
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           extendBody: true,
           body: loading
-              ? Center(child: CircularProgressIndicator(color: primary))
+              ? Center(child: CircularProgressIndicator(color: brandFg(primary)))
               : ShellNavScope(
                   navigatorKey: _contentNavKey,
                   push: _pushShellPage,
@@ -274,7 +274,7 @@ class _StudentParentHomeState extends State<StudentParentHome> {
                                 padding: const EdgeInsets.all(AppSpace.page),
                                 child: Text(
                                   error!,
-                                  style: const TextStyle(color: AppColors.coral),
+                                  style: const TextStyle(color: AppColors.danger),
                                 ),
                               ),
                             Expanded(

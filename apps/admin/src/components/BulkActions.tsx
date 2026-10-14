@@ -25,7 +25,7 @@ export function BulkDeleteBar({
       </span>
       <button
         type="button"
-        className="es-btn es-btn--ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-2.5 text-[color:var(--brand-secondary)]"
+        className="es-btn es-btn--ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-2.5 text-[color:var(--brand-secondary-fg)]"
         disabled={disabled}
         onClick={onBulkDelete}
       >
@@ -88,14 +88,17 @@ export function DeleteRowButton({
   labelKey?: string;
 }) {
   const { t } = useTranslation();
+  const label = t(labelKey);
   return (
     <button
       type="button"
-      className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-secondary)]"
+      className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-secondary-fg)]"
       onClick={onClick}
+      aria-label={label}
+      title={label}
     >
       <Trash2 size={13} />
-      {t(labelKey)}
+      <span className="es-action-label">{label}</span>
     </button>
   );
 }
@@ -108,13 +111,16 @@ export function EditRowLink({
   labelKey?: string;
 }) {
   const { t } = useTranslation();
+  const label = t(labelKey);
   return (
     <Link
       to={to}
-      className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)]"
+      className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)]"
+      aria-label={label}
+      title={label}
     >
       <Pencil size={13} />
-      {t(labelKey)}
+      <span className="es-action-label">{label}</span>
     </Link>
   );
 }

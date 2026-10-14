@@ -116,6 +116,10 @@
       "model": "School",
       "namespace": "__unbound__"
     },
+    "SchoolBlockedWord": {
+      "model": "SchoolBlockedWord",
+      "namespace": "__unbound__"
+    },
     "Semester": {
       "model": "Semester",
       "namespace": "__unbound__"
@@ -3747,6 +3751,21 @@
               }
             },
             "relations": {
+              "blockedWords": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "schoolId"
+                  ]
+                },
+                "to": {
+                  "model": "SchoolBlockedWord",
+                  "namespace": "__unbound__"
+                }
+              },
               "classGroups": {
                 "cardinality": "1:N",
                 "on": {
@@ -3874,6 +3893,94 @@
               },
               "namespaceId": "__unbound__",
               "table": "School"
+            }
+          },
+          "SchoolBlockedWord": {
+            "fields": {
+              "action": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/datetime@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "lang": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "schoolId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "word": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sqlite/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "school": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "schoolId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "School",
+                  "namespace": "__unbound__"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "action": {
+                  "column": "action"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "lang": {
+                  "column": "lang"
+                },
+                "schoolId": {
+                  "column": "schoolId"
+                },
+                "word": {
+                  "column": "word"
+                }
+              },
+              "namespaceId": "__unbound__",
+              "table": "SchoolBlockedWord"
             }
           },
           "Semester": {
@@ -7538,6 +7645,87 @@
               },
               "uniques": []
             },
+            "SchoolBlockedWord": {
+              "columns": {
+                "action": {
+                  "codecId": "sqlite/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "sqlite/datetime@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "sqlite/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "lang": {
+                  "codecId": "sqlite/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "schoolId": {
+                  "codecId": "sqlite/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "word": {
+                  "codecId": "sqlite/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "schoolId"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "SchoolBlockedWord"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "__unbound__",
+                    "tableName": "School"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "schoolId"
+                  ],
+                  "name": "SchoolBlockedWord_schoolId_idx_82b454d7",
+                  "prefix": "SchoolBlockedWord_schoolId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "schoolId",
+                    "lang",
+                    "word"
+                  ]
+                }
+              ]
+            },
             "Semester": {
               "columns": {
                 "createdAt": {
@@ -7820,7 +8008,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "79581db75be9008a33ce569eef4c6a3e538efe86f349f233fbcb3b33c59f7958"
+    "storageHash": "e749f8025dd9edb2f3cce222ebc10d1c4f3255d1c76f33c3971337676c4ea7cb"
   },
   "execution": {
     "executionHash": "3ae787f7a0c6bc92f15d67c2149f7a4db47601496dc7823e7600b9c2900ca26f",

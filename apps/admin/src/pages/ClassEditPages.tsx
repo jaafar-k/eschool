@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { LayoutGrid, Layers } from 'lucide-react';
 import { api, type User } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 export function ClassSectionEditPage() {
   const { t } = useTranslation();
@@ -16,7 +18,6 @@ export function ClassSectionEditPage() {
   const [sectionCode, setSectionCode] = useState('');
   const [groupId, setGroupId] = useState('');
   const [teacherId, setTeacherId] = useState('');
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -32,7 +33,7 @@ export function ClassSectionEditPage() {
         setGroups(g);
         setUsers(u);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : t('common.error')))
+      .catch((e) => toast.error(e instanceof Error ? e.message : t('common.error')))
       .finally(() => setLoading(false));
   }, [id, t]);
 
@@ -42,7 +43,6 @@ export function ClassSectionEditPage() {
     e.preventDefault();
     if (!id) return;
     setBusy(true);
-    setError('');
     try {
       await api.classes.update(id, {
         name,
@@ -53,7 +53,7 @@ export function ClassSectionEditPage() {
       });
       navigate('/classes');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -62,12 +62,11 @@ export function ClassSectionEditPage() {
   async function onDeactivate() {
     if (!id || !window.confirm(t('common.confirmDeactivate'))) return;
     setBusy(true);
-    setError('');
     try {
       await api.classes.remove(id);
       navigate('/classes');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -93,31 +92,23 @@ export function ClassSectionEditPage() {
           </Link>
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
-        <label className="block text-sm">
-          <span className="es-label">{t('classes.mainClass')}</span>
-          <select
-            className="mt-1 w-full es-input"
+        <div className="block text-sm">
+          <Select
+            label={t('classes.mainClass')}
             value={groupId}
-            onChange={(e) => setGroupId(e.target.value)}
-          >
-            <option value="">—</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+            onChange={setGroupId}
+            options={groups.map((g) => ({ value: g.id, label: g.name }))}
+          />
           {groupId ? (
             <Link
               to={`/classes/groups/${groupId}/edit`}
-              className="inline-block mt-1.5 text-xs text-[color:var(--brand-primary)]"
+              className="inline-block mt-1.5 text-xs text-[color:var(--brand-fg)]"
             >
               {t('classes.editGroup')}
             </Link>
           ) : null}
-        </label>
+        </div>
         <label className="block text-sm">
           <span className="es-label">{t('classes.section')}</span>
           <input
@@ -143,21 +134,16 @@ export function ClassSectionEditPage() {
             onChange={(e) => setGradeLevel(e.target.value)}
           />
         </label>
-        <label className="block text-sm">
-          <span className="es-label">{t('classes.teacher')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={teacherId}
-            onChange={(e) => setTeacherId(e.target.value)}
-          >
-            <option value="">—</option>
-            {teachers.map((tch) => (
-              <option key={tch.id} value={tch.id}>
-                {tch.firstName} {tch.lastName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className="block text-sm"
+          label={t('classes.teacher')}
+          value={teacherId}
+          onChange={setTeacherId}
+          options={teachers.map((tch) => ({
+            value: tch.id,
+            label: `${tch.firstName} ${tch.lastName}`,
+          }))}
+        />
         <div className="flex flex-wrap gap-2 pt-2">
           <button type="submit" className="es-btn" disabled={busy}>
             {busy ? t('common.loading') : t('common.save')}
@@ -171,7 +157,7 @@ export function ClassSectionEditPage() {
           </button>
           <button
             type="button"
-            className="es-btn es-btn--ghost text-[color:var(--brand-secondary)] ml-auto"
+            className="es-btn es-btn--ghost text-[color:var(--brand-secondary-fg)] ml-auto"
             disabled={busy}
             onClick={onDeactivate}
           >
@@ -189,7 +175,6 @@ export function ClassGroupEditPage() {
   const { id } = useParams<{ id: string }>();
   const [name, setName] = useState('');
   const [gradeLevel, setGradeLevel] = useState('');
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -203,7 +188,7 @@ export function ClassGroupEditPage() {
         setName(g.name);
         setGradeLevel(g.gradeLevel ?? '');
       })
-      .catch((e) => setError(e instanceof Error ? e.message : t('common.error')))
+      .catch((e) => toast.error(e instanceof Error ? e.message : t('common.error')))
       .finally(() => setLoading(false));
   }, [id, t]);
 
@@ -211,7 +196,6 @@ export function ClassGroupEditPage() {
     e.preventDefault();
     if (!id) return;
     setBusy(true);
-    setError('');
     try {
       await api.classes.updateGroup(id, {
         name,
@@ -219,7 +203,7 @@ export function ClassGroupEditPage() {
       });
       navigate('/classes');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -228,12 +212,11 @@ export function ClassGroupEditPage() {
   async function onDeactivate() {
     if (!id || !window.confirm(t('classes.confirmDeactivateGroup'))) return;
     setBusy(true);
-    setError('');
     try {
       await api.classes.removeGroup(id);
       navigate('/classes');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -251,7 +234,6 @@ export function ClassGroupEditPage() {
         backTo="/classes"
         backLabel={t('classes.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
         <label className="block text-sm">
           <span className="es-label">{t('classes.name')}</span>
@@ -283,7 +265,7 @@ export function ClassGroupEditPage() {
           </button>
           <button
             type="button"
-            className="es-btn es-btn--ghost text-[color:var(--brand-secondary)] ml-auto"
+            className="es-btn es-btn--ghost text-[color:var(--brand-secondary-fg)] ml-auto"
             disabled={busy}
             onClick={onDeactivate}
           >

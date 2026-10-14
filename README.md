@@ -26,9 +26,14 @@ CHANGELOG.md
 
 ## Quick start
 
+**All apps (recommended):** from the repo root, `npm run runlocal` starts the API, admin, and Flutter web-server (no browser auto-launch) together, prints their URLs, and streams logs. Restart keys: `a`=api, `w`=admin, `m`=mobile, `r`=all; `q` or Ctrl+C stops everything.
+- API: `http://localhost:3000/api/v1`
+- Admin: `http://localhost:5173`
+- Mobile: `http://127.0.0.1:8080` (open manually)
+
 ### 1. Database
 
-**Local (default):** SQLite — no Docker required. `apps/api/.env` uses `DATABASE_URL="file:./dev.db"`.
+**Local (default):** SQLite - no Docker required. `apps/api/.env` uses `DATABASE_URL="file:./dev.db"`.
 
 **Optional Postgres:**
 

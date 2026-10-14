@@ -8,7 +8,7 @@ changes:
       `prisma-next.config.ts`, no longer accepts the flat (un-nested) config shape, and the
       `prisma-next` command no longer exists. The unified CLI (`@prisma/cli`, installed from
       the `next` dist-tag; its binary is currently `prisma-cli`) runs the ORM commands at the
-      top level — `contract emit`, `db init`, `migration plan`, `migrate` — with only `init`
+      top level - `contract emit`, `db init`, `migration plan`, `migrate` - with only `init`
       under the `orm` group (`orm init`), and the only config it reads is `prisma.config.ts`
       in the engine envelope shape.
 
@@ -23,7 +23,7 @@ changes:
          The options object moves into the target helper unchanged. The same pattern applies
          to `@prisma/orm-sqlite/config` and `@prisma/orm-mongo/config`.
       3. If the config reads `process.env`, keep (or add) `import 'dotenv/config';` as the
-         first import — the loader does not read `.env` for you.
+         first import - the loader does not read `.env` for you.
       4. In `package.json`, replace the `prisma-next` devDependency with `prisma@latest`
          plus `@prisma/cli-engine` at the exact version that `@prisma/cli` names in its own
          dependencies, and update your extension's contract-space
@@ -42,8 +42,8 @@ changes:
       `@internal/sql-builder/runtime`, typed `RawLane<TContract>` from
       `@internal/sql-builder/types`, and expose it as your client's `raw`. Callers then write
       ``client.raw.sql`SELECT ...` ``. A client that binds per role or per scope builds one lane
-      per bound context, the way it already builds one `sql` per context. A static context —
-      the no-runtime shape that returns `context`, `contract` and `sql` — builds one too and
+      per bound context, the way it already builds one `sql` per context. A static context -
+      the no-runtime shape that returns `context`, `contract` and `sql` - builds one too and
       returns it as `raw`.
 
       If your `raw` property was the contract-free expression tag (`createRawSql(inferer)`), it
@@ -81,7 +81,7 @@ changes:
         - '"version": "8.0.0-rc.3"'
 ---
 
-# 8.0.0-rc.3 → 8.0.0-rc.4 — Extension-author upgrade instructions
+# 8.0.0-rc.3 → 8.0.0-rc.4 - Extension-author upgrade instructions
 
 ## `facades-compose-the-raw-lane`
 
@@ -99,8 +99,8 @@ const raw: RawLane<TContract> = createRawLane<TContract>({ context, rawCodecInfe
 Callers reach the tag at `client.raw.sql`. A client that binds per role or per scope builds one
 lane per bound context, exactly as it already builds one `sql` per context.
 
-A static context does the same. If your facade ships a no-runtime surface — the shape that
-returns `context`, `contract`, `sql` and friends without opening a connection — build the lane
+A static context does the same. If your facade ships a no-runtime surface - the shape that
+returns `context`, `contract`, `sql` and friends without opening a connection - build the lane
 there too and return it as `raw`:
 
 ```ts
@@ -133,5 +133,5 @@ does a functions object aliased to another name.
 enforced: the lane is composed by the client, not answered by the namespace map, so no contract
 can shadow it.
 
-Drop any branch that matched the code — a test asserting the refusal, an error mapping, a doc
+Drop any branch that matched the code - a test asserting the refusal, an error mapping, a doc
 that lists it. The code no longer exists in the catalogue, and nothing raises it.

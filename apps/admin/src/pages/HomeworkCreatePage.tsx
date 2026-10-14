@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { ClipboardList } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 export function HomeworkCreatePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
   const tomorrowIso = useMemo(() => {
     const d = new Date();
@@ -33,13 +35,13 @@ export function HomeworkCreatePage() {
     api.classes
       .list()
       .then(setClasses)
-      .catch((e) => setError(e.message));
+      .catch((e) => toast.error(e.message));
   }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     try {
       const dueAt = new Date(form.dueAt || tomorrowIso);
       dueAt.setUTCHours(12, 0, 0, 0);
@@ -66,7 +68,7 @@ export function HomeworkCreatePage() {
       });
       navigate(`/homework/${created.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -80,35 +82,27 @@ export function HomeworkCreatePage() {
         backTo="/homework"
         backLabel={t('homework.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 grid gap-3 sm:grid-cols-2">
-        <label className="text-sm">
-          <span className="es-label">{t('homework.type')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={form.type}
-            onChange={(e) => setForm({ ...form, type: e.target.value })}
-          >
-            <option value="HOMEWORK">{t('homework.homework')}</option>
-            <option value="TEST">{t('homework.test')}</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          <span className="es-label">{t('classes.classCol')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={form.classId}
-            onChange={(e) => setForm({ ...form, classId: e.target.value })}
-            required
-          >
-            <option value="">—</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className="text-sm"
+          label={t('homework.type')}
+          value={form.type}
+          onChange={(type) => setForm({ ...form, type })}
+          options={[
+            { value: 'HOMEWORK', label: t('homework.homework') },
+            { value: 'TEST', label: t('homework.test') },
+          ]}
+        />
+        <Select
+          className="text-sm"
+          label={t('classes.classCol')}
+          name="classId"
+          value={form.classId}
+          onChange={(classId) => setForm({ ...form, classId })}
+          required
+          options={classes.map((c) => ({ value: c.id, label: c.name }))}
+        />
         <label className="text-sm">
           <span className="es-label">{t('homework.due')}</span>
           <input
@@ -141,23 +135,21 @@ export function HomeworkCreatePage() {
             placeholder={t('homework.expectedMinutesHint')}
           />
         </label>
-        <label className="text-sm">
-          <span className="es-label">{t('homework.gradingMode')}</span>
-          <select
-            className="mt-1 w-full es-input"
+        <div className="text-sm">
+          <Select
+            label={t('homework.gradingMode')}
             value={form.gradingMode}
-            onChange={(e) =>
-              setForm({ ...form, gradingMode: e.target.value })
-            }
-          >
-            <option value="NONE">{t('homework.gradingNone')}</option>
-            <option value="MANUAL">{t('homework.gradingManual')}</option>
-            <option value="AUTO">{t('homework.gradingAuto')}</option>
-          </select>
+            onChange={(gradingMode) => setForm({ ...form, gradingMode })}
+            options={[
+              { value: 'NONE', label: t('homework.gradingNone') },
+              { value: 'MANUAL', label: t('homework.gradingManual') },
+              { value: 'AUTO', label: t('homework.gradingAuto') },
+            ]}
+          />
           <span className="block text-xs es-muted mt-1">
             {t('homework.gradingHint')}
           </span>
-        </label>
+        </div>
         {form.gradingMode !== 'NONE' ? (
           <label className="text-sm">
             <span className="es-label">{t('homework.maxScore')}</span>

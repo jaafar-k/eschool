@@ -8,7 +8,7 @@ changes:
       `prisma-next.config.ts`, no longer accepts the flat (un-nested) config shape, and the
       `prisma-next` command no longer exists. The unified CLI (`@prisma/cli`, installed from
       the `next` dist-tag; its binary is currently `prisma-cli`) runs the ORM commands at the
-      top level — `contract emit`, `db init`, `migration plan`, `migrate` — with only `init`
+      top level - `contract emit`, `db init`, `migration plan`, `migrate` - with only `init`
       under the `orm` group (`orm init`), and the only config it reads is `prisma.config.ts`
       in the engine envelope shape.
 
@@ -23,7 +23,7 @@ changes:
          The options object moves into the target helper unchanged. The same pattern applies
          to `@prisma/orm-sqlite/config` and `@prisma/orm-mongo/config`.
       3. If the config reads `process.env`, keep (or add) `import 'dotenv/config';` as the
-         first import — the loader does not read `.env` for you.
+         first import - the loader does not read `.env` for you.
       4. In `package.json`, replace the `prisma-next` devDependency with `prisma@latest`
          plus `@prisma/cli-engine` at the exact version that `@prisma/cli` names in its own
          dependencies, and rewrite scripts: `prisma-next <subcommand>` becomes
@@ -79,14 +79,14 @@ changes:
       The emitted `contract.json` / `contract.d.ts` embed the toolchain version, which moves
       to 8.0.0-rc.4. Run `contract emit` once after upgrading so the emitted artifacts match
       the installed toolchain. This applies even to projects whose config needed no
-      migration — the restamp is independent of the config changes above.
+      migration - the restamp is independent of the config changes above.
     detection:
       glob: "**/contract.json"
       contains:
         - '"version": "8.0.0-rc.3"'
 ---
 
-# 8.0.0-rc.3 → 8.0.0-rc.4 — User upgrade instructions
+# 8.0.0-rc.3 → 8.0.0-rc.4 - User upgrade instructions
 
 ## `raw-moves-to-its-own-lane`
 
@@ -115,7 +115,7 @@ call directly; it is now the lane, whose `sql` key holds the statement tag:
 // Before: `raw` is a tag
 const upper = db.raw`UPPER(${email})`.returns('pg/text@1');
 
-// After, inside a builder callback — where fragments belong
+// After, inside a builder callback - where fragments belong
 const rows = db.sql.public.users
   .select((f, fns) => ({ upper: fns.raw`UPPER(${f.email})`.returns('pg/text@1') }))
   .build();
@@ -153,6 +153,6 @@ model Event {
 ```
 
 Its tables are then reachable as `db.sql.raw.<table>`, like any other namespace. Re-emit the
-contract, and plan the rename against the database as you would any other namespace rename —
+contract, and plan the rename against the database as you would any other namespace rename -
 the physical schema carries the old name until a plan moves it. Renaming back is optional; the
 name you moved to stays valid.

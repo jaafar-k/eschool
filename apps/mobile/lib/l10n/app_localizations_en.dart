@@ -123,7 +123,73 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addHomework => 'Add homework';
 
   @override
-  String get addTest => 'Add test';
+  String get addTest => 'Create Test';
+
+  @override
+  String get editTest => 'Edit test';
+
+  @override
+  String get testTitleHint => 'Test title';
+
+  @override
+  String get gradingModeLabel => 'Grading';
+
+  @override
+  String get gradingManual => 'Manual grade';
+
+  @override
+  String get manualTestHint => 'Students submit work; you grade it in the app';
+
+  @override
+  String get addOption => 'Add option';
+
+  @override
+  String get removeOption => 'Remove option';
+
+  @override
+  String get questionType => 'Question type';
+
+  @override
+  String get questionTypeMc => 'Multiple choice';
+
+  @override
+  String get questionTypeTrueFalse => 'True / false';
+
+  @override
+  String get markCorrectHint => 'Tap the circle to mark the correct answer';
+
+  @override
+  String get deleteQuestion => 'Delete question';
+
+  @override
+  String get testSaved => 'Test saved';
+
+  @override
+  String get unsavedChangesTitle => 'Unsaved changes';
+
+  @override
+  String get unsavedChangesMessage =>
+      'Save your changes before leaving, or discard them.';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get needTestTitle => 'Enter a test title';
+
+  @override
+  String get needQuizQuestions => 'Add at least one quiz question';
+
+  @override
+  String get needTwoOptions => 'Each question needs at least two answers';
+
+  @override
+  String get needCorrectAnswer => 'Mark the correct answer for each question';
+
+  @override
+  String questionNeedsPrompt(int n) {
+    return 'Enter a prompt for question $n';
+  }
 
   @override
   String get comingUp => 'Coming up for your classes';
@@ -637,10 +703,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mediaLoadFailed => 'Couldn’t load media';
 
   @override
-  String get autoQuiz => 'Auto-graded quiz';
+  String get autoQuiz => 'Auto-graded';
 
   @override
-  String get autoQuizHint => 'Multiple choice & true/false — scored on submit';
+  String get autoQuizHint => 'Multiple choice & true/false - scored on submit';
 
   @override
   String get quizQuestions => 'Quiz questions';
@@ -675,7 +741,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quizSubmitted => 'Quiz submitted';
 
   @override
-  String get autoGradedBadge => 'Auto-graded quiz';
+  String get autoGradedBadge => 'Auto-graded';
 
   @override
   String get quizMaxRetries => 'Allowed retries';
@@ -719,7 +785,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineBanner =>
-      'You’re offline — showing saved data. Pull to refresh when back online.';
+      'You’re offline - showing saved data. Pull to refresh when back online.';
 
   @override
   String get timetableScope => 'Show';
@@ -729,7 +795,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sectionTimetable(String section) {
-    return '$section — full timetable';
+    return '$section - full timetable';
   }
 
   @override

@@ -36,7 +36,33 @@
   "coursesSubtitle": "اضغط على مقرر لعرض الوحدات والواجبات غير المنجزة",
   "teacherQuickActions": "إجراءات سريعة",
   "addHomework": "إضافة واجب",
-  "addTest": "إضافة اختبار",
+  "addTest": "إنشاء اختبار",
+  "editTest": "تعديل الاختبار",
+  "testTitleHint": "عنوان الاختبار",
+  "gradingModeLabel": "التصحيح",
+  "gradingManual": "تصحيح يدوي",
+  "manualTestHint": "يسلّم الطلاب العمل وتصحّحه من التطبيق",
+  "addOption": "إضافة خيار",
+  "removeOption": "حذف الخيار",
+  "questionType": "نوع السؤال",
+  "questionTypeMc": "اختيار من متعدد",
+  "questionTypeTrueFalse": "صح / خطأ",
+  "markCorrectHint": "اضغط الدائرة لتحديد الإجابة الصحيحة",
+  "deleteQuestion": "حذف السؤال",
+  "testSaved": "تم حفظ الاختبار",
+  "unsavedChangesTitle": "تغييرات غير محفوظة",
+  "unsavedChangesMessage": "احفظ التغييرات قبل المغادرة، أو تجاهلها.",
+  "discard": "تجاهل",
+  "needTestTitle": "أدخل عنوان الاختبار",
+  "needQuizQuestions": "أضف سؤالاً واحداً على الأقل",
+  "needTwoOptions": "كل سؤال يحتاج إجابتين على الأقل",
+  "needCorrectAnswer": "حدد الإجابة الصحيحة لكل سؤال",
+  "questionNeedsPrompt": "أدخل نص السؤال {n}",
+  "@questionNeedsPrompt": {
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
   "comingUp": "القادم لفصولك",
   "myClasses": "فصولي",
   "studentsCount": "{count} طلاب",
@@ -200,7 +226,7 @@
     }
   },
   "autoQuiz": "اختبار مصحح تلقائياً",
-  "autoQuizHint": "اختيار من متعدد وصح/خطأ — تُحسب الدرجة عند التسليم",
+  "autoQuizHint": "اختيار من متعدد وصح/خطأ - تُحسب الدرجة عند التسليم",
   "quizQuestions": "أسئلة الاختبار",
   "addMcq": "إضافة اختيار من متعدد",
   "addTrueFalse": "إضافة صح/خطأ",
@@ -244,10 +270,10 @@
   "noQuestionsYet": "لا أسئلة بعد",
   "trueLabel": "صح",
   "falseLabel": "خطأ",
-  "offlineBanner": "أنت غير متصل — تُعرض البيانات المحفوظة. اسحب للتحديث عند عودة الاتصال.",
+  "offlineBanner": "أنت غير متصل - تُعرض البيانات المحفوظة. اسحب للتحديث عند عودة الاتصال.",
   "timetableScope": "عرض",
   "myTeachingSessions": "حصصي التدريسية",
-  "sectionTimetable": "{section} — الجدول الكامل",
+  "sectionTimetable": "{section} - الجدول الكامل",
   "@sectionTimetable": {
     "placeholders": {
       "section": { "type": "String" }

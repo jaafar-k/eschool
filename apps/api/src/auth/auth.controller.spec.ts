@@ -12,7 +12,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import request from 'supertest';
 
-// Same limits as AuthController login/refresh (H8) — Nest JWT/passport are ESM and awkward under Vitest here.
+// Same limits as AuthController login/refresh (H8) - Nest JWT/passport are ESM and awkward under Vitest here.
 @Controller('auth')
 class AuthThrottleProbeController {
   @Throttle({ auth: { limit: 5, ttl: 60_000 } })
@@ -42,6 +42,8 @@ describe('Auth rate limiting (H8)', () => {
     );
     expect(appSrc).toContain('ThrottlerGuard');
     expect(appSrc).toContain('APP_GUARD');
+    // auth named limit must not apply school-wide (Nest applies every named throttler globally)
+    expect(appSrc).toContain('skipAuthThrottleUnlessLoginOrRefresh');
     expect(src).toContain('AUTH_THROTTLE_LIMIT');
     expect(src).toContain('@Throttle({ auth: { limit: authLimit, ttl: 60_000 } })');
     expect(src).toContain(

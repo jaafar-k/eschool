@@ -32,7 +32,7 @@ class AttachmentsPanel extends StatefulWidget {
   final bool canUpload;
   final bool canDelete;
   final VoidCallback? onUploaded;
-  /// Nested under a step — smaller chrome, no section title.
+  /// Nested under a step - smaller chrome, no section title.
   final bool compact;
   /// Prefer server list when null; use when parent already loaded attachments.
   final List<Map<String, dynamic>>? initialItems;
@@ -243,7 +243,7 @@ class _AttachmentsPanelState extends State<AttachmentsPanel> {
         else if (error != null)
           Padding(
             padding: const EdgeInsets.all(AppSpace.page),
-            child: Text(error!, style: const TextStyle(color: AppColors.coral)),
+            child: Text(error!, style: const TextStyle(color: AppColors.danger)),
           )
         else if (items.isEmpty && !widget.compact)
           EmptyHint(l10n.noAttachments)
@@ -280,7 +280,7 @@ class _AttachmentsPanelState extends State<AttachmentsPanel> {
                   if (widget.canDelete)
                     IconButton(
                       icon: const Icon(Icons.delete_outline, size: 20),
-                      color: AppColors.coral,
+                      color: AppColors.danger,
                       onPressed: () => _delete(att['id'] as String),
                     ),
                 ],

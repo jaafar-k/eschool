@@ -11,7 +11,7 @@ Format: newest first. When closing an item from [`docs/GAPS.md`](docs/GAPS.md), 
 ### Added
 
 - **CSV import / export (GAPS T4):** Admin export/import for users (`GET/POST /users/export|import`), enrollments (`/classes/enrollments/export|import`), and grades (`/grades/export|import`). School-scoped; user import limited to STUDENT/TEACHER/PARENT; passwords never exported.
-- **Audit activity log (GAPS T5):** `AuditLog` model; `GET /audit-logs` (ADMIN); admin `/audit` page. Logs user/enrollment/grade writes and CSV import/export (counts only — no passwords/CSV bodies).
+- **Audit activity log (GAPS T5):** `AuditLog` model; `GET /audit-logs` (ADMIN); admin `/audit` page. Logs user/enrollment/grade writes and CSV import/export (counts only - no passwords/CSV bodies).
 - **Messaging moderation (GAPS A2):** Admin `/messages` school-wide DM feed (filter visibility, search, hide/unhide/delete). API: `GET /messages/moderation`, `PATCH /messages/:id/visibility`, `DELETE /messages/:id`, blocked-words catalog. `Message.hiddenAt` / `hiddenById`. Send rejects shared EN/FR/AR blocklist; participants no longer see hidden messages in threads or conversation previews.
 - **Quiz retries:** Teachers set `Assignment.maxRetries` (extra attempts after the first) on AUTO/MIXED MC & T&F quizzes. Completions track `attemptCount`; submit allows retakes until exhausted. Mobile create/edit + student “Try again”; admin homework create/detail field.
 - **Auto-graded quizzes (GAPS M7 Phase A):** `QuizQuestion` / `QuizOption` / `QuizAnswer` (MC + TRUE_FALSE). Opt-in `gradingMode: AUTO`. API question CRUD + `POST /assignments/:id/quiz/submit` auto-scores. Mobile: teacher adds questions on AUTO tests; student answers + sees score/correctness after submit. Max score syncs from question points.
@@ -20,10 +20,10 @@ Format: newest first. When closing an item from [`docs/GAPS.md`](docs/GAPS.md), 
 - **Comments moderation (GAPS A3, admin):** `/comments` moderation UI (filter by visibility/type, search, hide/unhide/delete). API: `GET /comments/moderation`, `PATCH /comments/:id/visibility`, blocked-words catalog; `Comment.hiddenAt` / `hiddenById`. Create/edit rejects EN/FR/AR blocklist matches; non-admins no longer see hidden comments.
 - **Branding logo upload (GAPS T6):** `POST/DELETE /schools/mine/logo` (ADMIN); public `GET /api/v1/public/logos/:filename`; admin BrandingPage file upload/clear; optional external URL kept. Mobile resolves API-relative logo paths.
 - **Announcements edit (GAPS T3):** API `GET` + `PATCH /announcements/:id`; admin `/announcements/:id/edit` (create form reused).
-- **Homework admin depth (GAPS T1):** `/homework/:id` detail — edit metadata + expected minutes, steps CRUD, per-student completion overview/toggle. Create + list support expected minutes; title links to detail.
-- **Curriculum admin (GAPS A1):** `/courses/:id/curriculum` — add/edit chapters and lessons (title, description). Linked from courses list and course edit. Uses existing `POST/PATCH` chapter & lesson API (no delete yet).
+- **Homework admin depth (GAPS T1):** `/homework/:id` detail - edit metadata + expected minutes, steps CRUD, per-student completion overview/toggle. Create + list support expected minutes; title links to detail.
+- **Curriculum admin (GAPS A1):** `/courses/:id/curriculum` - add/edit chapters and lessons (title, description). Linked from courses list and course edit. Uses existing `POST/PATCH` chapter & lesson API (no delete yet).
 - **Take attendance (GAPS A4 / M3):**
-  - Admin: `/attendance/take` — pick section + date, mark PRESENT/ABSENT/LATE/EXCUSED, save via `POST /attendance/sessions` (upsert). List page “Take attendance” CTA and per-row Retake.
+  - Admin: `/attendance/take` - pick section + date, mark PRESENT/ABSENT/LATE/EXCUSED, save via `POST /attendance/sessions` (upsert). List page “Take attendance” CTA and per-row Retake.
   - Mobile teachers: session list (class, date, status counts) + FAB take-roll screen; tap session to retake. Students/parents keep record history view.
 
 ### Docs

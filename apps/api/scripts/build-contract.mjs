@@ -13,12 +13,12 @@ src = src
 // Doc comments unsupported in Prisma 8 PSL for SQLite emit
 src = src.replace(/\/\*\*[\s\S]*?\*\//g, '');
 
-// SQLite experimental: no boolean scalar — Int 0/1, never @default(false)
+// SQLite experimental: no boolean scalar - Int 0/1, never @default(false)
 src = src.replace(/\bBoolean\b/g, 'Int');
 src = src.replace(/@default\(false\)/g, '@default(0)');
 src = src.replace(/@default\(true\)/g, '@default(1)');
 
-// cuid defaults not applicable on sqlite/text — generate ids in app code
+// cuid defaults not applicable on sqlite/text - generate ids in app code
 src = src.replace(/\s*@default\(cuid\(\)\)/g, '');
 
 // Field type becomes temporal.updatedAt()

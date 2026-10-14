@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CalendarRange } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { toast } from '../lib/toast';
 
 function dateToIso(value: string): string | null {
   if (!value) return null;
@@ -21,13 +22,13 @@ export function SemesterCreatePage() {
     startsAt: '',
     endsAt: '',
   });
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     try {
       await api.semesters.create({
         name: form.name,
@@ -37,7 +38,7 @@ export function SemesterCreatePage() {
       });
       navigate('/semesters');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -51,7 +52,7 @@ export function SemesterCreatePage() {
         backTo="/semesters"
         backLabel={t('semesters.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
         <label className="block text-sm">
           <span className="es-label">{t('semesters.name')}</span>

@@ -17,6 +17,7 @@ import {
   ModerationQueryDto,
   SetCommentVisibilityDto,
   UpdateCommentDto,
+  UpsertBlockedWordDto,
 } from './dto.js';
 import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
 import { RolesGuard } from '../common/roles.guard.js';
@@ -27,7 +28,7 @@ import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 export class CommentsController {
   constructor(private comments: CommentsService) {}
 
-  /** Admin school-wide moderation feed — register before parametric routes. */
+  /** Admin school-wide moderation feed - register before parametric routes. */
   @Get('moderation')
   @Roles(Role.ADMIN)
   moderation(
@@ -39,8 +40,27 @@ export class CommentsController {
 
   @Get('moderation/blocked-words')
   @Roles(Role.ADMIN)
-  blockedWords() {
-    return this.comments.blockedWordsCatalog();
+  blockedWords(@CurrentUser() user: AuthUser) {
+    return this.comments.blockedWordsCatalog(user);
+  }
+
+  @Post('moderation/blocked-words')
+  @Roles(Role.ADMIN)
+  addBlockedWord(
+    @Body() dto: UpsertBlockedWordDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.comments.addBlockedWord(user, dto.lang, dto.word);
+  }
+
+  @Delete('moderation/blocked-words')
+  @Roles(Role.ADMIN)
+  removeBlockedWord(
+    @Query('lang') lang: string,
+    @Query('word') word: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.comments.removeBlockedWord(user, lang, word);
   }
 
   @Get()

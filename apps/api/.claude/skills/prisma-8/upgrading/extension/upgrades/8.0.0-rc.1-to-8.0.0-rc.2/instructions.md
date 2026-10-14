@@ -14,7 +14,7 @@ changes:
       Reading a check off a built node is unchanged (`check.name`), and `check.prefix` tells
       you whether it is wire-named. Contract JSON hydrates through
       `checkConstraintInputFromSerialized`, which rejects a `prefix` that does not parse out of
-      the `name`. `resolveValueSetValues` is gone — a check no longer references a value set,
+      the `name`. `resolveValueSetValues` is gone - a check no longer references a value set,
       so there is nothing to resolve; the members are already baked into the predicate text.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -26,12 +26,12 @@ changes:
   - id: add-check-constraint-call-takes-an-expression
     summary: |
       `AddCheckConstraintCall` is now constructed as
-      `(schemaName, tableName, constraintName, expression)` — the `column` and `values`
+      `(schemaName, tableName, constraintName, expression)` - the `column` and `values`
       parameters are gone, and the rendered DDL is
       `ALTER TABLE … ADD CONSTRAINT "x" CHECK (<expression>)` with the predicate emitted
       verbatim. The matching migration-class method takes
       `{ schema, table, constraint, expression }`. `DropCheckConstraintCall` is unchanged.
-      There is no compatibility overload — update every construction site.
+      There is no compatibility overload - update every construction site.
     detection:
       glob: "**/*.{ts,mts,cts}"
       contains:
@@ -42,8 +42,8 @@ changes:
     summary: |
       The options bag on `typescriptContract` / `typescriptContractFromPath` now requires
       `createNamespace` alongside `defaultControlPolicy`. Stamping a specifier default carries
-      a consequence — derived CHECK constraints are stripped from tables the stamped policy
-      leaves non-managed — and the strip rebuilds storage namespaces through the target's
+      a consequence - derived CHECK constraints are stripped from tables the stamped policy
+      leaves non-managed - and the strip rebuilds storage namespaces through the target's
       factory, so the two options travel together. Pass the same factory the PSL specifier
       already takes:
       `typescriptContract(contract, output, { defaultControlPolicy: 'external' })` becomes
@@ -71,11 +71,11 @@ changes:
       constraint verbatim, so any hand-written or platform-installed check on a table your
       extension manages is visible for the first time: it verifies as an undeclared extra under
       `--strict` and becomes a `dropCheckConstraint` under a policy that allows `destructive`.
-      If your extension installs checks out of band — through a raw-SQL migration step rather
-      than through the contract — declare them instead: `@@check(expression: "…", map: "<physical
+      If your extension installs checks out of band - through a raw-SQL migration step rather
+      than through the contract - declare them instead: `@@check(expression: "…", map: "<physical
       name>")` adopts a constraint under the name it already carries. Until they are declared,
-      keep the tables carrying them under an additive-only policy — the checks survive, and only
-      `--strict` verify reports them — or expect the first destructive plan against an upgraded
+      keep the tables carrying them under an additive-only policy - the checks survive, and only
+      `--strict` verify reports them - or expect the first destructive plan against an upgraded
       database to offer to drop them. Declaring them is the durable fix; see
       `authored-check-constraints` in this transition.
     detection:
@@ -92,11 +92,11 @@ changes:
       sets, so a stub context without the field raises
       `TypeError: Cannot read properties of undefined (reading 'values')` at construction, and a
       registry whose `values()` yields nothing produces a collection and a `sql()` function bag
-      with no aggregate methods at all — `TypeError: aggregate.count is not a function` at the
+      with no aggregate methods at all - `TypeError: aggregate.count is not a function` at the
       first call. A `resolve()` that answers `count` is no longer sufficient on its own: `resolve`
       settles one `(operation, input)` pair, `values` declares the vocabulary. Prefer
       `buildSqlAggregateDescriptorRegistry(descriptors, codecDescriptors)` from
-      `@internal/sql-relational-core/aggregate-descriptor-registry` over a hand-written object —
+      `@internal/sql-relational-core/aggregate-descriptor-registry` over a hand-written object -
       it settles the same registry the runtime does.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
@@ -113,17 +113,17 @@ changes:
       the operation names in the contract's emitted `AggregateTypes` block. Deriving the surface
       neither adds nor removes a method by itself, but the block a re-emit produces is not the
       list it was: PostgreSQL now declares eight operations and SQLite seven, and the bare results
-      over integer columns moved — `count`, `sum`, and `avg`. What stayed: `min` / `max`, `sum`
+      over integer columns moved - `count`, `sum`, and `avg`. What stayed: `min` / `max`, `sum`
       and `avg` over a float, `numeric`, `interval`, or `time` column, and `sum` over an
-      `UnboundedInt` column, each still in its own family — see
+      `UnboundedInt` column, each still in its own family - see
       `count-over-a-field-counts-that-field` and `aggregate-defaults-are-js-native-numbers`.
-      A contract whose block is unknown — an in-code `defineContract(...)` value, or a
-      contract emitted before `AggregateTypes` existed — resolves every one of those surfaces to
+      A contract whose block is unknown - an in-code `defineContract(...)` value, or a
+      contract emitted before `AggregateTypes` existed - resolves every one of those surfaces to
       `AggregateOperationsUnavailable`, an empty type, so the call fails with
       `Property 'count' does not exist` rather than offering selector types the declaration
       cannot supply. This is a compile-time change only: the runtime builds its methods from the
       composed registry and dispatches exactly as before. Either emit the contract and type the
-      client from the emitted `Contract`, or cast the builder to a dynamic record — see the body
+      client from the emitted `Contract`, or cast the builder to a dynamic record - see the body
       for the shape.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
@@ -140,7 +140,7 @@ changes:
       both a `withoutInput` row and an `anyInput` row, so the derived method carries both arities
       honestly: `count()` counts rows, `count(field)` counts that field's non-null values. Typed
       call sites are unaffected, because `count` took no argument before and no such call
-      compiled. Reachable through a call that bypassed the types — a `@ts-expect-error`, an
+      compiled. Reachable through a call that bypassed the types - a `@ts-expect-error`, an
       `as never` argument, or dynamic invocation. Those call sites change result whenever the
       column holds NULLs. Sweep them and drop the argument wherever `COUNT(*)` was what you meant.
     detection:
@@ -153,7 +153,7 @@ changes:
     summary: |
       An aggregate descriptor whose `operation` is not one of `count`, `sum`, `avg`, `min`, `max`
       must declare a `lower` hook. `operation` has been a `string` for a release, but a name
-      outside that alphabet was inert — no consumer surface offered it. It is live now: a
+      outside that alphabet was inert - no consumer surface offered it. It is live now: a
       contributed operation surfaces as a method on the ORM and SQL-builder aggregate surfaces
       under its own name, so it must be able to build an expression, and the closed AST alphabet
       gives it none. Registry assembly rejects a hook-less descriptor with
@@ -172,7 +172,7 @@ changes:
   - id: aggregate-defaults-are-js-native-numbers
     summary: |
       Both built-in targets split their aggregate vocabulary. `count()`, `sum()` over an integer
-      input, and `avg()` over an integer input read as `number` — where they read as a `bigint`,
+      input, and `avg()` over an integer input read as `number` - where they read as a `bigint`,
       a `bigint`-or-decimal-string, and a decimal string. Three new operations carry the lossless
       results: `countBigInt` → `bigint`, `sumBigInt` → `bigint` (over `pg/int8@1`,
       `pg/int8number@1`, and `pg/unboundedint@1` it resolves to `pg/unboundedint@1`, exact past
@@ -184,7 +184,7 @@ changes:
       ORM's `having(...)` operands, which its typed surface fixes at `number`. The SQL builder's
       comparison operands do move: `fns.gt` types both sides from one codec, so
       `fns.gt(fns.count(), 1n)` becomes `fns.gt(fns.count(), 1)`.
-      Two things to do. Re-run your contract space's `contract emit` —
+      Two things to do. Re-run your contract space's `contract emit` -
       the `AggregateTypes` block gains the three operations and the changed result codecs. Then
       fix pack tests that assert aggregate values or rendered SQL: `2n` and decimal-string
       expectations become plain numbers, and PostgreSQL's integer `avg` renders
@@ -201,7 +201,7 @@ changes:
       anyMatch: true
   - id: non-nullable-aggregate-descriptors-declare-an-empty-result
     summary: |
-      A descriptor with `nullable: false` must also declare `emptyResultJson` — the value the
+      A descriptor with `nullable: false` must also declare `emptyResultJson` - the value the
       operation answers with when no result row reaches the client at all. `AggregateResultNullability`
       (exported from `@internal/framework-components/components`) is a discriminated union, so
       `{ nullable: false }` on its own does not compile, and registry assembly rejects it at
@@ -209,7 +209,7 @@ changes:
       during emit). State the value in the **result codec's canonical JSON**, not as an
       application value: `emptyResultJson: 0` under `pg/int8number@1`, `emptyResultJson: '0'`
       under `pg/int8@1`. The empty-input answer belongs to the operation rather than to the codec
-      — `count`'s identity element is zero, an `every()`'s would be `true` — which is why it sits
+      - `count`'s identity element is zero, an `every()`'s would be `true` - which is why it sits
       on the descriptor. `ResolvedSqlAggregate` (`@internal/sql-relational-core/query-lane-context`)
       follows the same union, so a consumer that constructs one spreads the nullability rather
       than assigning `nullable: boolean`; reading `resolved.nullable` still narrows as before.
@@ -233,7 +233,7 @@ changes:
       `BigInt @default(0)` arrives as the JSON number `0`; a non-integral or unsafe number raises
       `<codec> number literal must be an integer within the safe integer range`. Two consequences
       for a pack. Any place you hand a codec a value read out of a contract, JSON, or PSL must
-      pick the matching method — `encode` takes the application value, `encodeJson` takes and
+      pick the matching method - `encode` takes the application value, `encodeJson` takes and
       returns canonical JSON. And if your pack renders DDL literal defaults itself, read the
       stored value back first: `await codec.encode(codec.decodeJson(stored), {})`, which is the
       two declared conversions in their declared order, rather than passing canonical JSON
@@ -249,7 +249,7 @@ changes:
     summary: |
       Two things change for packs. `sql.checkConstraint` is a new adapter-reported capability: an
       adapter whose target implements CHECK constraint DDL reports it, and the `@@check` authoring
-      surface is gated on it. And a check is no longer "derived" merely by being wire-named —
+      surface is gated on it. And a check is no longer "derived" merely by being wire-named -
       user-authored checks are wire-named too. Derivation is now decided by whether the wire prefix
       is one derivation would produce for a column of that table. A pack that read
       `check.prefix !== undefined` to mean "Prisma 8 generated this" must use the same
@@ -275,8 +275,8 @@ changes:
       anyMatch: true
   - id: config-file-is-prisma-config-with-an-orm-section
     summary: |
-      The CLI config file is `prisma.config.ts` — the `prisma-next.config.ts` name is
-      deprecated — and the config value is engine-shaped: `defineConfig` from
+      The CLI config file is `prisma.config.ts` - the `prisma-next.config.ts` name is
+      deprecated - and the config value is engine-shaped: `defineConfig` from
       `@prisma/cli-engine` wraps the whole ORM config as its `orm` section. Rename the file,
       then wrap the existing export: alias the current `defineConfig` import (from the target
       facade or CLI config-types) as `ormConfig` and write
@@ -313,7 +313,7 @@ changes:
       redeclares `prepare()` changes its return type from
       `Promise<PreparedStatement<ParamsFromDeclaration<D, CT>, Row>>` to
       `Promise<PreparedFor<ParamsFromDeclaration<D, CT>, Row>>`, importing `PreparedFor` from
-      `@internal/sql-runtime` — no logic changes. A scope of your own that installs the
+      `@internal/sql-runtime` - no logic changes. A scope of your own that installs the
       prepared-query bridge (`preparedStatementQuery`) must also install the execute bridge
       (`preparedStatementExecute`, from `@internal/sql-runtime/internal/prepared-query`),
       routing it to your bound queryable exactly as the query bridge does; without it,
@@ -327,8 +327,8 @@ changes:
   - id: prepare-defaults-to-the-contract-codec-map
     summary: |
       A facade that redeclares `prepare()` should default its codec-map parameter to
-      `ExtractCodecTypes<TContract>` alone. Intersecting it with `CodecTypesBase` — the shape
-      the in-tree facades used — collapses `keyof CT` to `string` through that type's index
+      `ExtractCodecTypes<TContract>` alone. Intersecting it with `CodecTypesBase` - the shape
+      the in-tree facades used - collapses `keyof CT` to `string` through that type's index
       signature, which costs a caller every codec-id completion in the declaration and lets an
       id no registry carries typecheck. Drop the intersection; the `CT extends CodecTypesBase`
       constraint stays and nothing else in the signature changes. If your facade exposes a
@@ -342,7 +342,7 @@ changes:
       anyMatch: true
 ---
 
-# 8.0.0-rc.1 → 8.0.0-rc.2 — Extension-author upgrade instructions
+# 8.0.0-rc.1 → 8.0.0-rc.2 - Extension-author upgrade instructions
 
 ## `stub-execution-contexts-must-carry-an-aggregate-registry`
 
@@ -361,8 +361,8 @@ const context = {
 
 Two distinct failures tell you which half is missing:
 
-- **`TypeError: Cannot read properties of undefined (reading 'values')`**, thrown from `new Collection(...)` or `orm(...)` — the stub has no `aggregateDescriptors` field at all.
-- **`TypeError: aggregate.count is not a function`** (or `posts.count is not a function`, or `fns.sum is not a function`) — the stub has a registry, but its `values()` yields nothing, so no method was installed. `resolve()` alone no longer describes the surface: `resolve` settles one `(operation, input)` pair on demand, `values` declares which operations exist.
+- **`TypeError: Cannot read properties of undefined (reading 'values')`**, thrown from `new Collection(...)` or `orm(...)` - the stub has no `aggregateDescriptors` field at all.
+- **`TypeError: aggregate.count is not a function`** (or `posts.count is not a function`, or `fns.sum is not a function`) - the stub has a registry, but its `values()` yields nothing, so no method was installed. `resolve()` alone no longer describes the surface: `resolve` settles one `(operation, input)` pair on demand, `values` declares which operations exist.
 
 A minimal hand-written stub that keeps `count` available:
 
@@ -390,9 +390,9 @@ const aggregateDescriptors = {
 };
 ```
 
-`emptyResultJson` is required on any non-nullable row — see [`non-nullable-aggregate-descriptors-declare-an-empty-result`](#non-nullable-aggregate-descriptors-declare-an-empty-result) for what the value means and which form to state it in.
+`emptyResultJson` is required on any non-nullable row - see [`non-nullable-aggregate-descriptors-declare-an-empty-result`](#non-nullable-aggregate-descriptors-declare-an-empty-result) for what the value means and which form to state it in.
 
-Prefer the real builder where the test can afford it — it applies the same validation the runtime does, including the lowering rule below.
+Prefer the real builder where the test can afford it - it applies the same validation the runtime does, including the lowering rule below.
 
 ## `aggregate-surfaces-derive-from-the-contract-s-operation-map`
 
@@ -402,13 +402,13 @@ Every aggregate surface is now a mapped type keyed by the operation names in the
 | --- | --- |
 | `collection.aggregate(fn)` | `AggregateBuilder<TContract, ModelName, NsId>` |
 | `groupBy(...).aggregate(fn)` | the same |
-| `groupBy(...).having(fn)` | `HavingBuilder<…>` — keyed by the map *intersected with* the SQL alphabet |
+| `groupBy(...).having(fn)` | `HavingBuilder<…>` - keyed by the map *intersected with* the SQL alphabet |
 | `include('rel', (rel) => …)` | `AggregateIncludeReducers<…>` on the collection |
 | `sql().select((f, fns) => …)` | `AggregateOnlyFunctions<QC>` |
 
-For a contract emitted by `prisma-next contract emit` on 8.0.0-rc.1 or later, the derivation itself takes nothing away — the block names whatever the composed stack declares. It does not name the same list it did, though: PostgreSQL now declares eight operations and SQLite seven, and the bare results over integer columns moved — `count`, `sum`, and `avg`. `min` / `max` did not, nor did `sum` and `avg` over a float, `numeric`, `interval`, or `time` column, nor `sum` over an `UnboundedInt` column; each of those stays in its own family. Re-emit, then work the two entries that carry those changes — [`count-over-a-field-counts-that-field`](#count-over-a-field-counts-that-field) and [`aggregate-defaults-are-js-native-numbers`](#aggregate-defaults-are-js-native-numbers).
+For a contract emitted by `prisma-next contract emit` on 8.0.0-rc.1 or later, the derivation itself takes nothing away - the block names whatever the composed stack declares. It does not name the same list it did, though: PostgreSQL now declares eight operations and SQLite seven, and the bare results over integer columns moved - `count`, `sum`, and `avg`. `min` / `max` did not, nor did `sum` and `avg` over a float, `numeric`, `interval`, or `time` column, nor `sum` over an `UnboundedInt` column; each of those stays in its own family. Re-emit, then work the two entries that carry those changes - [`count-over-a-field-counts-that-field`](#count-over-a-field-counts-that-field) and [`aggregate-defaults-are-js-native-numbers`](#aggregate-defaults-are-js-native-numbers).
 
-For a contract whose block is unknown, all five surfaces resolve to `AggregateOperationsUnavailable` — an empty interface carrying one optional symbol-keyed brand that names the reason on hover. Two populations reach it:
+For a contract whose block is unknown, all five surfaces resolve to `AggregateOperationsUnavailable` - an empty interface carrying one optional symbol-keyed brand that names the reason on hover. Two populations reach it:
 
 - a contract built in code with `defineContract(...)` and used without emission (fixtures, integration tests, the no-emit authoring flow);
 - a contract emitted before `AggregateTypes` existed, i.e. before 8.0.0-rc.1.
@@ -419,7 +419,7 @@ The symptom is a compile error at the call site:
 Property 'count' does not exist on type 'AggregateOperationsUnavailable'.
 ```
 
-Runtime behaviour is unchanged — the methods are installed from the composed registry either way — so a cast is a legitimate fix where the contract is deliberately un-emitted:
+Runtime behaviour is unchanged - the methods are installed from the composed registry either way - so a cast is a legitimate fix where the contract is deliberately un-emitted:
 
 ```ts
 import type { AggregateSpec } from '@internal/sql-orm-client';
@@ -441,9 +441,9 @@ const reduceToTotal = (related: unknown): unknown =>
 await readings.select('id').include('samples', (samples) => reduceToTotal(samples) as never).all();
 ```
 
-Where an argument was previously widened past the types — `aggregate.sum('counter' as never)` compiled because `AggregateFieldNames` was already `never` for such a contract — the cast moves from the argument to the builder, and the field name goes back to being a plain string.
+Where an argument was previously widened past the types - `aggregate.sum('counter' as never)` compiled because `AggregateFieldNames` was already `never` for such a contract - the cast moves from the argument to the builder, and the field name goes back to being a plain string.
 
-The better fix, wherever the pack can emit, is to emit: run `prisma-next contract emit` and type the client from the emitted `Contract`. That restores full typing — arities, admitted field names, and per-codec result types — instead of erasing it.
+The better fix, wherever the pack can emit, is to emit: run `prisma-next contract emit` and type the client from the emitted `Contract`. That restores full typing - arities, admitted field names, and per-codec result types - instead of erasing it.
 
 ## `count-over-a-field-counts-that-field`
 
@@ -454,14 +454,14 @@ await db.orm.User.aggregate((aggregate) => ({ all: aggregate.count() }));
 // SELECT COUNT(*) …
 
 await db.orm.User.aggregate((aggregate) => ({ named: aggregate.count('email') }));
-// SELECT COUNT("email") … — rows whose email is NULL are not counted
+// SELECT COUNT("email") … - rows whose email is NULL are not counted
 ```
 
-The second call used to render `COUNT(*)`: the argument was accepted and discarded. It is honoured now, because both arities are read off `count`'s rows rather than special-cased — PostgreSQL declares `count` with `input: { kind: 'any' }`, which settles into a `withoutInput` row (the zero-argument call) and an `anyInput` row (the field-taking call).
+The second call used to render `COUNT(*)`: the argument was accepted and discarded. It is honoured now, because both arities are read off `count`'s rows rather than special-cased - PostgreSQL declares `count` with `input: { kind: 'any' }`, which settles into a `withoutInput` row (the zero-argument call) and an `anyInput` row (the field-taking call).
 
 No typed call site changes meaning, because the field-taking overload did not exist before. What to sweep for is a call that got past the types:
 
-- `// @ts-expect-error` immediately above a `count(...)` call. Where the argument is a field the contract admits, the suppression is now unused and TypeScript reports the unused directive. Where it is not — a relation name, say — the directive still holds and the call still fails.
+- `// @ts-expect-error` immediately above a `count(...)` call. Where the argument is a field the contract admits, the suppression is now unused and TypeScript reports the unused directive. Where it is not - a relation name, say - the directive still holds and the call still fails.
 - `count(x as never)` or `count(x as any)`.
 - dynamic dispatch through a `Record<string, …>` cast.
 
@@ -469,7 +469,7 @@ For each, decide which count you meant. `COUNT(*)` is `count()`; `COUNT(col)` sk
 
 ## `contributed-aggregate-operations-carry-a-lowering-hook`
 
-Aggregate operation names are an open vocabulary, and they now reach the consumer surfaces. The SQL alphabet holds exactly five names (`count`, `sum`, `avg`, `min`, `max`), and a pack that contributes a descriptor named outside it — `bitOr`, say — gets a method under that name on the ORM's `aggregate()`, on `groupBy().aggregate()`, and on the include reducers, plus a matching function on the SQL builder. Three rules come with that.
+Aggregate operation names are an open vocabulary, and they now reach the consumer surfaces. The SQL alphabet holds exactly five names (`count`, `sum`, `avg`, `min`, `max`), and a pack that contributes a descriptor named outside it - `bitOr`, say - gets a method under that name on the ORM's `aggregate()`, on `groupBy().aggregate()`, and on the include reducers, plus a matching function on the SQL builder. Three rules come with that.
 
 **Declare a `lower` hook.** The AST's `AggregateExpr` carries only alphabet names, so a novel operation has no default form; the hook builds its whole expression from existing nodes:
 
@@ -507,19 +507,19 @@ Both built-in targets now split their aggregate vocabulary: the bare operations 
 | Operation | Input | Result codec | Was |
 | --- | --- | --- | --- |
 | `count` | none or any | `pg/int8number@1` / `sqlite/bigintnumber@1` | `pg/int8@1` / `sqlite/bigint@1` |
-| `countBigInt` | none or any | `pg/int8@1` / `sqlite/bigint@1` | — (new) |
+| `countBigInt` | none or any | `pg/int8@1` / `sqlite/bigint@1` | - (new) |
 | `sum` | `pg/int2@1`, `pg/int4@1`, `pg/int@1`, `sql/int@1` | `pg/int8number@1` | `pg/int8@1` |
 | `sum` | `pg/int8@1`, `pg/int8number@1` | `pg/int8number@1` | `pg/numeric@1` |
 | `sum` | SQLite's integer codecs | `sqlite/bigintnumber@1` | `sqlite/bigint@1` |
-| `sumBigInt` | `pg/int2@1`, `pg/int4@1`, `pg/int@1`, `sql/int@1` | `pg/int8@1` | — (new) |
-| `sumBigInt` | `pg/int8@1`, `pg/int8number@1`, `pg/unboundedint@1` | `pg/unboundedint@1` | — (new) |
-| `sumBigInt` | SQLite's integer codecs | `sqlite/bigint@1` | — (new) |
+| `sumBigInt` | `pg/int2@1`, `pg/int4@1`, `pg/int@1`, `sql/int@1` | `pg/int8@1` | - (new) |
+| `sumBigInt` | `pg/int8@1`, `pg/int8number@1`, `pg/unboundedint@1` | `pg/unboundedint@1` | - (new) |
+| `sumBigInt` | SQLite's integer codecs | `sqlite/bigint@1` | - (new) |
 | `avg` | every PostgreSQL integer codec | `pg/float8@1`, through a result cast | `pg/numeric@1` |
-| `avgDecimal` | every PostgreSQL integer codec, plus `pg/numeric@1` | `pg/numeric@1` | — (new) |
+| `avgDecimal` | every PostgreSQL integer codec, plus `pg/numeric@1` | `pg/numeric@1` | - (new) |
 
 Everything else keeps its row: `min` / `max`, `sum` and `avg` over the float codecs, `sum` over `pg/numeric@1` and `pg/unboundedint@1`, `avg` over `pg/numeric@1` and `pg/interval@1`, and SQLite's `avg`, which was already `sqlite/real@1`.
 
-`sumBigInt` over a 64-bit input resolves to `pg/unboundedint@1` rather than `pg/int8@1`, deliberately: PostgreSQL computes that total as a `numeric`, and casting it back to `int8` would raise `bigint out of range` past 2^63. On SQLite, `sumBigInt` is offered inside SQLite's own bound — a 64-bit `SUM` overflow raises `integer overflow` in the database rather than promoting to a float.
+`sumBigInt` over a 64-bit input resolves to `pg/unboundedint@1` rather than `pg/int8@1`, deliberately: PostgreSQL computes that total as a `numeric`, and casting it back to `int8` would raise `bigint out of range` past 2^63. On SQLite, `sumBigInt` is offered inside SQLite's own bound - a 64-bit `SUM` overflow raises `integer overflow` in the database rather than promoting to a float.
 
 ### What to do
 
@@ -527,9 +527,9 @@ Everything else keeps its row: `min` / `max`, `sum` and `avg` over the float cod
 2. **Fix value assertions in pack tests.** `expect(stats.total).toBe(2n)` becomes `toBe(2)`; a decimal-string average expectation becomes a number. Where the test was proving exactness, change the *method* to the suffixed variant rather than the expectation.
 3. **Fix rendered-SQL assertions on PostgreSQL `avg`.** An integer `avg` renders `CAST(avg("t"."c") AS float8)` where it rendered a plain `avg("t"."c")`. The cast is on the **result**, so the exact `numeric` mean is computed first and rounded once.
 4. **Expect a JSON number from a SQLite include aggregate.** `sqlite/bigintnumber@1` carries a JSON projection (`CAST(… AS INTEGER)`), so an included `count` or `sum` arrives inside `json_object` as a JSON number rather than a JSON string. The transport cast to text on the flat path is unchanged.
-5. **Retype SQL-builder comparison literals against an aggregate.** `fns.gt(a, b)` types both operands from one codec, so a literal compared against `fns.count()` or an integer `fns.sum(...)` follows the aggregate's new result codec: `fns.gt(fns.count(), 1n)` becomes `fns.gt(fns.count(), 1)`. The ORM's `having(...)` is not this case — its comparand is typed `number` outright.
+5. **Retype SQL-builder comparison literals against an aggregate.** `fns.gt(a, b)` types both operands from one codec, so a literal compared against `fns.count()` or an integer `fns.sum(...)` follows the aggregate's new result codec: `fns.gt(fns.count(), 1n)` becomes `fns.gt(fns.count(), 1)`. The ORM's `having(...)` is not this case - its comparand is typed `number` outright.
 
-`count`, and `sum` over an integer input, raise `RUNTIME.DECODE_FAILED` past ±(2^53 − 1) rather than rounding, on the JSON path as well as the wire path — the guard runs after `JSON.parse`, and rounding is monotone, so a value outside the range cannot parse back inside it. They are the two results a guarded integer codec produces; `sum` over a float, `numeric`, or unbounded-integer input keeps that input's own family, and `avg` resolves to a float codec that rounds as any double does.
+`count`, and `sum` over an integer input, raise `RUNTIME.DECODE_FAILED` past ±(2^53 − 1) rather than rounding, on the JSON path as well as the wire path - the guard runs after `JSON.parse`, and rounding is monotone, so a value outside the range cannot parse back inside it. They are the two results a guarded integer codec produces; `sum` over a float, `numeric`, or unbounded-integer input keeps that input's own family, and `avg` resolves to a float codec that rounds as any double does.
 
 ## `non-nullable-aggregate-descriptors-declare-an-empty-result`
 
@@ -547,13 +547,13 @@ const count: SqlAggregateDescriptor = {
 };
 ```
 
-`AggregateResultNullability` — exported from `@internal/framework-components/components` — is a discriminated union (`{ nullable: true } | { nullable: false; emptyResultJson: JsonValue }`), so `{ nullable: false }` alone is a type error. The runtime check agrees: registry assembly raises `RUNTIME.AGGREGATE_DESCRIPTOR_INVALID`, and `contract emit` raises `CONTRACT.AGGREGATE_DESCRIPTOR_INVALID`.
+`AggregateResultNullability` - exported from `@internal/framework-components/components` - is a discriminated union (`{ nullable: true } | { nullable: false; emptyResultJson: JsonValue }`), so `{ nullable: false }` alone is a type error. The runtime check agrees: registry assembly raises `RUNTIME.AGGREGATE_DESCRIPTOR_INVALID`, and `contract emit` raises `CONTRACT.AGGREGATE_DESCRIPTOR_INVALID`.
 
-**State the value in the result codec's canonical JSON, not as an application value.** The client decodes it through the codec the same row declares, so the two must agree — and the wrong form only fails at the one moment a populated table never reaches. `count`'s zero is `0` under `pg/int8number@1` and `'0'` under `pg/int8@1`.
+**State the value in the result codec's canonical JSON, not as an application value.** The client decodes it through the codec the same row declares, so the two must agree - and the wrong form only fails at the one moment a populated table never reaches. `count`'s zero is `0` under `pg/int8number@1` and `'0'` under `pg/int8@1`.
 
 **Why it lives on the descriptor.** The empty-input answer is a property of the operation, not of the type its result carries: `count`'s identity element is zero, an `every()`'s would be `true`, a `product()`'s would be one. A codec has no way to know which.
 
-The value is read only where no result row reaches the client at all — an absent aggregate alias, or an include whose envelope never arrived. SQL answers an ordinary empty input set itself.
+The value is read only where no result row reaches the client at all - an absent aggregate alias, or an include whose envelope never arrived. SQL answers an ordinary empty input set itself.
 
 If your pack consumes a resolution rather than contributing one, `ResolvedSqlAggregate` (`@internal/sql-relational-core/query-lane-context`) follows the same union. Reading `resolved.nullable` narrows as it always did; constructing one spreads the nullability instead of assigning a boolean:
 
@@ -576,7 +576,7 @@ RUNTIME.ENCODE_FAILED: pg/int8number@1 value must be a number, got bigint 9
 
 `meta.received` names the type that arrived. `pg/int8@1`, `pg/unboundedint@1`, and `sqlite/bigint@1` read a `bigint`; `pg/int8number@1` and `sqlite/bigintnumber@1` read a `number`. The bigint codecs used to accept a number and stringify it, which meant `1.5` reached an integer column as valid decimal text.
 
-**`encodeJson` is wider on the exact codecs, and only there.** It also accepts a safe-integer `number`, because a schema language writes no `bigint` literal — `BigInt @default(0)` arrives as the JSON number `0`. A non-integral or unsafe number is refused:
+**`encodeJson` is wider on the exact codecs, and only there.** It also accepts a safe-integer `number`, because a schema language writes no `bigint` literal - `BigInt @default(0)` arrives as the JSON number `0`. A non-integral or unsafe number is refused:
 
 ```text
 RUNTIME.ENCODE_FAILED: pg/int8@1 number literal must be an integer within
@@ -610,8 +610,8 @@ PR #29965: `changes: []`. The same shape again: `@biomejs/biome` moves to 2.5.7 
 ## Why checks stopped being structured
 
 A check is now one opaque SQL string that nothing parses. Postgres reprints predicates in its
-own normalized form — a `varchar` membership test comes back as
-`((col)::text = ANY ((ARRAY[…])::text[]))` — so any structured reading of a live predicate
+own normalized form - a `varchar` membership test comes back as
+`((col)::text = ANY ((ARRAY[…])::text[]))` - so any structured reading of a live predicate
 drifts against the authored text. Equality for a wire-named check is name equality, because the
 hash already commits to the predicate; only an exact-named check compares its body, and then
 byte-for-byte.
@@ -619,7 +619,7 @@ byte-for-byte.
 
 Check emission is driven by a duck-typed `renderCheckExpressions` hook on the pack's
 `authoring` contributions, resolved the same way `qualifyColumnType` is. It receives one
-column's shape (`tableName`, `columnName`, `many`, and `memberValues` — the last present only
+column's shape (`tableName`, `columnName`, `many`, and `memberValues` - the last present only
 for a value set the toolchain owns) and returns `{ kind, columnName, expression }` candidates,
 where `kind` is `'membership'` or `'elementNotNull'`. A pack without the hook emits no checks
 at all, which is how SQLite keeps its no-CHECK stance. Nothing in the return value is a name:
@@ -633,12 +633,12 @@ constraint on a managed table therefore reaches the differ, and one the contract
 declare is an ordinary undeclared extra: reported by `db verify --strict`, and dropped by a plan
 whose control policy allows `destructive`.
 
-For an extension this matters in one specific case — a check your extension installs through a
+For an extension this matters in one specific case - a check your extension installs through a
 raw-SQL migration step rather than deriving in its contract space. That constraint used to be
 invisible and is now drop-eligible against any database the extension manages. Declare it:
 `@@check(expression: "…", map: "<its physical name>")` in the contract space adopts the
 constraint under the name it already carries, after which it is owned rather than extra and no
-plan drops it — see `authored-check-constraints` in this transition. Until you do, keep the
+plan drops it - see `authored-check-constraints` in this transition. Until you do, keep the
 tables carrying it under an additive-only policy: the check survives, plain `db verify`
 tolerates it, and only `--strict` reports it.
 
@@ -670,7 +670,7 @@ import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 export default defineConfig({ orm: ormConfig({ ... }) });
 ```
 
-Add `@prisma/cli-engine` to `devDependencies`. The inner config is unchanged — only the file
+Add `@prisma/cli-engine` to `devDependencies`. The inner config is unchanged - only the file
 name and the outer wrapper move. The loader still discovers the deprecated filename and still
 accepts the flat shape, each with a stderr deprecation warning, so nothing breaks mid-rename;
 finish both steps to silence the warnings.
@@ -693,7 +693,7 @@ method, so neither can be read the wrong way round.
 
 Extensions meet this in two places.
 
-**A facade that redeclares `prepare()`** — as the in-tree database facades do — swaps the
+**A facade that redeclares `prepare()`** - as the in-tree database facades do - swaps the
 declared return type and nothing else:
 
 ```ts
@@ -706,8 +706,8 @@ declared return type and nothing else:
 `PreparedFor` comes from `@internal/sql-runtime` and resolves to whichever handle the plan
 earns.
 
-**A scope of your own** — a session, a role context, any object you hand to
-`prepared.query(...)` — carries the prepared bridges. If it installs `preparedStatementQuery`,
+**A scope of your own** - a session, a role context, any object you hand to
+`prepared.query(...)` - carries the prepared bridges. If it installs `preparedStatementQuery`,
 it must now also install `preparedStatementExecute` beside it, routing to the same queryable:
 
 ```ts
@@ -727,7 +727,7 @@ prepared statement against it.
 ## `prepare-defaults-to-the-contract-codec-map`
 
 ```ts
-// Before — the index signature on CodecTypesBase widens keyof CT to string
+// Before - the index signature on CodecTypesBase widens keyof CT to string
 CT extends CodecTypesBase = ExtractCodecTypes<TContract> & CodecTypesBase,
 
 // After
@@ -736,7 +736,7 @@ CT extends CodecTypesBase = ExtractCodecTypes<TContract>,
 
 Only the default changes. The constraint, `Declaration<CT>`, `ParamsFromDeclaration`, and the
 returned prepared handle are all as they were, and what infers at existing call sites is
-unchanged — this is about what the caller is offered and what the compiler refuses. With the
+unchanged - this is about what the caller is offered and what the compiler refuses. With the
 intersection in place, `prepare({ id: 'pg/int4' }, ...)` typechecks and then fails at
 execution with `RUNTIME.PARAM_REF_MISSING_CODEC`; without it, the wrong id is a compile
 error and the right ones complete.

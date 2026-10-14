@@ -123,7 +123,73 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addHomework => 'إضافة واجب';
 
   @override
-  String get addTest => 'إضافة اختبار';
+  String get addTest => 'إنشاء اختبار';
+
+  @override
+  String get editTest => 'تعديل الاختبار';
+
+  @override
+  String get testTitleHint => 'عنوان الاختبار';
+
+  @override
+  String get gradingModeLabel => 'التصحيح';
+
+  @override
+  String get gradingManual => 'تصحيح يدوي';
+
+  @override
+  String get manualTestHint => 'يسلّم الطلاب العمل وتصحّحه من التطبيق';
+
+  @override
+  String get addOption => 'إضافة خيار';
+
+  @override
+  String get removeOption => 'حذف الخيار';
+
+  @override
+  String get questionType => 'نوع السؤال';
+
+  @override
+  String get questionTypeMc => 'اختيار من متعدد';
+
+  @override
+  String get questionTypeTrueFalse => 'صح / خطأ';
+
+  @override
+  String get markCorrectHint => 'اضغط الدائرة لتحديد الإجابة الصحيحة';
+
+  @override
+  String get deleteQuestion => 'حذف السؤال';
+
+  @override
+  String get testSaved => 'تم حفظ الاختبار';
+
+  @override
+  String get unsavedChangesTitle => 'تغييرات غير محفوظة';
+
+  @override
+  String get unsavedChangesMessage =>
+      'احفظ التغييرات قبل المغادرة، أو تجاهلها.';
+
+  @override
+  String get discard => 'تجاهل';
+
+  @override
+  String get needTestTitle => 'أدخل عنوان الاختبار';
+
+  @override
+  String get needQuizQuestions => 'أضف سؤالاً واحداً على الأقل';
+
+  @override
+  String get needTwoOptions => 'كل سؤال يحتاج إجابتين على الأقل';
+
+  @override
+  String get needCorrectAnswer => 'حدد الإجابة الصحيحة لكل سؤال';
+
+  @override
+  String questionNeedsPrompt(int n) {
+    return 'أدخل نص السؤال $n';
+  }
 
   @override
   String get comingUp => 'القادم لفصولك';
@@ -641,7 +707,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get autoQuizHint =>
-      'اختيار من متعدد وصح/خطأ — تُحسب الدرجة عند التسليم';
+      'اختيار من متعدد وصح/خطأ - تُحسب الدرجة عند التسليم';
 
   @override
   String get quizQuestions => 'أسئلة الاختبار';
@@ -719,7 +785,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get offlineBanner =>
-      'أنت غير متصل — تُعرض البيانات المحفوظة. اسحب للتحديث عند عودة الاتصال.';
+      'أنت غير متصل - تُعرض البيانات المحفوظة. اسحب للتحديث عند عودة الاتصال.';
 
   @override
   String get timetableScope => 'عرض';
@@ -729,7 +795,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String sectionTimetable(String section) {
-    return '$section — الجدول الكامل';
+    return '$section - الجدول الكامل';
   }
 
   @override

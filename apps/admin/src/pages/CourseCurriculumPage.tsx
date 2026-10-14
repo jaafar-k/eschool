@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { BookOpen, Pencil, Plus } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 type Lesson = {
   id: string;
@@ -32,8 +34,7 @@ export function CourseCurriculumPage() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [siblingCourses, setSiblingCourses] = useState<SiblingCourse[]>([]);
   const [selectedSectionIds, setSelectedSectionIds] = useState<string[]>([]);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -53,7 +54,7 @@ export function CourseCurriculumPage() {
   const load = useCallback(async () => {
     if (!id) return;
     setLoading(true);
-    setError('');
+
     try {
       const course = await api.courses.get(id);
       setCourseName(course.name);
@@ -75,7 +76,7 @@ export function CourseCurriculumPage() {
       setSiblingCourses(siblings);
       setSelectedSectionIds(siblings.map((s) => s.id));
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
+      toast.error(e instanceof Error ? e.message : t('common.error'));
       setChapters([]);
     } finally {
       setLoading(false);
@@ -90,8 +91,7 @@ export function CourseCurriculumPage() {
     e.preventDefault();
     if (!id || !newChapterTitle.trim()) return;
     setBusy(true);
-    setError('');
-    setNotice('');
+
     try {
       const result = (await api.courses.addChapter(id, {
         title: newChapterTitle.trim(),
@@ -99,10 +99,10 @@ export function CourseCurriculumPage() {
       })) as { appliedToCourseCount?: number };
       setNewChapterTitle('');
       const n = result.appliedToCourseCount ?? 1;
-      if (n > 1) setNotice(t('courses.addedToSections', { count: n }));
+      if (n > 1) toast.success(t('courses.addedToSections', { count: n }));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -111,7 +111,7 @@ export function CourseCurriculumPage() {
   async function onSaveChapter(chapterId: string) {
     if (!chapterTitleDraft.trim()) return;
     setBusy(true);
-    setError('');
+
     try {
       await api.courses.updateChapter(chapterId, {
         title: chapterTitleDraft.trim(),
@@ -119,7 +119,7 @@ export function CourseCurriculumPage() {
       setEditingChapterId(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -130,8 +130,7 @@ export function CourseCurriculumPage() {
     const draft = lessonDrafts[chapterId];
     if (!draft?.title.trim()) return;
     setBusy(true);
-    setError('');
-    setNotice('');
+
     try {
       const result = (await api.courses.addLesson(chapterId, {
         title: draft.title.trim(),
@@ -143,10 +142,10 @@ export function CourseCurriculumPage() {
         [chapterId]: { title: '', description: '' },
       }));
       const n = result.appliedToCourseCount ?? 1;
-      if (n > 1) setNotice(t('courses.addedToSections', { count: n }));
+      if (n > 1) toast.success(t('courses.addedToSections', { count: n }));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -155,7 +154,7 @@ export function CourseCurriculumPage() {
   async function onSaveLesson(lessonId: string) {
     if (!lessonEditDraft.title.trim()) return;
     setBusy(true);
-    setError('');
+
     try {
       await api.courses.updateLesson(lessonId, {
         title: lessonEditDraft.title.trim(),
@@ -164,7 +163,7 @@ export function CourseCurriculumPage() {
       setEditingLessonId(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -204,8 +203,6 @@ export function CourseCurriculumPage() {
           </Link>
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
-      {notice && <p className="text-sm text-[color:var(--brand-primary)] mb-4">{notice}</p>}
 
       {loading ? (
         <p className="es-muted">{t('common.loading')}</p>
@@ -266,26 +263,21 @@ export function CourseCurriculumPage() {
                     );
                   })}
                   {siblingCourses.some((s) => !selectedSectionIds.includes(s.id)) && (
-                    <select
-                      className="es-input text-xs py-1 px-2 w-auto min-w-[8rem]"
+                    <Select
+                      size="sm"
+                      className="w-auto min-w-[8rem]"
                       value=""
-                      onChange={(e) => {
-                        const v = e.target.value;
+                      placeholder={t('courses.addSection')}
+                      onChange={(v) => {
                         if (!v) return;
                         setSelectedSectionIds((prev) =>
                           prev.includes(v) ? prev : [...prev, v],
                         );
                       }}
-                    >
-                      <option value="">{t('courses.addSection')}</option>
-                      {siblingCourses
+                      options={siblingCourses
                         .filter((s) => !selectedSectionIds.includes(s.id))
-                        .map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.label}
-                          </option>
-                        ))}
-                    </select>
+                        .map((s) => ({ value: s.id, label: s.label }))}
+                    />
                   )}
                 </div>
               </div>
@@ -342,7 +334,7 @@ export function CourseCurriculumPage() {
                         </span>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)]"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)]"
                           onClick={() => startEditChapter(ch)}
                         >
                           <Pencil size={13} />
@@ -415,7 +407,7 @@ export function CourseCurriculumPage() {
                             </div>
                             <button
                               type="button"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)] shrink-0"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)] shrink-0"
                               onClick={() => startEditLesson(lesson)}
                             >
                               <Pencil size={13} />
@@ -515,26 +507,21 @@ export function CourseCurriculumPage() {
                           {siblingCourses.some(
                             (s) => !selectedSectionIds.includes(s.id),
                           ) && (
-                            <select
-                              className="es-input text-xs py-1 px-2 w-auto min-w-[8rem]"
+                            <Select
+                              size="sm"
+                              className="w-auto min-w-[8rem]"
                               value=""
-                              onChange={(e) => {
-                                const v = e.target.value;
+                              placeholder={t('courses.addSection')}
+                              onChange={(v) => {
                                 if (!v) return;
                                 setSelectedSectionIds((prev) =>
                                   prev.includes(v) ? prev : [...prev, v],
                                 );
                               }}
-                            >
-                              <option value="">{t('courses.addSection')}</option>
-                              {siblingCourses
+                              options={siblingCourses
                                 .filter((s) => !selectedSectionIds.includes(s.id))
-                                .map((s) => (
-                                  <option key={s.id} value={s.id}>
-                                    {s.label}
-                                  </option>
-                                ))}
-                            </select>
+                                .map((s) => ({ value: s.id, label: s.label }))}
+                            />
                           )}
                         </div>
                       </div>

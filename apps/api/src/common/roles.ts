@@ -1,6 +1,6 @@
 import { Role } from '../prisma/enums.js';
 
-/** Branch admin or organization admin — both may manage the active school. */
+/** Branch admin or organization admin - both may manage the active school. */
 export function isAdminRole(role: Role): boolean {
   return role === Role.ADMIN || role === Role.ORG_ADMIN;
 }

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, type ExecutionContext } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -20,13 +20,25 @@ import { AttachmentsModule } from './attachments/attachments.module.js';
 import { CommentsModule } from './comments/comments.module.js';
 import { AuditModule } from './audit/audit.module.js';
 
+/** Named "auth" throttler must not apply school-wide - Nest runs every named limit on every route. */
+function skipAuthThrottleUnlessLoginOrRefresh(context: ExecutionContext) {
+  const req = context.switchToHttp().getRequest<{ url?: string }>();
+  const path = (req.url ?? '').split('?')[0];
+  return !(path.endsWith('/auth/login') || path.endsWith('/auth/refresh'));
+}
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    // Global guard + named "auth" profile for login/refresh (stricter via @Throttle).
+    // default: general API; auth: login/refresh only (stricter via @Throttle on AuthController).
     ThrottlerModule.forRoot([
       { name: 'default', ttl: 60_000, limit: 120 },
-      { name: 'auth', ttl: 60_000, limit: 5 },
+      {
+        name: 'auth',
+        ttl: 60_000,
+        limit: 5,
+        skipIf: skipAuthThrottleUnlessLoginOrRefresh,
+      },
     ]),
     PrismaModule,
     AuthModule,

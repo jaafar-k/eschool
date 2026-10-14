@@ -7,6 +7,7 @@ import '../widgets/assignment_due_meta.dart';
 import '../widgets/attachments_panel.dart';
 import '../widgets/comments_panel.dart';
 import '../widgets/list_search_bar.dart';
+import 'test_editor_screen.dart';
 
 class AssignmentDetailScreen extends StatefulWidget {
   const AssignmentDetailScreen({
@@ -149,122 +150,19 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     }
   }
 
-  Future<void> _addQuizQuestion(String type) async {
-    final l10n = AppLocalizations.of(context)!;
-    final a = assignment!;
-    final promptCtrl = TextEditingController();
-    final pointsCtrl = TextEditingController(text: '1');
-    final optionCtrls = type == 'TRUE_FALSE'
-        ? [
-            TextEditingController(text: l10n.trueLabel),
-            TextEditingController(text: l10n.falseLabel),
-          ]
-        : List.generate(4, (_) => TextEditingController());
-    var correctIndex = 0;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModal) {
-            return AlertDialog(
-              title: Text(
-                type == 'TRUE_FALSE' ? l10n.addTrueFalse : l10n.addMcq,
-              ),
-              content: SizedBox(
-                width: 460,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextField(
-                        controller: promptCtrl,
-                        maxLines: 3,
-                        decoration:
-                            InputDecoration(labelText: l10n.questionPrompt),
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      TextField(
-                        controller: pointsCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: l10n.points),
-                      ),
-                      const SizedBox(height: AppSpace.md),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          l10n.correctOption,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      ...List.generate(optionCtrls.length, (i) {
-                        final selected = correctIndex == i;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            children: [
-                              IconButton(
-                                onPressed: () =>
-                                    setModal(() => correctIndex = i),
-                                icon: Icon(
-                                  selected
-                                      ? Icons.check_circle
-                                      : Icons.circle_outlined,
-                                  color: selected ? AppColors.leaf : null,
-                                ),
-                              ),
-                              Expanded(
-                                child: TextField(
-                                  controller: optionCtrls[i],
-                                  decoration: InputDecoration(
-                                    labelText: l10n.optionLabel(i + 1),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(l10n.save),
-                ),
-              ],
-            );
+  Future<void> _openTestEditor() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TestEditorScreen(
+          assignmentId: widget.assignmentId,
+          userId: widget.userId,
+          onChanged: () {
+            _load();
+            widget.onChanged?.call();
           },
-        );
-      },
+        ),
+      ),
     );
-    if (ok != true || promptCtrl.text.trim().isEmpty) return;
-    final options = <Map<String, dynamic>>[];
-    for (var i = 0; i < optionCtrls.length; i++) {
-      final label = optionCtrls[i].text.trim();
-      if (label.isEmpty) continue;
-      options.add({
-        'label': label,
-        'isCorrect': i == correctIndex,
-        'sortOrder': i,
-      });
-    }
-    if (options.length < 2) return;
-    if (!options.any((o) => o['isCorrect'] == true)) {
-      options[0]['isCorrect'] = true;
-    }
-    await api.post('/assignments/${a['id']}/questions', {
-      'type': type,
-      'prompt': promptCtrl.text.trim(),
-      'points': double.tryParse(pointsCtrl.text.trim()) ?? 1,
-      'options': options,
-    });
     await _load();
     widget.onChanged?.call();
   }
@@ -613,7 +511,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
         appBar: AppBar(title: Text(l10n.assignment)),
         body: Center(
           child: Text(error ?? l10n.nothingToShow,
-              style: const TextStyle(color: AppColors.coral)),
+              style: const TextStyle(color: AppColors.danger)),
         ),
       );
     }
@@ -662,6 +560,13 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
       appBar: AppBar(
         title: Text(a['title'] as String? ?? l10n.assignment),
         actions: [
+          if (widget.canEdit &&
+              (a['type'] as String?) == 'TEST')
+            IconButton(
+              tooltip: l10n.editTest,
+              icon: const Icon(Icons.quiz_outlined),
+              onPressed: _openTestEditor,
+            ),
           if (widget.canEdit)
             IconButton(
               icon: const Icon(Icons.edit_outlined),
@@ -811,16 +716,12 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                           : ((a['questions'] as List?) ?? []).length,
                     ),
                   ),
-                  if (widget.canEdit) ...[
-                    TextButton(
-                      onPressed: () => _addQuizQuestion('MC'),
-                      child: Text(l10n.addMcq),
+                  if (widget.canEdit)
+                    TextButton.icon(
+                      onPressed: _openTestEditor,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: Text(l10n.editTest),
                     ),
-                    TextButton(
-                      onPressed: () => _addQuizQuestion('TRUE_FALSE'),
-                      child: Text(l10n.addTrueFalse),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -854,6 +755,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                     AppSpace.sm,
                   ),
                   child: Card(
+                    clipBehavior: Clip.antiAlias,
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpace.md),
                       child: Column(
@@ -883,7 +785,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline,
                                       size: 18),
-                                  color: AppColors.coral,
+                                  color: AppColors.danger,
                                   onPressed: () =>
                                       _deleteQuestion(q['id'] as String),
                                 ),
@@ -896,47 +798,90 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                             final showWrong = locked &&
                                 selected &&
                                 o['isCorrect'] != true;
-                            return ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                showCorrect
-                                    ? Icons.check_circle
-                                    : showWrong
-                                        ? Icons.cancel
-                                        : selected
-                                            ? Icons.radio_button_checked
-                                            : Icons.radio_button_off,
-                                color: showCorrect
-                                    ? AppColors.leaf
-                                    : showWrong
-                                        ? AppColors.coral
-                                        : selected
-                                            ? Theme.of(context).colorScheme.primary
-                                            : context.mutedInk,
-                                size: 22,
-                              ),
-                              title: Text(
-                                o['label'] as String? ?? '',
-                                style: TextStyle(
-                                  color: showCorrect
-                                      ? AppColors.leaf
-                                      : showWrong
-                                          ? AppColors.coral
-                                          : null,
-                                  fontWeight: showCorrect || showWrong
-                                      ? FontWeight.w600
-                                      : null,
+                            final canSelect = isStudentLike && !locked;
+                            final accent = showCorrect
+                                ? AppColors.leaf
+                                : showWrong
+                                    ? AppColors.danger
+                                    : selected
+                                        ? Theme.of(context).colorScheme.primary
+                                        : context.mutedInk;
+                            // Own clipped Material — ListTile ink was painting
+                            // on the page Material and flashing the whole screen.
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: Material(
+                                color: selected && !locked
+                                    ? Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.08)
+                                    : Colors.transparent,
+                                borderRadius:
+                                    BorderRadius.circular(AppSpace.radius),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: !canSelect
+                                      ? null
+                                      : () {
+                                          setState(() {
+                                            _selectedOptions[
+                                                    q['id'] as String] =
+                                                o['id'] as String;
+                                          });
+                                        },
+                                  borderRadius:
+                                      BorderRadius.circular(AppSpace.radius),
+                                  splashFactory: NoSplash.splashFactory,
+                                  overlayColor:
+                                      const WidgetStatePropertyAll(
+                                    Colors.transparent,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                      horizontal: 4,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Icon(
+                                          showCorrect
+                                              ? Icons.check_circle
+                                              : showWrong
+                                                  ? Icons.cancel
+                                                  : selected
+                                                      ? Icons
+                                                          .radio_button_checked
+                                                      : Icons
+                                                          .radio_button_off,
+                                          color: accent,
+                                          size: 22,
+                                        ),
+                                        const SizedBox(width: AppSpace.md),
+                                        Expanded(
+                                          child: Text(
+                                            o['label'] as String? ?? '',
+                                            style: TextStyle(
+                                              color: showCorrect
+                                                  ? AppColors.leaf
+                                                  : showWrong
+                                                      ? AppColors.danger
+                                                      : null,
+                                              fontWeight: showCorrect ||
+                                                      showWrong
+                                                  ? FontWeight.w600
+                                                  : null,
+                                              height: 1.35,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
-                              onTap: (!isStudentLike || locked)
-                                  ? null
-                                  : () {
-                                      setState(() {
-                                        _selectedOptions[q['id'] as String] =
-                                            o['id'] as String;
-                                      });
-                                    },
                             );
                           }),
                           if (locked && ans != null)
@@ -949,7 +894,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                                 fontWeight: FontWeight.w600,
                                 color: ans['isCorrect'] == true
                                     ? AppColors.leaf
-                                    : AppColors.coral,
+                                    : AppColors.danger,
                               ),
                             ),
                         ],
@@ -1071,7 +1016,9 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Theme.of(context).colorScheme.primary,
+                                  color: brandFg(
+                                    Theme.of(context).colorScheme.primary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1093,7 +1040,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.delete_outline, size: 18),
-                                color: AppColors.coral,
+                                color: AppColors.danger,
                                 onPressed: () =>
                                     _deleteStep(step['id'] as String),
                               ),

@@ -4,23 +4,23 @@ to: "0.17"
 changes:
   - id: strip-sha256-hash-prefixes
     summary: |
-      Content hashes are bare lowercase hex from 0.17 — the `sha256:` prefix is gone from every
+      Content hashes are bare lowercase hex from 0.17 - the `sha256:` prefix is gone from every
       surface (emitted `contract.json` / `contract.d.ts`, migration manifests, refs, CLI output,
       and the database marker/ledger), and framework validators (`coreHash()` / `profileHash()`
       constructors, manifest and contract loaders) reject the legacy prefixed form. Contract hash
       VALUES are unchanged (only the prefix drops; re-emit your pack's committed contract
       artefacts), but `migrationHash` VALUES change because the hashed manifest bytes embed the
       now-bare `from`/`to` strings. Run the colocated codemod over your extension's checked-in
-      `migrations/` trees FIRST, before the snapshot-layout migrator in the entries below — the
+      `migrations/` trees FIRST, before the snapshot-layout migrator in the entries below - the
       0.17 layout migrator accepts only bare-hex trees. The codemod handles both layouts: it
       strips the prefix from every hash literal (manifests, `ops.json`, pre-store sibling
       contract snapshots, store entries under `migrations/snapshots/`, `.d.ts` branded
       literals), maps the empty-tree sentinel `sha256:empty` to `empty`, recomputes each
       `migrationHash`, and repoints `refs/*.json`. Then drop the prefix from any hash literal
-      your pack's source, fixtures, or tests hard-code — a prefixed literal now fails validation
+      your pack's source, fixtures, or tests hard-code - a prefixed literal now fails validation
       instead of round-tripping. Signed databases your extension maintains (acceptance
       harnesses, reference instances) whose marker/ledger still hold prefixed values report a
-      hash mismatch on verify — there is no compatibility shim; re-sign against the regenerated
+      hash mismatch on verify - there is no compatibility shim; re-sign against the regenerated
       contract (`prisma-next db sign`).
     detection:
       glob: "**/*.{json,ts,mts,cts,tsx}"
@@ -37,20 +37,20 @@ changes:
       where `<hex>` is the contract's 64-hex storage hash (bare hex after the
       `strip-sha256-hash-prefixes` entry above, which must run first).
       Every distinct contract is stored once, however many migrations
-      reference it. An extension source repo keeps the shallow layout — migration
+      reference it. An extension source repo keeps the shallow layout - migration
       packages sit directly under `migrations/` (no `app/` segment), so its store
       is `migrations/snapshots/` at the same depth, and every emitted
       `migration.ts` imports its bookend contracts one level up:
       `../snapshots/<hex>/contract.json` / `../snapshots/<hex>/contract.d.ts`
       (a consuming project's `app/`-nested migrations import two levels up,
-      `../../snapshots/...` — do not copy that depth into an extension repo).
+      `../../snapshots/...` - do not copy that depth into an extension repo).
       This is a clean break: there is no fallback reader for the old sibling-file
       layout, so a committed migrations tree that has not been converted fails to
-      load once you upgrade your extension's tooling — `migration plan` /
+      load once you upgrade your extension's tooling - `migration plan` /
       `migration new` / `migration check` all read contract snapshots through the
       store only, and a missing store entry fails with
       `MIGRATION.CONTRACT_SNAPSHOT_MISSING` naming the expected hash and path.
-      `migration.json` / `ops.json` / `migrationHash` are unaffected — the
+      `migration.json` / `ops.json` / `migrationHash` are unaffected - the
       contract snapshot was never part of migration identity, so converting the
       layout changes no migration's hash, and no extension-authoring SPI changes.
       To convert an existing extension repo, run the migrator once from a
@@ -83,7 +83,7 @@ changes:
       every migration graph node, `migrations/snapshots/<hex>/contract.json` +
       `contract.d.ts`, by that hash. Your extension repo's `migrations/refs/`
       normally carries only the system `head.json` pointer, which was never
-      ref-paired — this only matters if your repo also carries named refs
+      ref-paired - this only matters if your repo also carries named refs
       (e.g. from testing `ref set` against the extension's own migrations
       root). A pointer whose store entry is missing now fails with
       `MIGRATION.CONTRACT_SNAPSHOT_MISSING` naming the expected hash and path,
@@ -91,7 +91,7 @@ changes:
       one-shot migrator that folds per-package sibling snapshots (see the
       entry above) also folds any existing `refs/<name>.contract.json` /
       `refs/<name>.contract.d.ts` pairs: it write-if-absents the pair into the
-      store under the sibling pointer's `hash`, then deletes the pair — the
+      store under the sibling pointer's `hash`, then deletes the pair - the
       pointer file itself is read but never written, so it stays
       byte-identical. A `.contract.json` with no sibling pointer, or whose
       inner `storage.storageHash` disagrees with the pointer's `hash`, aborts
@@ -107,7 +107,7 @@ changes:
       The `extensionPacks` key is renamed to `extensions` across the config
       surface, the SPI, and the contract document. In your extension repo:
       (1) any `prisma.config.ts` (the extension's own contract space, a
-      sibling example app, tests) renames `extensionPacks:` to `extensions:` —
+      sibling example app, tests) renames `extensionPacks:` to `extensions:` -
       the old key fails loudly with "Config.extensionPacks is no longer
       supported; rename it to Config.extensions"; (2) the provider-API field
       `ContractSourceContext.composedExtensionPacks` is now
@@ -152,12 +152,12 @@ changes:
       anyMatch: true
   - id: scalar-type-descriptors-channel-removed
     summary: |
-      `ComponentMetadata.scalarTypeDescriptors` is retired — the unified authoring type namespace
+      `ComponentMetadata.scalarTypeDescriptors` is retired - the unified authoring type namespace
       is now the single channel for scalar types. If your extension/adapter descriptor declared
       `scalarTypeDescriptors: new Map([['String', 'pg/text@1'], ...])`, move each entry to a
       zero-arg type-constructor contribution in the descriptor's `authoring.type` namespace:
       `String: { kind: 'typeConstructor', output: { codecId: 'pg/text@1', nativeType: 'text' } }`.
-      The `nativeType` is now explicit — it was previously derived from the codec's first target
+      The `nativeType` is now explicit - it was previously derived from the codec's first target
       type, so check the codec manifest for the value to inline. Code that read
       `ControlStack.scalarTypeDescriptors` / `ContractSourceContext.scalarTypeDescriptors` should
       read `stack.scalarTypes` (the scalar type names) or derive the name ->
@@ -197,14 +197,14 @@ changes:
       anyMatch: true
   - id: default-generators-no-longer-set-storage
     summary: |
-      `@default(<generator>)` never mutates a column's storage any more — the type position is
-      the only storage decider — and the whole generator-storage-override SPI is retired with
+      `@default(<generator>)` never mutates a column's storage any more - the type position is
+      the only storage decider - and the whole generator-storage-override SPI is retired with
       it. Removed surfaces: `MutationDefaultGeneratorDescriptor.resolveGeneratedColumnDescriptor`
-      (`@internal/framework-components/control`) — generator descriptors are now
+      (`@internal/framework-components/control`) - generator descriptors are now
       `{ id, applicableCodecIds?, buildPhases? }` only, and `applicableCodecIds` remains the
       validation channel (`PSL_INVALID_DEFAULT_APPLICABILITY` on mismatch); the transitional
       `baseScalar` marker on `AuthoringTypeConstructorDescriptor` and
-      `ScalarTypeConstructorOutput` (`@internal/framework-components/authoring`) — scalar
+      `ScalarTypeConstructorOutput` (`@internal/framework-components/authoring`) - scalar
       type-constructor contributions and the derived scalar view are plain
       `{ codecId, nativeType, typeParams? }` again; and the `@internal/ids` exports
       `resolveBuiltinGeneratedColumnDescriptor` / `GeneratedColumnDescriptor` (the TS spec
@@ -275,7 +275,7 @@ changes:
   - id: rls-wire-name-helpers-moved-to-sql-schema-ir-naming
     summary: |
       The RLS wire-name helpers moved out of the target-postgres RLS surface into the
-      family-shared naming module, with generalized names — the wire-name scheme now serves
+      family-shared naming module, with generalized names - the wire-name scheme now serves
       indexes as well as policies. Deleted from
       `@internal/target-postgres/rls-canonicalize`: `formatRlsPolicyWireName`,
       `parseRlsPolicyWireName`, `normalizePredicate`, and the `RlsPolicyWireName` type. Import
@@ -301,14 +301,14 @@ changes:
       `PostgresRlsPolicyMigrationInput` is deleted from `@internal/target-postgres/types`;
       the parameter `Migration#createRlsPolicy` accepts and the renderer writes is
       `RenderedRlsPolicyLiteral`, which is `PostgresRlsPolicyInput` with absent-valued keys
-      omittable — so the flat `name` / `prefix` pair becomes `naming: { kind: "exact", name }`
+      omittable - so the flat `name` / `prefix` pair becomes `naming: { kind: "exact", name }`
       or `naming: { kind: "wire", prefix, hash }`. The contract-JSON shape is unchanged and
       keeps its own type, `SerializedRlsPolicy`, hydrated by `policyInputFromSerialized`
       (0.16's `rlsPolicyInputFromFlat`). Pack code constructing `PostgresRlsPolicy` directly
       already passed the `naming` union and is unaffected; pack code that built the flat
       migration literal, or that imported `PostgresRlsPolicyMigrationInput`, must switch to
       `RenderedRlsPolicyLiteral` and the union field. Regenerate any committed migration your
-      pack ships that calls `createRlsPolicy` — a 0.16 file fails to compile with
+      pack ships that calls `createRlsPolicy` - a 0.16 file fails to compile with
       `Property 'naming' is missing`.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -322,22 +322,22 @@ changes:
       SQL index entities are name-identified from 0.17, at both layers an extension touches.
       Contract IR (`Index` from `@internal/sql-contract/types`): `name` (full physical
       name) and `unique` are required, `prefix` marks a wire name (`name` must parse
-      back to `prefix` + 8-hex suffix), and `columns` became optional — exactly one of
+      back to `prefix` + 8-hex suffix), and `columns` became optional - exactly one of
       `columns` / `expression` must be set; the constructor and `IndexSchema` validation
       throw on the old shape, so any pack code or test fixture building `indexes: [{ columns:
       [...] }]` must add a real `name` and `unique`. The `index(...)` factory from
       `@internal/sql-contract/factories` is now `index(name, columns, opts?)`. Schema IR
       (`SqlIndexIR` from `@internal/sql-schema-ir/types`): the input requires `name` plus
       explicit `prefix` / `expression` / `where` keys, the diff-tree id is `index:<name>`
-      (tuple-derived ids are gone — assertions on `index:<col,col>` ids must switch to the
+      (tuple-derived ids are gone - assertions on `index:<col,col>` ids must switch to the
       name), and `isEqualTo` is mode-selected: both modes compare `unique`/`type` strict,
       `options` loose, `columns` ordered-strict when both sides carry them; an exact-named
       node (no `prefix`) additionally byte-compares `expression`/`where`; a wire-named node
-      never compares bodies. Construction sites must supply the real physical name — never a
+      never compares bodies. Construction sites must supply the real physical name - never a
       placeholder. Re-emit your pack's committed contract space (`build:contract-space` /
       `contract:generate`); storage hashes move for every contract that declares indexes, and
       wire-named index physical names gain the `_<8hex>` content-hash suffix (see the user-skill
-      `indexes-are-name-identified` entry for the database-convergence flow — the first
+      `indexes-are-name-identified` entry for the database-convergence flow - the first
       widening plan is renames-only).
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -379,23 +379,23 @@ changes:
       RLS policies adopt the same wire/exact identity split as indexes. On
       `PostgresRlsPolicyInput` / `PostgresPolicySchemaNodeInput`, `prefix`, `using`,
       `withCheck` (and the node input's `dependsOn`) change from optional keys to REQUIRED
-      keys typed `| undefined` — a hard compile break for every existing construction site
+      keys typed `| undefined` - a hard compile break for every existing construction site
       that omitted them: `new PostgresRlsPolicy({ …, using })` without `withCheck` no longer
       compiles. Fix: state the absent keys explicitly (`withCheck: undefined`,
       `prefix: undefined`, `dependsOn: undefined`). In the serialized policy contract schema
-      `prefix` stays optional — its presence means wire-named, absence means
+      `prefix` stays optional - its presence means wire-named, absence means
       exact-named (a verbatim adopted physical name). Both constructors now ENFORCE that a
       declared
       `prefix` matches the wire name's parsed prefix: pack code or test fixtures building a
       `PostgresRlsPolicy` / `PostgresPolicySchemaNode` whose `name` is not
       `<prefix>_<8hex>`-shaped while still passing a `prefix` (e.g. `prefix: name` for a
-      hand-written legacy name) now throw — omit `prefix` for such names; that is the
+      hand-written legacy name) now throw - omit `prefix` for such names; that is the
       exact-named spelling. Exact-named policy nodes compare by content (`operation` /
       `permissive` strict, `roles` as a deduplicated sorted set, `using` / `withCheck`
       byte-for-byte), so a
       body-drifted same-named exact policy now surfaces as a `not-equal` verify issue and a
       drop + create plan instead of being invisible. PSL policy blocks newly accept
-      `@@map("physical name")` to author the exact mode (additive — wire lowering is
+      `@@map("physical name")` to author the exact mode (additive - wire lowering is
       byte-unchanged).
     detection:
       glob: "**/*.{ts,mts,cts,prisma}"
@@ -411,13 +411,13 @@ changes:
     summary: |
       A target codec descriptor's `jsonProjection` hook is now live rather than a placeholder:
       it states, as SQL, the canonical JSON of the codec it belongs to, and the two sides are
-      required to agree — the parsed projection must equal `encodeJson(value)`, and
+      required to agree - the parsed projection must equal `encodeJson(value)`, and
       `decodeJson` of that must return the application value. If your extension contributes a
       PostgreSQL or SQLite codec descriptor whose `jsonProjection` still returns its argument
       unchanged, check that the target's own JSON conversion really is your canonical form; if
       it is not, the projection has to replace that conversion rather than post-process it.
       Where a cast is needed it belongs *inside* the projected expression, so it applies before
-      the JSON constructor sees the value — a cast applied to the constructor's result is too
+      the JSON constructor sees the value - a cast applied to the constructor's result is too
       late, because the value has already been converted. `encodeJson` / `decodeJson` move with
       the projection, in the same change.
     detection:
@@ -429,7 +429,7 @@ changes:
       anyMatch: true
   - id: pgvector-json-form-is-a-numeric-array
     summary: |
-      `pg/vector@1` encodes to and decodes from a JSON numeric array — `[1,2,3]` — where it used
+      `pg/vector@1` encodes to and decodes from a JSON numeric array - `[1,2,3]` - where it used
       the string `"[1,2,3]"`. `decodeJson` rejects the string form, because reading a vector's
       text back at double width lands on a different number: a vector's elements are `real`, and
       its text form prints the shortest decimal that round-trips *as a real*. If your extension
@@ -447,7 +447,7 @@ changes:
       declared `encodeJson` return type, and the emitted `DefaultLiteralValue` helper resolves a
       contract's literal default through that channel rather than through the codec's application
       type. A literal default lives in `contract.json`, so it is typed by what the file holds and
-      not by what the application receives — the two diverge for any codec whose canonical JSON
+      not by what the application receives - the two diverge for any codec whose canonical JSON
       differs from its application value. Re-run your contract-space build
       (`pnpm build:contract-space`, or `prisma-next contract emit`) to regenerate every
       `contract.d.ts`; the alias definition changes in each. A codec that narrows its
@@ -466,7 +466,7 @@ changes:
       that codec, or hand-writes an `int8` literal default must move to `bigint` and to the
       decimal-string JSON spelling. `parsePostgresDefault` changes with it: an introspected
       `int8` default now reads as decimal text across the whole signed 64-bit range, where it
-      previously returned a `number` for a safe integer and a string only past 2^53 — if your
+      previously returned a `number` for a safe integer and a string only past 2^53 - if your
       extension compares introspected defaults against contract defaults, that split is gone.
     detection:
       glob: "**/*.{ts,tsx}"
@@ -479,7 +479,7 @@ changes:
       An extension that contributes a codec used on a *column* must publish its target descriptors
       through `types.codecTypes.codecDescriptors` on the runtime (and control) extension
       descriptor. The renderers resolve a column's JSON projection out of the assembled descriptor
-      registry, which is built from that field alone — `codecs()` feeds a different path. A codec
+      registry, which is built from that field alone - `codecs()` feeds a different path. A codec
       reachable through `codecs()` but absent from `types.codecTypes.codecDescriptors` now fails at
       lowering with `RUNTIME.PARAM_REF_MISSING_CODEC` naming the codec id, where the renderer
       previously ignored codec identity and emitted the bare column. The failure is deliberate:
@@ -500,12 +500,12 @@ changes:
       false` for RESTRICTIVE rows). A pack whose contract-space generator runs infer (the
       supabase pattern) sees ADDITIVE movement on its next regeneration: previously omitted
       partial/expression/unique indexes adopt as exact `map:` entries, and `@@rls` no longer
-      needs an out-of-band appender — delete any `applyRlsEnablement`-style post-processing
+      needs an out-of-band appender - delete any `applyRlsEnablement`-style post-processing
       and regenerate through the checked-in generator; re-emit moves the storage hash. The
       duplicate-index validation keys exact-mode entries by name, so a reference database's
       content-identical twin indexes now validate. An index whose live name is wire-shaped
       and whose hash recomputes against the introspected content re-infers as wire-named
-      `name:` — a heuristic: a name that is not wire-shaped, or whose hash does not
+      `name:` - a heuristic: a name that is not wire-shaped, or whose hash does not
       recompute, adopts as exact `map:`.
     detection:
       glob: "**/*.{ts,mts,cts,prisma}"
@@ -520,7 +520,7 @@ changes:
       `@internal/driver-postgres` re-export `pg` types from their published
       declarations, so each now carries `@types/pg` in `dependencies` instead of
       `devDependencies`. Extension authors previously had to add `@types/pg` to their own
-      devDependencies to compile against those declarations — that workaround is now the
+      devDependencies to compile against those declarations - that workaround is now the
       hazard. `pg` ships no types of its own, so a second `@types/pg` copy at a different
       version gives `pg.Client` / `pg.Pool` two identities, and handing your own client or
       pool to a Prisma 8 API stops compiling with `Argument of type 'Client' is not
@@ -538,7 +538,7 @@ changes:
       The `@internal/*` packages are gone from the registry. Until 0.17 every
       workspace package published, so a pack could depend on `@internal/contract`,
       `@internal/sql-contract`, `@internal/framework-components` and the rest
-      directly — and many do. From 0.17 the published surface is 17 `@prisma/*`
+      directly - and many do. From 0.17 the published surface is 17 `@prisma/*`
       packages and everything else carries `"private": true` in its manifest, so
       those dependencies no longer resolve anywhere: a stale name fails at install
       time rather than resolving to an outdated artifact left on the registry.
@@ -547,7 +547,7 @@ changes:
       `@prisma/orm-family-mongo` for the family surfaces; `@prisma/orm-target-<db>` for the
       target, adapter and driver your pack extends; `@prisma/orm-toolchain` for the emitter and
       migration tooling. Each internal package became a subpath entrypoint of exactly one of
-      those, so the module you imported still exists under a new name — the mapping is one hop
+      those, so the module you imported still exists under a new name - the mapping is one hop
       and the symbols are unchanged. Declare the target shell your pack extends as a peer
       dependency rather than a dependency, so an application cannot end up with two copies of
       the target it is registered against.
@@ -558,26 +558,26 @@ changes:
       anyMatch: true
 ---
 
-# 0.16 → 0.17 — Extension-author upgrade instructions
+# 0.16 → 0.17 - Extension-author upgrade instructions
 
 ## `strip-sha256-hash-prefixes`
 
-Starting at the 0.17 release, every content hash the framework mints or accepts is bare lowercase hex — the `sha256:` prefix is removed across the board: emitted `contract.json` / `contract.d.ts` (including `StorageHashBase<'…'>` / `ProfileHashBase<'…'>` branded type literals), migration manifests, refs, CLI output, and the marker/ledger tables. The prefix carried no information (the algorithm never varied per hash), and the hash **value** — not an in-band tag — signals a format change. The hash constructors and every loader now reject the legacy prefixed form.
+Starting at the 0.17 release, every content hash the framework mints or accepts is bare lowercase hex - the `sha256:` prefix is removed across the board: emitted `contract.json` / `contract.d.ts` (including `StorageHashBase<'…'>` / `ProfileHashBase<'…'>` branded type literals), migration manifests, refs, CLI output, and the marker/ledger tables. The prefix carried no information (the algorithm never varied per hash), and the hash **value** - not an in-band tag - signals a format change. The hash constructors and every loader now reject the legacy prefixed form.
 
 Two distinct effects on your pack's checked-in artefacts:
 
-- **Contract hashes keep their value.** `storageHash` / `profileHash` are computed over contract content, which never embedded its own hash — only the textual prefix drops.
+- **Contract hashes keep their value.** `storageHash` / `profileHash` are computed over contract content, which never embedded its own hash - only the textual prefix drops.
 - **Migration hash values change.** `migrationHash` is computed over the manifest bytes, which embed the `from` / `to` contract-hash strings; with those now bare, every recomputed `migrationHash` differs from the stored one.
 
-### Migrate checked-in `migrations/` trees — before the layout migrator
+### Migrate checked-in `migrations/` trees - before the layout migrator
 
-Run the colocated codemod from your extension's repository root, **before** `scripts/migrate-migrations-layout.mjs` (the snapshot-layout entries above) — the 0.17 layout migrator accepts only bare-hex trees:
+Run the colocated codemod from your extension's repository root, **before** `scripts/migrate-migrations-layout.mjs` (the snapshot-layout entries above) - the 0.17 layout migrator accepts only bare-hex trees:
 
 ```bash
 pnpm exec tsx ./strip-sha256-hash-prefixes.ts
 ```
 
-For every on-disk migration package (a `migration.json` with a sibling `ops.json`) it strips the prefix from the manifest's `from` / `to`, from hash literals inside `ops.json`, in pre-store sibling contract snapshots (`*-contract.json`, `*.d.ts`, `migration.ts`), and in content-addressed store entries (`migrations/snapshots/<hex>/contract.json` + `contract.d.ts` — the directory name is the hash's hex and does not change), recomputes `migrationHash` over the bare-hex content, and rewrites `refs/*.json` — repointing refs that held old migration hashes at the recomputed ones, and mapping the empty-tree sentinel `sha256:empty` to `empty`. The edit is format-preserving (only hash literals and the recomputed hash value change) and idempotent: re-running over an already-bare tree makes no further changes.
+For every on-disk migration package (a `migration.json` with a sibling `ops.json`) it strips the prefix from the manifest's `from` / `to`, from hash literals inside `ops.json`, in pre-store sibling contract snapshots (`*-contract.json`, `*.d.ts`, `migration.ts`), and in content-addressed store entries (`migrations/snapshots/<hex>/contract.json` + `contract.d.ts` - the directory name is the hash's hex and does not change), recomputes `migrationHash` over the bare-hex content, and rewrites `refs/*.json` - repointing refs that held old migration hashes at the recomputed ones, and mapping the empty-tree sentinel `sha256:empty` to `empty`. The edit is format-preserving (only hash literals and the recomputed hash value change) and idempotent: re-running over an already-bare tree makes no further changes.
 
 Use `--check` for a dry run that lists files still needing the fix and exits non-zero if any remain:
 
@@ -587,15 +587,15 @@ pnpm exec tsx ./strip-sha256-hash-prefixes.ts --check
 
 ### Re-emit committed contract artefacts
 
-If your pack commits emitted contract artefacts (a pack contract under `src/contract/`, test fixtures, example spaces), re-emit them the way your pack generates them (`prisma-next contract emit` or your regeneration script). The regenerated files differ only in hash representation — the hash values themselves are unchanged.
+If your pack commits emitted contract artefacts (a pack contract under `src/contract/`, test fixtures, example spaces), re-emit them the way your pack generates them (`prisma-next contract emit` or your regeneration script). The regenerated files differ only in hash representation - the hash values themselves are unchanged.
 
 ### Update hash literals your pack hard-codes
 
-Sweep your pack's source, fixtures, and tests for `sha256:`-prefixed literals — hand-built contract fixtures, expected `migrationHash` assertions, stub hashes in unit tests. Drop the prefix everywhere; for migration hashes, take the new value from the regenerated manifest, since the value itself changed. Constructing a hash via the framework's `coreHash()` / `profileHash()` constructors with a prefixed string now throws instead of round-tripping.
+Sweep your pack's source, fixtures, and tests for `sha256:`-prefixed literals - hand-built contract fixtures, expected `migrationHash` assertions, stub hashes in unit tests. Drop the prefix everywhere; for migration hashes, take the new value from the regenerated manifest, since the value itself changed. Constructing a hash via the framework's `coreHash()` / `profileHash()` constructors with a prefixed string now throws instead of round-tripping.
 
 ### Database marker/ledger
 
-There is no compatibility shim: a database whose marker/ledger rows still hold prefixed values reports a hash mismatch on `prisma-next db verify`. This applies to any signed database your extension maintains — acceptance harnesses, reference instances. Re-sign each against its regenerated contract:
+There is no compatibility shim: a database whose marker/ledger rows still hold prefixed values reports a hash mismatch on `prisma-next db verify`. This applies to any signed database your extension maintains - acceptance harnesses, reference instances. Re-sign each against its regenerated contract:
 
 ```bash
 prisma-next db sign
@@ -603,7 +603,7 @@ prisma-next db sign
 
 ### Validation
 
-After the codemod and re-emit, run `pnpm typecheck && pnpm test` in your extension repo, and exercise any flow that loads your migrations — the loader recomputes and verifies each manifest's `migrationHash` on read, so a stale or still-prefixed manifest fails immediately. `git grep -n "sha256:"` over your repository should return no hits in committed artefacts.
+After the codemod and re-emit, run `pnpm typecheck && pnpm test` in your extension repo, and exercise any flow that loads your migrations - the loader recomputes and verifies each manifest's `migrationHash` on read, so a stale or still-prefixed manifest fails immediately. `git grep -n "sha256:"` over your repository should return no hits in committed artefacts.
 
 ## `adopt-sql-json-projection-ast-foundations`
 
@@ -625,7 +625,7 @@ The wire-name mechanics are family-shared from 0.17 (they now serve secondary in
 | `normalizePredicate(sql)` | `normalizeSqlBody(sql)` |
 | `RlsPolicyWireName` (type) | `WireName` (type) |
 
-Behavior is byte-identical — same `<prefix>_<8hex>` format and parse pattern, same treat-as-all-prefix contract for names that do not parse, same minimal trim-and-collapse normalizer (still a stability commitment: any change would re-suffix every wire name). `@internal/target-postgres/rls-canonicalize` keeps the RLS-specific exports (`computeContentHash`, `ContentHashParts`, `POLICY_OPERATION_PREDICATES`, `RlsPolicyOperation`); there are no re-export shims for the moved names. The naming module additionally exposes `computeIndexContentHash`, `WIRE_NAME_PREFIX_MAX_LENGTH` (54), and `assertWireNamePrefixLength` — the index-side siblings of the RLS hash assembly.
+Behavior is byte-identical - same `<prefix>_<8hex>` format and parse pattern, same treat-as-all-prefix contract for names that do not parse, same minimal trim-and-collapse normalizer (still a stability commitment: any change would re-suffix every wire name). `@internal/target-postgres/rls-canonicalize` keeps the RLS-specific exports (`computeContentHash`, `ContentHashParts`, `POLICY_OPERATION_PREDICATES`, `RlsPolicyOperation`); there are no re-export shims for the moved names. The naming module additionally exposes `computeIndexContentHash`, `WIRE_NAME_PREFIX_MAX_LENGTH` (54), and `assertWireNamePrefixLength` - the index-side siblings of the RLS hash assembly.
 
 ## `sql-index-entities-are-name-identified`
 
@@ -635,24 +635,24 @@ Indexes are name-identified end to end. Two SPI layers change shape; take them i
 
 An index entity (`Index` from `@internal/sql-contract/types`; the `indexes: []` array in a `StorageTable`) now requires:
 
-- `name: string` — the full physical name, always present.
-- `unique: boolean` — always present.
-- `prefix?: string` — present iff the name is wire-named; the constructor enforces that `name` parses back to `prefix` + an 8-hex suffix.
-- `columns?` xor `expression?` — exactly one must be set; `where?` carries a partial-index predicate. All body strings are opaque SQL, never parsed or escaped.
+- `name: string` - the full physical name, always present.
+- `unique: boolean` - always present.
+- `prefix?: string` - present iff the name is wire-named; the constructor enforces that `name` parses back to `prefix` + an 8-hex suffix.
+- `columns?` xor `expression?` - exactly one must be set; `where?` carries a partial-index predicate. All body strings are opaque SQL, never parsed or escaped.
 
-Both the class constructor and the arktype `IndexSchema` reject the 0.16 shape. Contract-space fixtures or pack code that load `indexes: [{ columns: ['email'] }]` through validation fail with a `Contract structural validation failed: storage.namespaces.<ns> …` error whose message contains `indexes[0].name must be a string (was missing)` and `indexes[0].unique must be boolean (was missing)`; constructing the entity directly throws `Index: every index carries a full physical name…`. Add the real physical name and `unique: false`. The `index(...)` convenience factory from `@internal/sql-contract/factories` changed signature accordingly: `index(name, columns, opts?)` (opts: `prefix`, `unique`, `type`, `options`). Packs that lower authored index inputs themselves can reuse `lowerAuthoredIndex` from `@internal/sql-contract/index-naming` — it implements the wire/exact naming rules (default prefix, `name:`-as-prefix, `map:`-as-exact) including the 54-character prefix cap.
+Both the class constructor and the arktype `IndexSchema` reject the 0.16 shape. Contract-space fixtures or pack code that load `indexes: [{ columns: ['email'] }]` through validation fail with a `Contract structural validation failed: storage.namespaces.<ns> …` error whose message contains `indexes[0].name must be a string (was missing)` and `indexes[0].unique must be boolean (was missing)`; constructing the entity directly throws `Index: every index carries a full physical name…`. Add the real physical name and `unique: false`. The `index(...)` convenience factory from `@internal/sql-contract/factories` changed signature accordingly: `index(name, columns, opts?)` (opts: `prefix`, `unique`, `type`, `options`). Packs that lower authored index inputs themselves can reuse `lowerAuthoredIndex` from `@internal/sql-contract/index-naming` - it implements the wire/exact naming rules (default prefix, `name:`-as-prefix, `map:`-as-exact) including the 54-character prefix cap.
 
 ### Schema IR: `SqlIndexIR`
 
-`SqlIndexIRInput` requires `name` and adds explicit `prefix` / `expression` / `where` keys (the package's every-field-required convention: state absence with `undefined`, never by omission), and `columns` became `readonly string[] | undefined` (xor `expression`). The node's diff-tree `id` is now `index:<name>` — the old tuple-derived `index:<col,col>` ids are gone, so any test asserting child ids or diff paths must use the physical name. `isEqualTo` is mode-selected by the receiver: both modes compare `unique` strict, `type` strict, `options` loosely (`String()`-coerced), and `columns` ordered-strict when both sides carry them; an exact-named receiver (`prefix === undefined`) additionally byte-compares `expression ?? ''` and `where ?? ''`; a wire-named receiver never compares bodies. Introspection now captures expression and partial indexes at full fidelity and preserves same-tuple twin indexes — packs must not assume one index per column tuple.
+`SqlIndexIRInput` requires `name` and adds explicit `prefix` / `expression` / `where` keys (the package's every-field-required convention: state absence with `undefined`, never by omission), and `columns` became `readonly string[] | undefined` (xor `expression`). The node's diff-tree `id` is now `index:<name>` - the old tuple-derived `index:<col,col>` ids are gone, so any test asserting child ids or diff paths must use the physical name. `isEqualTo` is mode-selected by the receiver: both modes compare `unique` strict, `type` strict, `options` loosely (`String()`-coerced), and `columns` ordered-strict when both sides carry them; an exact-named receiver (`prefix === undefined`) additionally byte-compares `expression ?? ''` and `where ?? ''`; a wire-named receiver never compares bodies. Introspection now captures expression and partial indexes at full fidelity and preserves same-tuple twin indexes - packs must not assume one index per column tuple.
 
 ### Committed contract spaces
 
-Re-emit your pack's contract space with the upgraded toolchain (`build:contract-space`, or your generator script à la `contract:generate`): every contract that declares indexes gets the new entry shape and a new storage hash, and wire-named index physical names gain the `_<8hex>` content-hash suffix. Databases your pack maintains (acceptance harnesses, reference instances) converge via a renames-only widening plan — see the user-skill `indexes-are-name-identified` entry for that flow. Expression and partial indexes are authorable from 0.17 (PSL `@@index(expression:/where:/unique:/type:/name: xor map:)`, TS `constraints.index` with the same matrix); declare them with `name:` for wire names, or `map:` for infer-captured exact names — hand-authoring a body under `map:` warns (`PN_EXACT_NAME_BODY_COMPARISON`) because drift detection byte-compares the authored text against Postgres's reprint. Live indexes you choose not to declare stay tolerated under an `external` control policy. The rules behind all of this — why an index is identified by its name, when the two naming modes apply, and what re-inference does to each — are decided in ADR 243, "Name-identified indexes and exact-name adoption".
+Re-emit your pack's contract space with the upgraded toolchain (`build:contract-space`, or your generator script à la `contract:generate`): every contract that declares indexes gets the new entry shape and a new storage hash, and wire-named index physical names gain the `_<8hex>` content-hash suffix. Databases your pack maintains (acceptance harnesses, reference instances) converge via a renames-only widening plan - see the user-skill `indexes-are-name-identified` entry for that flow. Expression and partial indexes are authorable from 0.17 (PSL `@@index(expression:/where:/unique:/type:/name: xor map:)`, TS `constraints.index` with the same matrix); declare them with `name:` for wire names, or `map:` for infer-captured exact names - hand-authoring a body under `map:` warns (`PN_EXACT_NAME_BODY_COMPARISON`) because drift detection byte-compares the authored text against Postgres's reprint. Live indexes you choose not to declare stay tolerated under an `external` control policy. The rules behind all of this - why an index is identified by its name, when the two naming modes apply, and what re-inference does to each - are decided in ADR 243, "Name-identified indexes and exact-name adoption".
 
 ## `rls-policy-migration-literal-carries-the-naming-union`
 
-`PostgresRlsPolicyMigrationInput` is gone. The parameter `Migration#createRlsPolicy` accepts, and the shape `CreatePostgresRlsPolicyCall.renderTypeScript` writes into a generated migration, is now `RenderedRlsPolicyLiteral` — `PostgresRlsPolicyInput` with absent-valued keys omittable, which is how a machine-rendered literal spells absence. The practical difference is the name:
+`PostgresRlsPolicyMigrationInput` is gone. The parameter `Migration#createRlsPolicy` accepts, and the shape `CreatePostgresRlsPolicyCall.renderTypeScript` writes into a generated migration, is now `RenderedRlsPolicyLiteral` - `PostgresRlsPolicyInput` with absent-valued keys omittable, which is how a machine-rendered literal spells absence. The practical difference is the name:
 
 | 0.16 | 0.17 |
 | --- | --- |
@@ -661,7 +661,7 @@ Re-emit your pack's contract space with the upgraded toolchain (`build:contract-
 
 The two flat fields could disagree; the union cannot be written wrong, which is why the migration authoring surface carries it.
 
-The stored `contract.json` shape does not change — it stays flat and now has its own type: `SerializedRlsPolicy`, hydrated by `policyInputFromSerialized` (0.16's `rlsPolicyInputFromFlat`, renamed for the boundary it serves). Both are exported from `@internal/target-postgres/types`.
+The stored `contract.json` shape does not change - it stays flat and now has its own type: `SerializedRlsPolicy`, hydrated by `policyInputFromSerialized` (0.16's `rlsPolicyInputFromFlat`, renamed for the boundary it serves). Both are exported from `@internal/target-postgres/types`.
 
 Pack code that constructs `PostgresRlsPolicy` directly already passes `naming` and needs no edit. Pack code that builds the migration literal, or that names `PostgresRlsPolicyMigrationInput` in a signature, switches to `RenderedRlsPolicyLiteral`. Regenerate any migration your pack ships that calls `createRlsPolicy`.
 
@@ -687,7 +687,7 @@ After the migration, run the extension package's typecheck, lint, and tests. Ver
 
 `@internal/postgres`, `@internal/extension-supabase`, and `@internal/driver-postgres` re-export `pg` types from their published `.d.mts` files, so each declares `@types/pg` under `dependencies` from 0.17. Compiling against those declarations no longer requires your extension to supply `@types/pg` itself.
 
-If your extension's `package.json` declares `@types/pg`, act on it. `pg` carries no types of its own, so two `@types/pg` copies in the tree give `pg.Client` and `pg.Pool` two distinct identities. Any call that hands your own client or pool to a Prisma 8 API — `new PostgresControlDriver(client)`, a driver `connect: { pool }` — then fails:
+If your extension's `package.json` declares `@types/pg`, act on it. `pg` carries no types of its own, so two `@types/pg` copies in the tree give `pg.Client` and `pg.Pool` two distinct identities. Any call that hands your own client or pool to a Prisma 8 API - `new PostgresControlDriver(client)`, a driver `connect: { pool }` - then fails:
 
 ```text
 Argument of type 'Client' is not assignable to parameter of type 'Client'.
@@ -696,7 +696,7 @@ Argument of type 'Client' is not assignable to parameter of type 'Client'.
 
 The error names the same type on both sides; the two paths under `node_modules/.pnpm/@types+pg@<version>/` in the full message are what identify it.
 
-Prefer dropping `@types/pg` from your extension's `devDependencies` and taking it transitively, so its version tracks Prisma 8's. If you keep the entry — because your own code imports `pg` directly and you want the dependency explicit — pin it to the version `@internal/postgres` depends on rather than a range that can resolve elsewhere.
+Prefer dropping `@types/pg` from your extension's `devDependencies` and taking it transitively, so its version tracks Prisma 8's. If you keep the entry - because your own code imports `pg` directly and you want the dependency explicit - pin it to the version `@internal/postgres` depends on rather than a range that can resolve elsewhere.
 
 ## Incidental lint-config bumps
 
@@ -718,11 +718,11 @@ Two properties are worth testing against a real database rather than reasoned ab
 
 ## `pgvector-json-form-is-a-numeric-array`
 
-The route matters as much as the destination here. Casting a vector's text form to `json` produces an array of numbers and looks correct — but the text prints the shortest decimal that round-trips as a `real`, so reading it at double width yields a different number than the application holds. Widening each element to `float8` before building the array keeps the exact value the `real` denotes.
+The route matters as much as the destination here. Casting a vector's text form to `json` produces an array of numbers and looks correct - but the text prints the shortest decimal that round-trips as a `real`, so reading it at double width yields a different number than the application holds. Widening each element to `float8` before building the array keeps the exact value the `real` denotes.
 
 ## `default-literal-value-resolves-through-the-codec-json-channel`
 
-Before this change the emitted type said a literal default had the codec's *application* type. That was true only while the two coincided. For a codec whose application value is a `bigint` and whose canonical JSON is a decimal string, it described a `bigint` sitting in a file that holds `"0"` — which surfaced as an assignability failure rather than as a wrong-but-quiet type.
+Before this change the emitted type said a literal default had the codec's *application* type. That was true only while the two coincided. For a codec whose application value is a `bigint` and whose canonical JSON is a decimal string, it described a `bigint` sitting in a file that holds `"0"` - which surfaced as an assignability failure rather than as a wrong-but-quiet type.
 
 Regenerating is sufficient; no hand edits to a `contract.d.ts` are needed.
 

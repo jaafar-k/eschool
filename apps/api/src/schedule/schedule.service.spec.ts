@@ -448,3 +448,54 @@ describe('ScheduleService read scoping', () => {
     expect(scheduleHoliday.all).not.toHaveBeenCalled();
   });
 });
+
+describe('ScheduleService list teacherId for ORG_ADMIN', () => {
+  const orgAdmin: AuthUser = {
+    id: 'org-1',
+    email: 'org@example.com',
+    role: Role.ORG_ADMIN,
+    schoolId: 'school-a',
+    firstName: 'Org',
+    lastName: 'Admin',
+  };
+
+  it('applies teacher course filter when ORG_ADMIN passes teacherId', async () => {
+    const user = makeChain({
+      first: vi.fn().mockResolvedValue({ id: 'teacher-samir' }),
+    });
+    const course = makeChain({
+      all: vi.fn().mockResolvedValue([{ id: 'course-phys' }]),
+    });
+    const scheduleSession = makeChain({
+      all: vi.fn().mockResolvedValue([]),
+    });
+    const prisma = {
+      orm: {
+        User: user,
+        Course: course,
+        ScheduleSession: scheduleSession,
+      },
+    };
+    const service = new ScheduleService(prisma as never);
+
+    await service.list(
+      {
+        from: '2026-10-12T00:00:00.000Z',
+        to: '2026-10-19T00:00:00.000Z',
+        teacherId: 'teacher-samir',
+        kind: 'all',
+      },
+      orgAdmin,
+    );
+
+    expect(user.where).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'teacher-samir',
+        role: Role.TEACHER,
+      }),
+    );
+    expect(course.where).toHaveBeenCalledWith(
+      expect.objectContaining({ teacherId: 'teacher-samir' }),
+    );
+  });
+});

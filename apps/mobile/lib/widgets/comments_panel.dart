@@ -109,7 +109,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
         else if (error != null)
           Padding(
             padding: const EdgeInsets.all(AppSpace.page),
-            child: Text(error!, style: const TextStyle(color: AppColors.coral)),
+            child: Text(error!, style: const TextStyle(color: AppColors.danger)),
           )
         else if (items.isEmpty)
           EmptyHint(l10n.noComments)
@@ -148,7 +148,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
                   if (mine)
                     IconButton(
                       icon: const Icon(Icons.delete_outline, size: 18),
-                      color: AppColors.coral,
+                      color: AppColors.danger,
                       onPressed: () => _delete(c['id'] as String),
                     ),
                 ],
@@ -175,11 +175,17 @@ class _CommentsPanelState extends State<CommentsPanel> {
                 const SizedBox(width: AppSpace.sm),
                 IconButton.filled(
                   onPressed: sending ? null : _send,
+                  style: IconButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  ),
                   icon: sending
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
                         )
                       : const Icon(Icons.send_rounded, size: 20),
                 ),

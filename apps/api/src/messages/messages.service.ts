@@ -10,10 +10,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
 import { AuthUser } from '../common/decorators.js';
 import { isAdminRole } from '../common/roles.js';
-import {
-  blockedWordsByLang,
-  findBlockedWords,
-} from '../common/blocked-words.js';
+import { findBlockedWords } from '../common/blocked-words.js';
+import { BlockedWordsService } from '../common/blocked-words.service.js';
 import {
   MessageModerationQueryDto,
   SendMessageDto,
@@ -47,10 +45,14 @@ function likeContains(q: string) {
 
 @Injectable()
 export class MessagesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private blockedWords: BlockedWordsService,
+  ) {}
 
-  private assertCleanBody(body: string) {
-    const hits = findBlockedWords(body);
+  private async assertCleanBody(body: string, schoolId: string) {
+    const dict = await this.blockedWords.flatDictionary(schoolId);
+    const hits = findBlockedWords(body, dict);
     if (hits.length === 0) return;
     throw new BadRequestException({
       message: 'Message blocked: inappropriate language detected',
@@ -79,7 +81,7 @@ export class MessagesService {
     const enrolledClassIds = enrollments.map((e) => e.classId);
     if (!enrolledClassIds.length) return [];
 
-    // Active classes only — soft-deleted rooms/courses must not seed contacts
+    // Active classes only - soft-deleted rooms/courses must not seed contacts
     const classes = await this.prisma.orm.ClassRoom.where((c) =>
       c.id.in(enrolledClassIds),
     )
@@ -196,14 +198,14 @@ export class MessagesService {
       .first();
     if (!peer) throw new NotFoundException('User not found');
 
-    const allowed = await this.canMessagePeer(actor, peerId, peer.role);
+    const allowed = await this.canMessagePeer(actor, peerId, peer.role as Role);
     if (!allowed) {
       throw new ForbiddenException('Not allowed to message this user');
     }
     return peer;
   }
 
-  /** Targeted eligibility check — avoids materializing the full contacts list. */
+  /** Targeted eligibility check - avoids materializing the full contacts list. */
   private async canMessagePeer(
     actor: AuthUser,
     peerId: string,
@@ -218,7 +220,7 @@ export class MessagesService {
       const enrolledClassIds = myEnrollments.map((e) => e.classId);
       if (!enrolledClassIds.length) return false;
 
-      // Active classrooms only — parity with contactsForStudent
+      // Active classrooms only - parity with contactsForStudent
       const activeRooms = await this.prisma.orm.ClassRoom.where((c) =>
         c.id.in(enrolledClassIds),
       )
@@ -393,7 +395,7 @@ export class MessagesService {
 
     const body = dto.body.trim();
     if (!body) throw new BadRequestException('Message body required');
-    this.assertCleanBody(body);
+    await this.assertCleanBody(body, actor.schoolId);
 
     const peer = await this.assertCanMessage(actor, dto.recipientId);
     const [aId, bId] = orderedPair(actor.id, peer.id);
@@ -418,7 +420,7 @@ export class MessagesService {
             participantBId: bId,
           });
         } catch {
-          // Concurrent first-message race on unique pair — re-fetch
+          // Concurrent first-message race on unique pair - re-fetch
           conversation = await tx.orm.Conversation.where({
             participantAId: aId,
             participantBId: bId,
@@ -463,7 +465,7 @@ export class MessagesService {
     const visibility = (query.visibility || 'all').toLowerCase();
     const q = query.q?.trim();
 
-    // Resolve school conversation IDs first — to-one conversation fields are Orderable-only
+    // Resolve school conversation IDs first - to-one conversation fields are Orderable-only
     const schoolConversations = await this.prisma.orm.Conversation.where({
       schoolId: actor.schoolId,
     })
@@ -545,6 +547,8 @@ export class MessagesService {
       .limit(take)
       .all();
 
+    const dict = await this.blockedWords.flatDictionary(actor.schoolId);
+
     return rows.map((row) => {
       const conv = row.conversation;
       const peer =
@@ -553,7 +557,7 @@ export class MessagesService {
             ? conv.participantB
             : conv.participantA
           : null;
-      const blockedHits = findBlockedWords(row.body);
+      const blockedHits = findBlockedWords(row.body, dict);
       return {
         id: row.id,
         body: row.body,
@@ -570,8 +574,18 @@ export class MessagesService {
     });
   }
 
-  blockedWordsCatalog() {
-    return blockedWordsByLang();
+  blockedWordsCatalog(actor: AuthUser) {
+    return this.blockedWords.catalogForSchool(actor.schoolId);
+  }
+
+  addBlockedWord(actor: AuthUser, lang: string, word: string) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    return this.blockedWords.addWord(actor.schoolId, lang, word);
+  }
+
+  removeBlockedWord(actor: AuthUser, lang: string, word: string) {
+    if (!isAdminRole(actor.role)) throw new ForbiddenException();
+    return this.blockedWords.removeWord(actor.schoolId, lang, word);
   }
 
   async setVisibility(id: string, hidden: boolean, actor: AuthUser) {

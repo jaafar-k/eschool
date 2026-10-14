@@ -14,7 +14,7 @@ export type AppDb = ReturnType<typeof createDb>;
 
 /**
  * Nest wrapper around Prisma 8 SQLite client.
- * Access models via `this.prisma.orm.User` (flat — no `public` namespace on SQLite).
+ * Access models via `this.prisma.orm.User` (flat - no `public` namespace on SQLite).
  * On Postgres later: switch façade and use `orm.public.User`.
  */
 @Injectable()

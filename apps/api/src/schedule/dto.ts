@@ -89,7 +89,7 @@ export class ScheduleQueryDto {
   @IsIn(['week', 'month', 'day'])
   range?: 'week' | 'month' | 'day';
 
-  /** YYYY-MM-DD — fetch a single calendar day */
+  /** YYYY-MM-DD - fetch a single calendar day */
   @IsOptional()
   @IsString()
   date?: string;
@@ -111,7 +111,7 @@ export class ScheduleQueryDto {
   @IsString()
   classId?: string;
 
-  /** Filter by main class (ClassGroup id) — all its sections */
+  /** Filter by main class (ClassGroup id) - all its sections */
   @IsOptional()
   @IsString()
   classGroupId?: string;

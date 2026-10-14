@@ -29,10 +29,18 @@ function subjectColor(subject: string) {
   return SUBJECT_COLORS[h];
 }
 
+function sessionClassLabel(s: ScheduleSession) {
+  const c = s.class;
+  if (!c) return '';
+  return c.group ? `${c.group.name} · ${c.name}` : c.name;
+}
+
 type Props = {
   days: Date[];
   sessions: ScheduleSession[];
   holidays: ScheduleHoliday[];
+  /** Teacher view: surface section on each block (sessions span many classes). */
+  showClass?: boolean;
   onSlotClick: (day: Date, minutes: number) => void;
   onSessionClick: (session: ScheduleSession) => void;
   /** `holiday` undefined → mark a new holiday on that day. */
@@ -43,6 +51,7 @@ export function WeekCalendar({
   days,
   sessions,
   holidays,
+  showClass = false,
   onSlotClick,
   onSessionClick,
   onDayClick,
@@ -195,6 +204,7 @@ export function WeekCalendar({
                 const a = minutesInDay(new Date(s.startsAt), day);
                 const b = minutesInDay(new Date(s.endsAt), day);
                 const isBreak = s.kind === 'BREAK';
+                const className = showClass ? sessionClassLabel(s) : '';
                 const style = {
                   top: `${((a - startMin) / SLOT_MINUTES) * ROW_PX}px`,
                   height: `${Math.max(((b - a) / SLOT_MINUTES) * ROW_PX - 2, MIN_BLOCK_PX)}px`,
@@ -202,24 +212,31 @@ export function WeekCalendar({
                   width: `calc(${100 / lanes}% - 4px)`,
                   '--tt-color': isBreak ? 'var(--muted)' : subjectColor(s.subject),
                 } as CSSProperties;
-                const compact = b - a < 45;
+                const compact = b - a < (className ? 50 : 45);
+                const tipParts = [
+                  s.title,
+                  className || null,
+                  `${timeFmt(s.startsAt)}–${timeFmt(s.endsAt)}`,
+                  s.room || null,
+                ].filter(Boolean);
                 return (
                   <button
                     key={s.id}
                     type="button"
                     className={`es-tt-block${isBreak ? ' is-break' : ''}${
                       compact ? ' is-compact' : ''
-                    }`}
+                    }${className ? ' has-class' : ''}`}
                     style={style}
                     onClick={() => onSessionClick(s)}
-                    title={`${s.title} · ${timeFmt(s.startsAt)}–${timeFmt(s.endsAt)}${
-                      s.room ? ` · ${s.room}` : ''
-                    }`}
+                    title={tipParts.join(' · ')}
                   >
                     <span className="es-tt-block-title">
                       {isBreak ? <Coffee size={12} aria-hidden /> : null}
                       {s.title}
                     </span>
+                    {className ? (
+                      <span className="es-tt-block-class">{className}</span>
+                    ) : null}
                     <span className="es-tt-block-meta">
                       {timeFmt(s.startsAt)}–{timeFmt(s.endsAt)}
                       {!isBreak && s.room ? ` · ${s.room}` : ''}

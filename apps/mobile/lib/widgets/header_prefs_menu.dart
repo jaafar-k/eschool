@@ -5,7 +5,7 @@ import '../theme.dart';
 
 enum _PrefsPanel { root, language, theme }
 
-/// Overflow (⋮) — rounded soft panel with slide transitions between submenus.
+/// Overflow (⋮) - rounded soft panel with slide transitions between submenus.
 class HeaderPrefsMenu extends StatefulWidget {
   const HeaderPrefsMenu({super.key});
 
@@ -409,7 +409,7 @@ class _PrefsRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: selected ? primary : context.ink,
+                    color: selected ? context.brandAccent : context.ink,
                   ),
                 ),
               ),

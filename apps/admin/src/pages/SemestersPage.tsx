@@ -11,6 +11,7 @@ import {
 } from '../components/BulkActions';
 import { useListQuery } from '../hooks/useListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
+import { toast } from '../lib/toast';
 
 type Semester = {
   id: string;
@@ -25,7 +26,7 @@ function toDateInput(value?: string | null) {
 }
 
 function formatDate(value?: string | null) {
-  if (!value) return '—';
+  if (!value) return '-';
   return value.slice(0, 10);
 }
 
@@ -45,14 +46,13 @@ export function SemestersPage() {
     startsAt: '',
     endsAt: '',
   });
-  const [error, setError] = useState('');
 
   async function load() {
     setSemesters(await api.semesters.list());
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    load().catch((e) => toast.error(e.message));
   }, []);
 
   const searchKeys = useCallback((s: Semester) => [s.name], []);
@@ -96,7 +96,7 @@ export function SemestersPage() {
       setEditingId(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -107,7 +107,7 @@ export function SemestersPage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -124,7 +124,7 @@ export function SemestersPage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -137,7 +137,6 @@ export function SemestersPage() {
         createTo="/semesters/new"
         createLabel={t('semesters.create')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}
@@ -266,19 +265,23 @@ export function SemestersPage() {
                       <>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-primary)]"
+                          className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-fg)]"
                           onClick={() => startEdit(s)}
+                          aria-label={t('semesters.edit')}
+                          title={t('semesters.edit')}
                         >
                           <Pencil size={13} />
-                          {t('semesters.edit')}
+                          <span className="es-action-label">{t('semesters.edit')}</span>
                         </button>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-secondary)]"
+                          className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-secondary-fg)]"
                           onClick={() => onDelete(s.id)}
+                          aria-label={t('semesters.delete')}
+                          title={t('semesters.delete')}
                         >
                           <Trash2 size={13} />
-                          {t('semesters.delete')}
+                          <span className="es-action-label">{t('semesters.delete')}</span>
                         </button>
                       </>
                     )}

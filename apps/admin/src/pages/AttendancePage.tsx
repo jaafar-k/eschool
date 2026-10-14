@@ -13,6 +13,7 @@ import {
 } from '../components/BulkActions';
 import { useListQuery } from '../hooks/useListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
+import { toast } from '../lib/toast';
 
 type Session = {
   id: string;
@@ -32,14 +33,13 @@ function sessionDateParam(date: string) {
 export function AttendancePage() {
   const { t } = useTranslation();
   const [rows, setRows] = useState<Session[]>([]);
-  const [error, setError] = useState('');
 
   async function load() {
     setRows((await api.attendance.list()) as Session[]);
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    load().catch((e) => toast.error(e.message));
   }, []);
 
   const searchKeys = useCallback(
@@ -81,7 +81,7 @@ export function AttendancePage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -98,7 +98,7 @@ export function AttendancePage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -110,7 +110,7 @@ export function AttendancePage() {
         createTo="/attendance/take"
         createLabel={t('attendance.take')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}
@@ -166,7 +166,7 @@ export function AttendancePage() {
                   onChange={() => sel.toggle(s.id)}
                 />
                 <td className="px-4 py-3 font-medium">
-                  {s.class?.name || '—'}
+                  {s.class?.name || '-'}
                 </td>
                 <td className="px-4 py-3">
                   {new Date(s.date).toLocaleDateString()}
@@ -184,7 +184,7 @@ export function AttendancePage() {
                       </div>
                     )}
                     {!s.records?.length && (
-                      <span className="es-muted">—</span>
+                      <span className="es-muted">-</span>
                     )}
                   </div>
                 </td>

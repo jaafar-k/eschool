@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ChartNoAxesColumn } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { toast } from '../lib/toast';
 
 type Progress = Awaited<ReturnType<typeof api.classes.progress>>;
 
@@ -11,17 +12,15 @@ export function ClassStudentProgressPage() {
   const { t } = useTranslation();
   const { id = '', studentId = '' } = useParams();
   const [data, setData] = useState<Progress | null>(null);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!id || !studentId) return;
     setLoading(true);
-    setError('');
     try {
       setData(await api.classes.progress(id, studentId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed');
+      toast.error(e instanceof Error ? e.message : 'Failed');
       setData(null);
     } finally {
       setLoading(false);
@@ -55,7 +54,6 @@ export function ClassStudentProgressPage() {
         backTo={`/classes/${id}/roster`}
         backLabel={t('classes.roster')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
       {loading && <p className="es-muted mb-4">{t('common.loading')}</p>}
 
       {data && (
@@ -88,11 +86,11 @@ export function ClassStudentProgressPage() {
                           ? t('homework.test')
                           : t('homework.homework')}
                       </td>
-                      <td className="px-4 py-3">{a.subject ?? '—'}</td>
+                      <td className="px-4 py-3">{a.subject ?? '-'}</td>
                       <td className="px-4 py-3">
                         {a.dueAt
                           ? new Date(a.dueAt).toLocaleDateString()
-                          : '—'}
+                          : '-'}
                       </td>
                       <td className="px-4 py-3">
                         <span
@@ -141,19 +139,19 @@ export function ClassStudentProgressPage() {
                   {data.grades.map((g) => (
                     <tr key={g.id} className="es-tr">
                       <td className="px-4 py-3 font-medium">
-                        {g.course?.name ?? '—'}
+                        {g.course?.name ?? '-'}
                       </td>
                       <td className="px-4 py-3">
                         {g.semester?.name ?? t('grades.noSemester')}
                       </td>
                       <td className="px-4 py-3">
-                        {g.score != null ? g.score : '—'}
+                        {g.score != null ? g.score : '-'}
                       </td>
-                      <td className="px-4 py-3">{g.letter ?? '—'}</td>
+                      <td className="px-4 py-3">{g.letter ?? '-'}</td>
                       <td className="px-4 py-3">
                         {g.datedAt
                           ? new Date(g.datedAt).toLocaleDateString()
-                          : '—'}
+                          : '-'}
                       </td>
                     </tr>
                   ))}

@@ -18,7 +18,7 @@ class MessagesListScreen extends StatefulWidget {
   });
 
   final Map<String, dynamic> user;
-  /// When true (main tab), omit AppBar — parent shell already has a header.
+  /// When true (main tab), omit AppBar - parent shell already has a header.
   final bool embedded;
   /// Show search FAB above shell nav only when this tab is visible.
   final bool searchActive;
@@ -98,7 +98,7 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
     );
 
     return RefreshIndicator(
-      color: primary,
+      color: brandFg(primary),
       onRefresh: _load,
       child: loading
           ? ListView(
@@ -106,7 +106,7 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
               children: [
                 SizedBox(
                   height: MediaQuery.sizeOf(context).height * 0.4,
-                  child: Center(child: CircularProgressIndicator(color: primary)),
+                  child: Center(child: CircularProgressIndicator(color: brandFg(primary))),
                 ),
               ],
             )
@@ -119,7 +119,7 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
                       child: Center(
                         child: Text(
                           error!,
-                          style: const TextStyle(color: AppColors.coral),
+                          style: const TextStyle(color: AppColors.danger),
                         ),
                       ),
                     ),
@@ -212,7 +212,7 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
                                       width: 8,
                                       height: 8,
                                       decoration: BoxDecoration(
-                                        color: primary,
+                                        color: brandFg(primary),
                                         shape: BoxShape.circle,
                                       ),
                                     ),

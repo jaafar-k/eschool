@@ -13,6 +13,7 @@ import {
 } from '../components/BulkActions';
 import { useListQuery } from '../hooks/useListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
+import { toast } from '../lib/toast';
 
 type Announcement = {
   id: string;
@@ -26,14 +27,13 @@ type Announcement = {
 export function AnnouncementsPage() {
   const { t } = useTranslation();
   const [items, setItems] = useState<Announcement[]>([]);
-  const [error, setError] = useState('');
 
   async function load() {
     setItems((await api.announcements.list()) as Announcement[]);
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    load().catch((e) => toast.error(e.message));
   }, []);
 
   const searchKeys = useCallback(
@@ -79,7 +79,7 @@ export function AnnouncementsPage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -96,7 +96,7 @@ export function AnnouncementsPage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -108,7 +108,7 @@ export function AnnouncementsPage() {
         createTo="/announcements/new"
         createLabel={t('announcements.create')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}
@@ -170,7 +170,7 @@ export function AnnouncementsPage() {
                   </div>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  {a.class?.name ?? '—'}
+                  {a.class?.name ?? '-'}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap es-muted">
                   {new Date(a.createdAt).toLocaleString()}

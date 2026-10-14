@@ -124,7 +124,77 @@ class AppLocalizationsFr extends AppLocalizations {
   String get addHomework => 'Ajouter un devoir';
 
   @override
-  String get addTest => 'Ajouter un test';
+  String get addTest => 'Créer un test';
+
+  @override
+  String get editTest => 'Modifier le test';
+
+  @override
+  String get testTitleHint => 'Titre du test';
+
+  @override
+  String get gradingModeLabel => 'Notation';
+
+  @override
+  String get gradingManual => 'Note manuelle';
+
+  @override
+  String get manualTestHint =>
+      'Les élèves remettent un travail ; vous le notez dans l’app';
+
+  @override
+  String get addOption => 'Ajouter une option';
+
+  @override
+  String get removeOption => 'Supprimer l’option';
+
+  @override
+  String get questionType => 'Type de question';
+
+  @override
+  String get questionTypeMc => 'Choix multiple';
+
+  @override
+  String get questionTypeTrueFalse => 'Vrai / faux';
+
+  @override
+  String get markCorrectHint =>
+      'Touchez le cercle pour marquer la bonne réponse';
+
+  @override
+  String get deleteQuestion => 'Supprimer la question';
+
+  @override
+  String get testSaved => 'Test enregistré';
+
+  @override
+  String get unsavedChangesTitle => 'Modifications non enregistrées';
+
+  @override
+  String get unsavedChangesMessage =>
+      'Enregistrez vos modifications avant de quitter, ou ignorez-les.';
+
+  @override
+  String get discard => 'Ignorer';
+
+  @override
+  String get needTestTitle => 'Saisissez un titre de test';
+
+  @override
+  String get needQuizQuestions => 'Ajoutez au moins une question';
+
+  @override
+  String get needTwoOptions =>
+      'Chaque question nécessite au moins deux réponses';
+
+  @override
+  String get needCorrectAnswer =>
+      'Marquez la bonne réponse pour chaque question';
+
+  @override
+  String questionNeedsPrompt(int n) {
+    return 'Saisissez l’énoncé de la question $n';
+  }
 
   @override
   String get comingUp => 'À venir pour vos classes';
@@ -641,7 +711,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get autoQuiz => 'Quiz auto-noté';
 
   @override
-  String get autoQuizHint => 'QCM et vrai/faux — noté à la remise';
+  String get autoQuizHint => 'QCM et vrai/faux - noté à la remise';
 
   @override
   String get quizQuestions => 'Questions du quiz';
@@ -720,7 +790,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get offlineBanner =>
-      'Hors ligne — données enregistrées affichées. Tirez pour actualiser une fois reconnecté.';
+      'Hors ligne - données enregistrées affichées. Tirez pour actualiser une fois reconnecté.';
 
   @override
   String get timetableScope => 'Afficher';
@@ -730,7 +800,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String sectionTimetable(String section) {
-    return '$section — emploi du temps complet';
+    return '$section - emploi du temps complet';
   }
 
   @override

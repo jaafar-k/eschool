@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { GraduationCap } from 'lucide-react';
 import { api, type User } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 type Semester = { id: string; name: string; sortOrder: number };
 type Course = { id: string; name: string; classId: string };
@@ -28,7 +30,7 @@ export function GradeCreatePage() {
     letter: '',
     semesterId: searchParams.get('semesterId') ?? '',
   });
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(!isEdit);
 
@@ -60,7 +62,7 @@ export function GradeCreatePage() {
           })),
         );
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => toast.error(e.message));
   }, []);
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function GradeCreatePage() {
         setReady(true);
       })
       .catch((e) => {
-        setError(e instanceof Error ? e.message : 'Failed');
+        toast.error(e instanceof Error ? e.message : 'Failed');
         setReady(true);
       });
   }, [isEdit, editId]);
@@ -104,7 +106,7 @@ export function GradeCreatePage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     try {
       const payload = {
         classId: form.classId,
@@ -128,7 +130,7 @@ export function GradeCreatePage() {
       }
       navigate(backTo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -141,7 +143,7 @@ export function GradeCreatePage() {
       await api.grades.remove(editId);
       navigate(backTo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
       setBusy(false);
     }
   }
@@ -154,7 +156,7 @@ export function GradeCreatePage() {
         backTo={backTo}
         backLabel={t('grades.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       {!ready ? (
         <p className="es-muted">{t('common.loading')}</p>
       ) : (
@@ -162,80 +164,50 @@ export function GradeCreatePage() {
           onSubmit={onSubmit}
           className="es-card p-5 grid gap-3 sm:grid-cols-2"
         >
-          <label className="text-sm sm:col-span-2">
-            <span className="es-label">{t('classes.classCol')}</span>
-            <select
-              className="mt-1 w-full es-input"
-              value={form.classId}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  classId: e.target.value,
-                  courseId: '',
-                })
-              }
-              required
-              disabled={isEdit}
-            >
-              <option value="">—</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm sm:col-span-2">
-            <span className="es-label">{t('common.student')}</span>
-            <select
-              className="mt-1 w-full es-input"
-              value={form.studentId}
-              onChange={(e) =>
-                setForm({ ...form, studentId: e.target.value })
-              }
-              required
-              disabled={isEdit}
-            >
-              <option value="">—</option>
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.firstName} {s.lastName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm sm:col-span-2">
-            <span className="es-label">{t('nav.semesters')}</span>
-            <select
-              className="mt-1 w-full es-input"
-              value={form.semesterId}
-              onChange={(e) =>
-                setForm({ ...form, semesterId: e.target.value })
-              }
-            >
-              <option value="">{t('grades.noSemester')}</option>
-              {semesters.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm sm:col-span-2">
-            <span className="es-label">{t('courses.title')}</span>
-            <select
-              className="mt-1 w-full es-input"
-              value={form.courseId}
-              onChange={(e) => onCourseChange(e.target.value)}
-            >
-              <option value="">—</option>
-              {classCourses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            className="text-sm sm:col-span-2"
+            label={t('classes.classCol')}
+            name="classId"
+            value={form.classId}
+            onChange={(classId) =>
+              setForm({
+                ...form,
+                classId,
+                courseId: '',
+              })
+            }
+            required
+            disabled={isEdit}
+            options={classes.map((c) => ({ value: c.id, label: c.name }))}
+          />
+          <Select
+            className="text-sm sm:col-span-2"
+            label={t('common.student')}
+            name="studentId"
+            value={form.studentId}
+            onChange={(studentId) => setForm({ ...form, studentId })}
+            required
+            disabled={isEdit}
+            options={students.map((s) => ({
+              value: s.id,
+              label: `${s.firstName} ${s.lastName}`,
+            }))}
+          />
+          <Select
+            className="text-sm sm:col-span-2"
+            label={t('nav.semesters')}
+            value={form.semesterId}
+            onChange={(semesterId) => setForm({ ...form, semesterId })}
+            placeholder={t('grades.noSemester')}
+            options={semesters.map((s) => ({ value: s.id, label: s.name }))}
+          />
+          <Select
+            className="text-sm sm:col-span-2"
+            label={t('courses.title')}
+            value={form.courseId}
+            onChange={onCourseChange}
+            options={classCourses.map((c) => ({ value: c.id, label: c.name }))}
+          />
           <label className="text-sm">
             <span className="es-label">{t('grades.subject')}</span>
             <input
@@ -277,7 +249,7 @@ export function GradeCreatePage() {
             {isEdit && (
               <button
                 type="button"
-                className="es-btn es-btn--ghost ms-auto text-[color:var(--brand-secondary)]"
+                className="es-btn es-btn--ghost ms-auto text-[color:var(--brand-secondary-fg)]"
                 onClick={onDelete}
                 disabled={busy}
               >

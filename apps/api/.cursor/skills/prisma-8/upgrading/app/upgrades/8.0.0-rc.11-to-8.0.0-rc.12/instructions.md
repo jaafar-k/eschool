@@ -194,7 +194,7 @@ changes:
         - '"version": "8.0.0-rc.11"'
 ---
 
-# 8.0.0-rc.11 → 8.0.0-rc.12 — User upgrade instructions
+# 8.0.0-rc.11 → 8.0.0-rc.12 - User upgrade instructions
 
 ## `define-config-becomes-define-prisma-config`
 
@@ -210,7 +210,7 @@ import { definePrismaConfig } from '@prisma/cli-engine';
 export default definePrismaConfig({ ... });
 ```
 
-`definePrismaConfig` has been the engine's name for the marker since `@prisma/cli-engine@0.2.0`. `defineConfig` was a deprecated alias, and `@prisma/cli-engine@0.6.1` removes it, so this rename is required before the engine pin moves (`engine-pin-moves-to-0-6-1`, next). Leave any `defineConfig` imported from a product package (for example `@prisma/orm-postgres/config`) untouched — those helpers keep their name. The engine function's behaviour is identical; only the name changes.
+`definePrismaConfig` has been the engine's name for the marker since `@prisma/cli-engine@0.2.0`. `defineConfig` was a deprecated alias, and `@prisma/cli-engine@0.6.1` removes it, so this rename is required before the engine pin moves (`engine-pin-moves-to-0-6-1`, next). Leave any `defineConfig` imported from a product package (for example `@prisma/orm-postgres/config`) untouched - those helpers keep their name. The engine function's behaviour is identical; only the name changes.
 
 ## `engine-pin-moves-to-0-6-1`
 
@@ -373,7 +373,7 @@ A backslash has to survive the fence and then JSON, so a JSON string that holds 
 | --- | --- | --- |
 | ``json`{ "re": "\\\\d+" }` `` | `{ "re": "\\d+" }` | the string `\d+` |
 
-Two backslashes are not enough: the fence turns them into one, and `\d` is not a JSON escape, so the body is refused with `PSL_INVALID_JSON_LITERAL` — as is any other body that is not a JSON document.
+Two backslashes are not enough: the fence turns them into one, and `\d` is not a JSON escape, so the body is refused with `PSL_INVALID_JSON_LITERAL` - as is any other body that is not a JSON document.
 
 ## `a-decimal-default-is-written-unquoted`
 
@@ -389,7 +389,7 @@ Field "Account.price": pg/numeric has no cast from pg/text; it casts from pg/int
 | `price Numeric(10, 2) @default("-1.25")` | `price Numeric(10, 2) @default(-1.25)` |
 | `prices Numeric(65, 30)[] @default(["-1.5", "2"])` | `prices Numeric(65, 30)[] @default([-1.5, 2])` |
 
-The stored value does not change. Trailing zeros are kept (`1.50` stays `1.50`), leading zeros are dropped (`007.50` is `7.50`), and `-0.0` is `0.0` — the values these defaults always had.
+The stored value does not change. Trailing zeros are kept (`1.50` stays `1.50`), leading zeros are dropped (`007.50` is `7.50`), and `-0.0` is `0.0` - the values these defaults always had.
 
 ## `a-float-non-finite-default-is-written-bare`
 
@@ -417,7 +417,7 @@ A JSON list default is one JSON document, written inside the tag:
 | `meta Jsonb @default([1, 2])` | ``meta Jsonb @default(json`[1, 2]`)`` |
 | `meta Jsonb @default([])` | ``meta Jsonb @default(json`[]`)`` |
 
-A `Jsonb[]` column is unaffected: it is a list of JSON columns, and each element is written as its own `json` tag — ``docs Jsonb[] @default([json`{}`, json`[]`])``.
+A `Jsonb[]` column is unaffected: it is a list of JSON columns, and each element is written as its own `json` tag - ``docs Jsonb[] @default([json`{}`, json`[]`])``.
 
 ## `psl-number-defaults-keep-digits`
 
@@ -433,9 +433,9 @@ Then run `prisma db sign` against the regenerated contract for every database si
 
 ## `number-valued-64-bit-columns-store-their-default-as-digit-text`
 
-Every codec of one data type now stores and reads that type's one canonical form. `pg/int8` stores digit text, so `pg/int8number@1` — the codec behind `BigIntNumber`, which reads a 64-bit integer as a JavaScript `number` — stores digit text too, where it used to store a JSON number. `sqlite/bigintnumber@1` changed the same way.
+Every codec of one data type now stores and reads that type's one canonical form. `pg/int8` stores digit text, so `pg/int8number@1` - the codec behind `BigIntNumber`, which reads a 64-bit integer as a JavaScript `number` - stores digit text too, where it used to store a JSON number. `sqlite/bigintnumber@1` changed the same way.
 
-The detection flags every contract holding such a column, because a JSON file gives no reliable way to ask for the two facts together. A column is affected only when both are true: its codec is `pg/int8number@1` or `sqlite/bigintnumber@1`, **and** it carries a literal default. A column with no default, or with a function default, is unaffected — read the flagged file and check. In `contract.json` an affected column reads:
+The detection flags every contract holding such a column, because a JSON file gives no reliable way to ask for the two facts together. A column is affected only when both are true: its codec is `pg/int8number@1` or `sqlite/bigintnumber@1`, **and** it carries a literal default. A column with no default, or with a function default, is unaffected - read the flagged file and check. In `contract.json` an affected column reads:
 
 ```json
 "viewCount": {
@@ -513,7 +513,7 @@ model('Message', { fields: { id, text } }).sql(({ cols }) => ({
 
 The first argument of each operation is a `tsquery`, built with a helper from `@prisma/orm-postgres/target/full-text`. A bare string is a type error. Use `websearchToTsquery(query)` for search-box text; `plaintoTsquery` requires every word and `phrasetoTsquery` the words in order. In the SQL builder these four parsers are also `fns` members. For user input inside `tsquery` operator syntax, such as a typeahead prefix match, use the `tsquery` tag: `` tsquery`${term}:*` `` quotes each interpolated value as one term, so user input cannot add operators or break the syntax, and Postgres then lowercases and stems the words. A value with several words becomes a phrase: `` tsquery`${'new y'}:*` `` gives `'new':* <-> 'y':*`, so the words must be adjacent and in order, and `:*` applies to each word. Do not put quotes around the interpolation yourself: `` tsquery`'${term}':*` `` is a syntax error for every input. `toTsquery` takes operator syntax the application writes in full; never pass user input to it.
 
-The operations also take an options object as their second argument — `language` for all three, plus `normalization` and `coverDensity` on `fullTextRank` and the `ts_headline` options (`startSel`, `stopSel`, `maxWords`, `minWords`, `highlightAll`) on `fullTextHeadline`:
+The operations also take an options object as their second argument - `language` for all three, plus `normalization` and `coverDensity` on `fullTextRank` and the `ts_headline` options (`startSel`, `stopSel`, `maxWords`, `minWords`, `highlightAll`) on `fullTextHeadline`:
 
 ```ts
 import { tsquery, websearchToTsquery } from '@prisma/orm-postgres/target/full-text';
@@ -570,7 +570,7 @@ Re-emit your contract to pick up the keys:
 prisma contract emit
 ```
 
-Nothing else changes. The keys are additive, the storage hash does not move, and every existing call — including `createAll(rows, configure)` with the annotation callback in second position — behaves exactly as before. You only need to re-emit if you want to use the new option.
+Nothing else changes. The keys are additive, the storage hash does not move, and every existing call - including `createAll(rows, configure)` with the annotation callback in second position - behaves exactly as before. You only need to re-emit if you want to use the new option.
 
 ## `params-only-sql-facade-prepare`
 
@@ -600,7 +600,7 @@ Review application code and snapshots that assert exact PostgreSQL list result s
 
 No code or schema edit. Run `prisma db verify` once against each Postgres database and read the result.
 
-Postgres prints a column default in spellings the reader did not all recognise. It now reads a negative or cast numeral (`'-1'::integer`, `(5)::smallint`) as the number, an enum literal cast to a type in another schema (`'confidential'::auth.oauth_client_type`) as the enum value, a zoneless `timestamp` literal as that timestamp, and an `ARRAY[...]` default of text, boolean, integer, bigint, float, decimal, timestamp, or enum elements — with the casts Postgres prints, and an empty `VARCHAR(n)[]` — as the list. An element that is an expression or a function call still stays a raw expression.
+Postgres prints a column default in spellings the reader did not all recognise. It now reads a negative or cast numeral (`'-1'::integer`, `(5)::smallint`) as the number, an enum literal cast to a type in another schema (`'confidential'::auth.oauth_client_type`) as the enum value, a zoneless `timestamp` literal as that timestamp, and an `ARRAY[...]` default of text, boolean, integer, bigint, float, decimal, timestamp, or enum elements - with the casts Postgres prints, and an empty `VARCHAR(n)[]` - as the list. An element that is an expression or a function call still stays a raw expression.
 
 The effect is one-way: columns that were reported as drift on these spellings now report nothing. No column that verified before starts failing. If a test pins the exact findings `db verify` returns for such a column, remove that expectation rather than adjusting it.
 

@@ -366,7 +366,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
                         final color = AppColors.forSubject(subject);
                         final sem = g['semester']?['name'] as String? ?? '';
                         final mark =
-                            '${g['score'] ?? '—'} ${g['letter'] ?? ''}'.trim();
+                            '${g['score'] ?? '-'} ${g['letter'] ?? ''}'.trim();
                         return DenseListRow(
                           accent: color,
                           child: Row(

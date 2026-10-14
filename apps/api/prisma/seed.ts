@@ -9,6 +9,10 @@ import {
 } from '../src/prisma/enums.js';
 import { newId } from '../src/prisma/ids.js';
 import { asIntBool } from '../src/prisma/dates.js';
+import {
+  DEFAULT_PRIMARY,
+  DEFAULT_SECONDARY,
+} from '../src/schools/brand-defaults.js';
 import { db } from './create-client.js';
 import * as bcrypt from 'bcryptjs';
 import * as fs from 'fs';
@@ -112,24 +116,24 @@ async function main() {
     const school = await db.orm.School.create({
       id: newId(),
       organizationId: organization.id,
-      name: 'Sunrise Academy — Downtown',
+      name: 'Sunrise Academy - Downtown',
       code: 'DTN',
       area: 'Downtown',
       timezone: 'UTC',
-      primaryColor: '#1A6B7A',
-      secondaryColor: '#E07A5F',
+      primaryColor: DEFAULT_PRIMARY,
+      secondaryColor: DEFAULT_SECONDARY,
       logoUrl: null,
     });
 
     const northBranch = await db.orm.School.create({
       id: newId(),
       organizationId: organization.id,
-      name: 'Sunrise Academy — North',
+      name: 'Sunrise Academy - North',
       code: 'NTH',
       area: 'North District',
       timezone: 'UTC',
-      primaryColor: '#1A6B7A',
-      secondaryColor: '#E07A5F',
+      primaryColor: DEFAULT_PRIMARY,
+      secondaryColor: DEFAULT_SECONDARY,
       logoUrl: null,
     });
 
@@ -392,7 +396,7 @@ async function main() {
           courseIds.push(course.id);
         }
 
-        // Unit 1 — shared across every section of this subject
+        // Unit 1 - shared across every section of this subject
         await seedSharedUnit(courseIds, 'Unit 1', 0, [
           {
             title: 'Introduction',
@@ -404,7 +408,7 @@ async function main() {
           },
         ]);
 
-        // Unit 2 — also shared (shows multi-unit shared curriculum)
+        // Unit 2 - also shared (shows multi-unit shared curriculum)
         await seedSharedUnit(courseIds, 'Unit 2', 1, [
           {
             title: 'Core concepts',
@@ -431,7 +435,7 @@ async function main() {
       const mathG6b = courseMaps[g6b.id]['Math (G6)'];
       await seedSharedUnit(
         [mathG6b],
-        'Remedial — equations',
+        'Remedial - equations',
         2,
         [
           {
@@ -540,7 +544,7 @@ async function main() {
       // Tomorrow (dashboard "Homework" / focus)
       { classId: g5a.id, subject: 'English (G5)', title: 'Read pages 20–25', day: 1, createdBy: teachers.english.id },
       { classId: g5a.id, subject: 'Biology (G5)', title: 'Plant cell diagram', day: 1, createdBy: teachers.science.id },
-      { classId: g5a.id, subject: 'Math (G5)', title: 'Quick check — fractions', day: 1, createdBy: teachers.math.id, type: AssignmentType.TEST },
+      { classId: g5a.id, subject: 'Math (G5)', title: 'Quick check - fractions', day: 1, createdBy: teachers.math.id, type: AssignmentType.TEST },
       { classId: g6a.id, subject: 'Math (G6)', title: 'Linear equations set A', day: 1, createdBy: teachers.math.id },
       { classId: g6b.id, subject: 'Math (G6)', title: 'Linear equations set B', day: 1, createdBy: teachers.math.id },
       { classId: g6a.id, subject: 'Physics (G6)', title: 'Circuits homework', day: 1, createdBy: teachers.physics.id },
@@ -571,7 +575,7 @@ async function main() {
       { classId: g5b.id, subject: 'Physics (G5)', title: 'Forces revision sheet', day: 16, createdBy: teachers.physics.id },
       { classId: g6a.id, subject: 'Geography (G6)', title: 'Climate zones poster', day: 17, createdBy: teachers.history.id },
       { classId: g5a.id, subject: 'English (G5)', title: 'Grammar worksheet 8', day: 18, createdBy: teachers.english.id },
-      { classId: g6a.id, subject: 'Math (G6)', title: 'Unit quiz — equations', day: 19, createdBy: teachers.math.id, type: AssignmentType.TEST },
+      { classId: g6a.id, subject: 'Math (G6)', title: 'Unit quiz - equations', day: 19, createdBy: teachers.math.id, type: AssignmentType.TEST },
       { classId: g5a.id, subject: 'Arabic (G5)', title: 'Dictation practice', day: 20, createdBy: teachers.arabic.id },
 
       // --- Week 4 (~end of month) ---
@@ -580,7 +584,7 @@ async function main() {
       { classId: g5a.id, subject: 'Math (G5)', title: 'End-of-month review pack', day: 24, createdBy: teachers.math.id },
       { classId: g5a.id, subject: 'Biology (G5)', title: 'Ecosystems reading', day: 25, createdBy: teachers.science.id },
       { classId: g6b.id, subject: 'Arabic (G6)', title: 'Poetry analysis', day: 26, createdBy: teachers.arabic.id },
-      { classId: g5a.id, subject: 'Physics (G5)', title: 'Unit test — forces & energy', day: 27, createdBy: teachers.physics.id, type: AssignmentType.TEST },
+      { classId: g5a.id, subject: 'Physics (G5)', title: 'Unit test - forces & energy', day: 27, createdBy: teachers.physics.id, type: AssignmentType.TEST },
       { classId: g6a.id, subject: 'History (G6)', title: 'Month review quiz', day: 28, createdBy: teachers.history.id, type: AssignmentType.TEST },
     ];
 
@@ -718,7 +722,7 @@ async function main() {
       room: string;
     };
 
-    // Weekly template — expanded for TIMETABLE_WEEKS from seed run time.
+    // Weekly template - expanded for TIMETABLE_WEEKS from seed run time.
     const weeklySlots: WeeklySlot[] = [
       // Monday
       { classId: g5a.id, weekday: 1, hour: 8, title: 'Math', subject: 'Math (G5)', courseKey: 'Math (G5)', room: 'Room 10' },
@@ -806,7 +810,7 @@ async function main() {
         id: newId(),
         conversationId: classmateThread.id,
         senderId: demoStudent.id,
-        body: 'Almost — want to review together after lunch?',
+        body: 'Almost - want to review together after lunch?',
         createdAt: new Date(Date.now() - 1000 * 60 * 60 * 25),
         readAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
       },
@@ -833,7 +837,7 @@ async function main() {
         id: newId(),
         conversationId: mathThread.id,
         senderId: mathTeacherId,
-        body: 'Sam, great work on yesterday’s fractions quiz — keep it up!',
+        body: 'Sam, great work on yesterday’s fractions quiz - keep it up!',
         createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48),
       },
       {
@@ -848,7 +852,7 @@ async function main() {
         id: newId(),
         conversationId: mathThread.id,
         senderId: mathTeacherId,
-        body: 'Try drawing the mixed numbers as bars first — then compare.',
+        body: 'Try drawing the mixed numbers as bars first - then compare.',
         createdAt: new Date(Date.now() - 1000 * 60 * 90),
       },
     ]);

@@ -27,11 +27,18 @@ DateTime _localTomorrow() {
 String _shortDated(DateTime d) =>
     DateFormat('EEE, d/M', Intl.defaultLocale).format(d);
 
-/// Padding sized so ~7 rows fit in each home card viewport.
+/// Schedule rows (ListView has no horizontal inset).
 const _homeRowPadding = EdgeInsets.symmetric(
   horizontal: AppSpace.page,
-  vertical: 5,
+  vertical: 10,
 );
+
+/// Due assignments sit inside a horizontally padded ListView — no extra x inset.
+const _homeAssignmentRowPadding = EdgeInsets.symmetric(vertical: 10);
+
+/// Frozen card heights — do not derive from row padding (keeps page non-scrolling).
+const _dueCardHeight = 314.0;
+const _scheduleCardHeight = 292.0;
 
 class StudentDashboard extends StatelessWidget {
   const StudentDashboard({
@@ -97,6 +104,8 @@ class TeacherDashboard extends StatelessWidget {
     this.userId,
     this.onViewHomework,
     this.onViewTimetable,
+    this.onAddHomework,
+    this.onAddTest,
   });
 
   final Map<String, dynamic>? focus;
@@ -105,6 +114,8 @@ class TeacherDashboard extends StatelessWidget {
   final String? userId;
   final VoidCallback? onViewHomework;
   final VoidCallback? onViewTimetable;
+  final VoidCallback? onAddHomework;
+  final VoidCallback? onAddTest;
 
   Future<void> _open(BuildContext context, Map<String, dynamic> item) async {
     await Navigator.of(context).push(
@@ -129,6 +140,8 @@ class TeacherDashboard extends StatelessWidget {
       onRefresh: onRefresh,
       onViewHomework: onViewHomework,
       onViewTimetable: onViewTimetable,
+      onAddHomework: onAddHomework,
+      onAddTest: onAddTest,
       showDone: false,
       onOpenAssignment: (item) => _open(context, item),
     );
@@ -145,6 +158,8 @@ class _HomeDashboardBody extends StatelessWidget {
     this.onToggle,
     this.onViewHomework,
     this.onViewTimetable,
+    this.onAddHomework,
+    this.onAddTest,
   });
 
   final Map<String, dynamic>? focus;
@@ -155,6 +170,8 @@ class _HomeDashboardBody extends StatelessWidget {
   final Future<void> Function(Map<String, dynamic>)? onToggle;
   final VoidCallback? onViewHomework;
   final VoidCallback? onViewTimetable;
+  final VoidCallback? onAddHomework;
+  final VoidCallback? onAddTest;
 
   @override
   Widget build(BuildContext context) {
@@ -168,71 +185,79 @@ class _HomeDashboardBody extends StatelessWidget {
     ).bottom;
 
     return RefreshIndicator(
-      color: Theme.of(context).colorScheme.primary,
+      color: brandFg(Theme.of(context).colorScheme.primary),
       onRefresh: onRefresh,
       // Nested card ListViews drive pull-to-refresh.
       notificationPredicate: (n) => n.depth <= 2,
-      child: Padding(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
           AppSpace.page,
           AppSpace.md,
           AppSpace.page,
           bottomPad,
         ),
-        child: Column(
-          children: [
-            Expanded(
-              child: _SwipeableDueCard(
-                dueTomorrowTitle: l10n.dueTomorrowDated(dated),
-                thisWeekTitle: l10n.thisWeekTitle,
-                tomorrowHomework: _focusList(focus, 'tomorrow', 'homework'),
-                tomorrowTests: _focusList(focus, 'tomorrow', 'tests'),
-                weekHomework: _focusList(focus, 'thisWeek', 'homework'),
-                weekTests: _focusList(focus, 'thisWeek', 'tests'),
-                showDone: showDone,
-                onToggle: onToggle,
-                onOpen: onOpenAssignment,
-                onViewAll: onViewHomework,
-              ),
+        children: [
+          SizedBox(
+            height: _dueCardHeight,
+            child: _SwipeableDueCard(
+              dueTomorrowTitle: l10n.dueTomorrowDated(dated),
+              thisWeekTitle: l10n.thisWeekTitle,
+              tomorrowHomework: _focusList(focus, 'tomorrow', 'homework'),
+              tomorrowTests: _focusList(focus, 'tomorrow', 'tests'),
+              weekHomework: _focusList(focus, 'thisWeek', 'homework'),
+              weekTests: _focusList(focus, 'thisWeek', 'tests'),
+              showDone: showDone,
+              onToggle: onToggle,
+              onOpen: onOpenAssignment,
+              onViewAll: onViewHomework,
+              onAddHomework: onAddHomework,
+              onAddTest: onAddTest,
             ),
-            const SizedBox(height: AppSpace.md),
-            Expanded(
-              child: HomeSectionCard(
-                title: l10n.tomorrowsScheduleDated(dated),
-                onOpen: onViewTimetable,
-                expand: true,
-                child: tomorrowSessions.isEmpty
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.only(top: AppSpace.md),
-                        children: [
-                          EmptyHint(
-                            l10n.noSessionsTomorrow,
-                            icon: Icons.calendar_today_outlined,
-                            compact: true,
-                          ),
-                        ],
-                      )
-                    : ListView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(0, AppSpace.md, 0, AppSpace.xs),
-                        itemCount: tomorrowSessions.length,
-                        itemBuilder: (context, i) => _ScheduleTile(
-                          session: tomorrowSessions[i],
-                          onTap: onViewTimetable,
-                          showDivider: i < tomorrowSessions.length - 1,
+          ),
+          const SizedBox(height: AppSpace.md),
+          SizedBox(
+            height: _scheduleCardHeight,
+            child: HomeSectionCard(
+              title: l10n.tomorrowsScheduleDated(dated),
+              onOpen: onViewTimetable,
+              expand: true,
+              child: tomorrowSessions.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.only(top: AppSpace.md),
+                      children: [
+                        EmptyHint(
+                          l10n.noSessionsTomorrow,
+                          icon: Icons.calendar_today_outlined,
+                          compact: true,
                         ),
+                      ],
+                    )
+                  : ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        0,
+                        AppSpace.md,
+                        0,
+                        AppSpace.xs,
                       ),
-              ),
+                      itemCount: tomorrowSessions.length,
+                      itemBuilder: (context, i) => _ScheduleTile(
+                        session: tomorrowSessions[i],
+                        onTap: onViewTimetable,
+                        showDivider: i < tomorrowSessions.length - 1,
+                      ),
+                    ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Swipe Due Tomorrow ↔ This Week; fills half the Home column.
+/// Swipe Due Tomorrow ↔ This Week inside a fixed ~7-row home card.
 class _SwipeableDueCard extends StatefulWidget {
   const _SwipeableDueCard({
     required this.dueTomorrowTitle,
@@ -245,6 +270,8 @@ class _SwipeableDueCard extends StatefulWidget {
     required this.onOpen,
     this.onToggle,
     this.onViewAll,
+    this.onAddHomework,
+    this.onAddTest,
   });
 
   final String dueTomorrowTitle;
@@ -257,6 +284,8 @@ class _SwipeableDueCard extends StatefulWidget {
   final void Function(Map<String, dynamic>) onOpen;
   final Future<void> Function(Map<String, dynamic>)? onToggle;
   final VoidCallback? onViewAll;
+  final VoidCallback? onAddHomework;
+  final VoidCallback? onAddTest;
 
   @override
   State<_SwipeableDueCard> createState() => _SwipeableDueCardState();
@@ -344,6 +373,8 @@ class _SwipeableDueCardState extends State<_SwipeableDueCard> {
                     showDone: widget.showDone,
                     onToggle: widget.onToggle,
                     onOpen: widget.onOpen,
+                    onAddHomework: widget.onAddHomework,
+                    onAddTest: widget.onAddTest,
                   ),
                 ),
                 _animatedPage(
@@ -356,6 +387,8 @@ class _SwipeableDueCardState extends State<_SwipeableDueCard> {
                     showDone: widget.showDone,
                     onToggle: widget.onToggle,
                     onOpen: widget.onOpen,
+                    onAddHomework: widget.onAddHomework,
+                    onAddTest: widget.onAddTest,
                   ),
                 ),
               ],
@@ -424,6 +457,8 @@ class _DueSectionsPage extends StatelessWidget {
     required this.showDone,
     required this.onOpen,
     this.onToggle,
+    this.onAddHomework,
+    this.onAddTest,
   });
 
   final List<Map<String, dynamic>> homework;
@@ -433,24 +468,29 @@ class _DueSectionsPage extends StatelessWidget {
   final bool showDone;
   final void Function(Map<String, dynamic>) onOpen;
   final Future<void> Function(Map<String, dynamic>)? onToggle;
+  final VoidCallback? onAddHomework;
+  final VoidCallback? onAddTest;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final homeworkAccent = Theme.of(context).colorScheme.secondary;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
-        AppSpace.page,
         AppSpace.md,
-        AppSpace.page,
+        AppSpace.md,
+        AppSpace.md,
         AppSpace.xs,
       ),
       children: [
         _SectionLabel(
           l10n.summaryHomework,
-          accent: AppColors.coral,
+          accent: homeworkAccent,
           icon: Icons.assignment_outlined,
+          onAdd: onAddHomework,
+          addTooltip: l10n.addHomework,
         ),
         if (homework.isEmpty)
           EmptyHint(
@@ -470,6 +510,8 @@ class _DueSectionsPage extends StatelessWidget {
           l10n.summaryTests,
           accent: AppColors.dusk,
           icon: Icons.quiz_outlined,
+          onAdd: onAddTest,
+          addTooltip: l10n.addTest,
         ),
         if (tests.isEmpty)
           EmptyHint(
@@ -490,11 +532,19 @@ class _DueSectionsPage extends StatelessWidget {
 }
 
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text, {required this.accent, required this.icon});
+  const _SectionLabel(
+    this.text, {
+    required this.accent,
+    required this.icon,
+    this.onAdd,
+    this.addTooltip,
+  });
 
   final String text;
   final Color accent;
   final IconData icon;
+  final VoidCallback? onAdd;
+  final String? addTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -513,6 +563,17 @@ class _SectionLabel extends StatelessWidget {
               color: accent,
             ),
           ),
+          if (onAdd != null) ...[
+            const Spacer(),
+            IconButton(
+              onPressed: onAdd,
+              tooltip: addTooltip,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              icon: Icon(Icons.add_rounded, size: 18, color: accent),
+            ),
+          ],
         ],
       ),
     );
@@ -639,7 +700,7 @@ class _AssignmentTile extends StatelessWidget {
     return DenseListRow(
       onTap: onOpen,
       showDivider: showDivider,
-      padding: _homeRowPadding,
+      padding: _homeAssignmentRowPadding,
       child: Row(
         children: [
           if (showDone)
@@ -648,7 +709,7 @@ class _AssignmentTile extends StatelessWidget {
               child: IconButton(
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
                 icon: Icon(
                   done
                       ? Icons.check_circle_rounded
@@ -675,19 +736,17 @@ class _AssignmentTile extends StatelessWidget {
           ),
           if (subject.isNotEmpty) ...[
             const SizedBox(width: AppSpace.sm),
-            Flexible(
-              child: Text(
-                subject,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: color,
-                  height: 1.15,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
+            // Intrinsic width only — Flexible(flex:1) was stealing half the row.
+            Text(
+              subject,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: color,
+                height: 1.15,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ],

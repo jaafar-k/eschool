@@ -16,6 +16,7 @@ import {
   MessageModerationQueryDto,
   SendMessageDto,
   SetMessageVisibilityDto,
+  UpsertBlockedWordDto,
 } from './dto.js';
 import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
 import { RolesGuard } from '../common/roles.guard.js';
@@ -26,7 +27,7 @@ import { Roles, CurrentUser, AuthUser } from '../common/decorators.js';
 export class MessagesController {
   constructor(private messages: MessagesService) {}
 
-  /** Admin school-wide moderation feed — register before parametric routes. */
+  /** Admin school-wide moderation feed - register before parametric routes. */
   @Get('moderation')
   @Roles(Role.ADMIN)
   moderation(
@@ -38,8 +39,27 @@ export class MessagesController {
 
   @Get('moderation/blocked-words')
   @Roles(Role.ADMIN)
-  blockedWords() {
-    return this.messages.blockedWordsCatalog();
+  blockedWords(@CurrentUser() user: AuthUser) {
+    return this.messages.blockedWordsCatalog(user);
+  }
+
+  @Post('moderation/blocked-words')
+  @Roles(Role.ADMIN)
+  addBlockedWord(
+    @Body() dto: UpsertBlockedWordDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.messages.addBlockedWord(user, dto.lang, dto.word);
+  }
+
+  @Delete('moderation/blocked-words')
+  @Roles(Role.ADMIN)
+  removeBlockedWord(
+    @Query('lang') lang: string,
+    @Query('word') word: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.messages.removeBlockedWord(user, lang, word);
   }
 
   /** Eligible recipients for the current user. */

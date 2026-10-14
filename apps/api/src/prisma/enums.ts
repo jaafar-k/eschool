@@ -1,4 +1,4 @@
-/** App-side enums — Prisma 8 SQLite has no runtime enum exports like @prisma/client. */
+/** App-side enums - Prisma 8 SQLite has no runtime enum exports like @prisma/client. */
 
 export const Role = {
   ADMIN: 'ADMIN',

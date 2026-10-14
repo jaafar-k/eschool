@@ -4,19 +4,21 @@ import { useTranslation } from 'react-i18next';
 import { Layers, LayoutGrid, UserPlus, Link2 } from 'lucide-react';
 import { api, type User } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 export function ClassGroupCreatePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [gradeLevel, setGradeLevel] = useState('');
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     try {
       await api.classes.createGroup({
         name,
@@ -24,7 +26,7 @@ export function ClassGroupCreatePage() {
       });
       navigate('/classes');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -38,7 +40,7 @@ export function ClassGroupCreatePage() {
         backTo="/classes"
         backLabel={t('classes.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
         <label className="block text-sm">
           <span className="es-label">{t('classes.name')}</span>
@@ -85,7 +87,7 @@ export function ClassSectionCreatePage() {
   const [sectionCode, setSectionCode] = useState('');
   const [groupId, setGroupId] = useState('');
   const [teacherId, setTeacherId] = useState('');
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -94,7 +96,7 @@ export function ClassSectionCreatePage() {
         setGroups(g);
         setUsers(u);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => toast.error(e.message));
   }, []);
 
   const teachers = users.filter((u) => u.role === 'TEACHER');
@@ -102,7 +104,7 @@ export function ClassSectionCreatePage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     try {
       await api.classes.create({
         name,
@@ -113,7 +115,7 @@ export function ClassSectionCreatePage() {
       });
       navigate('/classes');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -127,23 +129,15 @@ export function ClassSectionCreatePage() {
         backTo="/classes"
         backLabel={t('classes.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
-        <label className="block text-sm">
-          <span className="es-label">{t('classes.mainClass')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={groupId}
-            onChange={(e) => setGroupId(e.target.value)}
-          >
-            <option value="">—</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className="block text-sm"
+          label={t('classes.mainClass')}
+          value={groupId}
+          onChange={setGroupId}
+          options={groups.map((g) => ({ value: g.id, label: g.name }))}
+        />
         <label className="block text-sm">
           <span className="es-label">{t('classes.section')}</span>
           <input
@@ -170,21 +164,16 @@ export function ClassSectionCreatePage() {
             onChange={(e) => setGradeLevel(e.target.value)}
           />
         </label>
-        <label className="block text-sm">
-          <span className="es-label">{t('classes.teacher')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={teacherId}
-            onChange={(e) => setTeacherId(e.target.value)}
-          >
-            <option value="">—</option>
-            {teachers.map((tch) => (
-              <option key={tch.id} value={tch.id}>
-                {tch.firstName} {tch.lastName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className="block text-sm"
+          label={t('classes.teacher')}
+          value={teacherId}
+          onChange={setTeacherId}
+          options={teachers.map((tch) => ({
+            value: tch.id,
+            label: `${tch.firstName} ${tch.lastName}`,
+          }))}
+        />
         <div className="flex gap-2 pt-2">
           <button type="submit" className="es-btn" disabled={busy}>
             {busy ? t('common.loading') : t('common.create')}
@@ -213,7 +202,7 @@ export function ClassEnrollPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [classId, setClassId] = useState(presetClassId);
   const [studentId, setStudentId] = useState('');
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -223,7 +212,7 @@ export function ClassEnrollPage() {
         setUsers(u);
         if (presetClassId) setClassId(presetClassId);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => toast.error(e.message));
   }, [presetClassId]);
 
   const students = users.filter((u) => u.role === 'STUDENT');
@@ -234,12 +223,12 @@ export function ClassEnrollPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     try {
       await api.classes.enroll(classId, studentId);
       navigate(classId ? `/classes/${classId}/roster` : '/classes');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -255,40 +244,32 @@ export function ClassEnrollPage() {
           presetClassId ? t('classes.roster') : t('classes.title')
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
-        <label className="block text-sm">
-          <span className="es-label">{t('classes.classCol')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={classId}
-            onChange={(e) => setClassId(e.target.value)}
-            required
-          >
-            <option value="">—</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.group ? `${c.group.name} · ${c.name}` : c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="es-label">{t('dashboard.students')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={studentId}
-            onChange={(e) => setStudentId(e.target.value)}
-            required
-          >
-            <option value="">—</option>
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.firstName} {s.lastName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className="block text-sm"
+          label={t('classes.classCol')}
+          name="classId"
+          value={classId}
+          onChange={setClassId}
+          required
+          options={classes.map((c) => ({
+            value: c.id,
+            label: c.group ? `${c.group.name} · ${c.name}` : c.name,
+          }))}
+        />
+        <Select
+          className="block text-sm"
+          label={t('dashboard.students')}
+          name="studentId"
+          value={studentId}
+          onChange={setStudentId}
+          required
+          options={students.map((s) => ({
+            value: s.id,
+            label: `${s.firstName} ${s.lastName}`,
+          }))}
+        />
         <div className="flex gap-2 pt-2">
           <button type="submit" className="es-btn" disabled={busy}>
             {busy ? t('common.loading') : t('classes.enroll')}
@@ -312,14 +293,14 @@ export function ClassLinkParentPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [parentId, setParentId] = useState('');
   const [childId, setChildId] = useState('');
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api.users
       .list()
       .then(setUsers)
-      .catch((e) => setError(e.message));
+      .catch((e) => toast.error(e.message));
   }, []);
 
   const parents = users.filter((u) => u.role === 'PARENT');
@@ -328,12 +309,12 @@ export function ClassLinkParentPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     try {
       await api.classes.linkParent(parentId, childId);
       navigate('/classes');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -347,40 +328,32 @@ export function ClassLinkParentPage() {
         backTo="/classes"
         backLabel={t('classes.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
-        <label className="block text-sm">
-          <span className="es-label">Parent</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={parentId}
-            onChange={(e) => setParentId(e.target.value)}
-            required
-          >
-            <option value="">—</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.firstName} {p.lastName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm">
-          <span className="es-label">Child</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={childId}
-            onChange={(e) => setChildId(e.target.value)}
-            required
-          >
-            <option value="">—</option>
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.firstName} {s.lastName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className="block text-sm"
+          label="Parent"
+          name="parentId"
+          value={parentId}
+          onChange={setParentId}
+          required
+          options={parents.map((p) => ({
+            value: p.id,
+            label: `${p.firstName} ${p.lastName}`,
+          }))}
+        />
+        <Select
+          className="block text-sm"
+          label="Child"
+          name="childId"
+          value={childId}
+          onChange={setChildId}
+          required
+          options={students.map((s) => ({
+            value: s.id,
+            label: `${s.firstName} ${s.lastName}`,
+          }))}
+        />
         <div className="flex gap-2 pt-2">
           <button type="submit" className="es-btn" disabled={busy}>
             {busy ? t('common.loading') : t('classes.linkParent')}

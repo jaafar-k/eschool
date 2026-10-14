@@ -21,7 +21,7 @@ export class RolesGuard implements CanActivate {
   constructor(private readonly roles: string[]) {}
 
   canActivate(context: ExecutionContext): boolean {
-    // Used via RolesGuardFactory instead — see roles.guard.ts factory pattern
+    // Used via RolesGuardFactory instead - see roles.guard.ts factory pattern
     void context;
     return true;
   }

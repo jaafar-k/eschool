@@ -14,7 +14,7 @@ import { LOGOS_DIR } from './schools.service.js';
 export class PublicController {
   @Get('logos/:filename')
   serveLogo(@Param('filename') filename: string, @Res() res: Response) {
-    // Prevent path traversal — only a single basename under logos/
+    // Prevent path traversal - only a single basename under logos/
     const safe = path.basename(filename);
     if (!safe || safe !== filename || safe.includes('..')) {
       throw new NotFoundException();

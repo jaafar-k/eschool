@@ -7,6 +7,7 @@
     "packages/shared"
   ],
   "scripts": {
+    "runlocal": "node scripts/runlocal.mjs",
     "api": "npm run start:dev -w apps/api",
     "admin": "npm run dev -w apps/admin",
     "seed": "npm run seed -w apps/api",

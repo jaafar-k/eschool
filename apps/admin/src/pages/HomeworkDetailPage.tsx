@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 type Step = {
   id: string;
@@ -49,7 +51,6 @@ export function HomeworkDetailPage() {
   const { id = '' } = useParams();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [students, setStudents] = useState<StudentRow[]>([]);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -75,7 +76,6 @@ export function HomeworkDetailPage() {
   const load = useCallback(async () => {
     if (!id) return;
     setLoading(true);
-    setError('');
     try {
       const [a, roster] = await Promise.all([
         api.assignments.get(id),
@@ -104,7 +104,7 @@ export function HomeworkDetailPage() {
       }
       setGradeDrafts(drafts);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
+      toast.error(e instanceof Error ? e.message : t('common.error'));
       setDetail(null);
       setStudents([]);
     } finally {
@@ -134,7 +134,6 @@ export function HomeworkDetailPage() {
     e.preventDefault();
     if (!id) return;
     setBusy(true);
-    setError('');
     try {
       const dueAt = new Date(meta.dueAt);
       dueAt.setUTCHours(12, 0, 0, 0);
@@ -161,7 +160,7 @@ export function HomeworkDetailPage() {
       });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -171,7 +170,6 @@ export function HomeworkDetailPage() {
     if (!id) return;
     const draft = gradeDrafts[studentId] ?? { score: '', feedback: '' };
     setBusy(true);
-    setError('');
     try {
       const scoreTrim = draft.score.trim();
       await api.assignments.grade(id, {
@@ -181,7 +179,7 @@ export function HomeworkDetailPage() {
       });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -191,13 +189,12 @@ export function HomeworkDetailPage() {
     e.preventDefault();
     if (!id || !newStep.trim()) return;
     setBusy(true);
-    setError('');
     try {
       await api.assignments.addStep(id, { body: newStep.trim() });
       setNewStep('');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -206,13 +203,12 @@ export function HomeworkDetailPage() {
   async function onSaveStep(stepId: string) {
     if (!stepDraft.trim()) return;
     setBusy(true);
-    setError('');
     try {
       await api.assignments.updateStep(stepId, { body: stepDraft.trim() });
       setEditingStepId(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -221,12 +217,11 @@ export function HomeworkDetailPage() {
   async function onDeleteStep(stepId: string) {
     if (!window.confirm(t('common.confirmDelete'))) return;
     setBusy(true);
-    setError('');
     try {
       await api.assignments.removeStep(stepId);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -235,12 +230,11 @@ export function HomeworkDetailPage() {
   async function onToggleDone(studentId: string, done: boolean) {
     if (!id) return;
     setBusy(true);
-    setError('');
     try {
       await api.assignments.setCompletion(id, { studentId, done: !done });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -265,7 +259,6 @@ export function HomeworkDetailPage() {
           backTo="/homework"
           backLabel={t('homework.title')}
         />
-        {error && <p className="es-error mb-4">{error}</p>}
       </div>
     );
   }
@@ -293,23 +286,21 @@ export function HomeworkDetailPage() {
           </Link>
         }
       />
-      {error && <p className="es-error">{error}</p>}
 
       <form onSubmit={onSaveMeta} className="es-card p-5 grid gap-3 sm:grid-cols-2">
         <h2 className="sm:col-span-2 text-sm font-semibold">
           {t('homework.details')}
         </h2>
-        <label className="text-sm">
-          <span className="es-label">{t('homework.type')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={meta.type}
-            onChange={(e) => setMeta({ ...meta, type: e.target.value })}
-          >
-            <option value="HOMEWORK">{t('homework.homework')}</option>
-            <option value="TEST">{t('homework.test')}</option>
-          </select>
-        </label>
+        <Select
+          className="text-sm"
+          label={t('homework.type')}
+          value={meta.type}
+          onChange={(type) => setMeta({ ...meta, type })}
+          options={[
+            { value: 'HOMEWORK', label: t('homework.homework') },
+            { value: 'TEST', label: t('homework.test') },
+          ]}
+        />
         <label className="text-sm">
           <span className="es-label">{t('homework.due')}</span>
           <input
@@ -342,23 +333,21 @@ export function HomeworkDetailPage() {
             placeholder={t('homework.expectedMinutesHint')}
           />
         </label>
-        <label className="text-sm">
-          <span className="es-label">{t('homework.gradingMode')}</span>
-          <select
-            className="mt-1 w-full es-input"
+        <div className="text-sm">
+          <Select
+            label={t('homework.gradingMode')}
             value={meta.gradingMode}
-            onChange={(e) =>
-              setMeta({ ...meta, gradingMode: e.target.value })
-            }
-          >
-            <option value="NONE">{t('homework.gradingNone')}</option>
-            <option value="MANUAL">{t('homework.gradingManual')}</option>
-            <option value="AUTO">{t('homework.gradingAuto')}</option>
-          </select>
+            onChange={(gradingMode) => setMeta({ ...meta, gradingMode })}
+            options={[
+              { value: 'NONE', label: t('homework.gradingNone') },
+              { value: 'MANUAL', label: t('homework.gradingManual') },
+              { value: 'AUTO', label: t('homework.gradingAuto') },
+            ]}
+          />
           <span className="block text-xs es-muted mt-1">
             {t('homework.gradingHint')}
           </span>
-        </label>
+        </div>
         {meta.gradingMode !== 'NONE' ? (
           <label className="text-sm">
             <span className="es-label">{t('homework.maxScore')}</span>
@@ -462,7 +451,7 @@ export function HomeworkDetailPage() {
                   </div>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)]"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)]"
                     onClick={() => {
                       setEditingStepId(step.id);
                       setStepDraft(step.body);
@@ -552,7 +541,7 @@ export function HomeworkDetailPage() {
                   <span
                     className={
                       row.done
-                        ? 'text-xs font-semibold text-[color:var(--brand-primary)]'
+                        ? 'text-xs font-semibold text-[color:var(--brand-fg)]'
                         : 'text-xs es-muted'
                     }
                   >
@@ -565,7 +554,7 @@ export function HomeworkDetailPage() {
                         max:
                           detail.maxScore != null
                             ? String(detail.maxScore)
-                            : '—',
+                            : '-',
                       })}
                     </span>
                   ) : null}

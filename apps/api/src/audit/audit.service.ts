@@ -19,7 +19,7 @@ export type AuditWrite = {
 export class AuditService {
   constructor(private prisma: PrismaService) {}
 
-  /** Append one audit row. Never throws to callers — logging must not break writes. */
+  /** Append one audit row. Never throws to callers - logging must not break writes. */
   async log(entry: AuditWrite): Promise<void> {
     try {
       await this.prisma.orm.AuditLog.create({
@@ -34,7 +34,7 @@ export class AuditService {
         createdAt: new Date(),
       });
     } catch {
-      // Swallow — audit is best-effort relative to business writes
+      // Swallow - audit is best-effort relative to business writes
     }
   }
 
@@ -51,7 +51,7 @@ export class AuditService {
     const needle = query.q?.trim();
     if (needle) {
       const like = `%${needle}%`;
-      // To-one actor fields are Orderable-only — resolve matching actor IDs first
+      // To-one actor fields are Orderable-only - resolve matching actor IDs first
       const matchingActors = await this.prisma.orm.User.where({
         schoolId: actor.schoolId,
       })

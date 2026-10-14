@@ -2,6 +2,7 @@ import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Coffee, BookOpen } from 'lucide-react';
 import { Modal } from '../Modal';
+import { Select } from '../Select';
 import {
   api,
   type ScheduleSession,
@@ -243,28 +244,24 @@ export function SessionDialog({
         </div>
 
         {pickClass ? (
-          <label className="text-sm sm:col-span-2">
-            <span className="es-label">{t('classes.section')}</span>
-            <select
-              className="mt-1 w-full es-input"
-              value={form.classId}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  classId: e.target.value,
-                  courseId: '',
-                }))
-              }
-              required
-            >
-              <option value="">—</option>
-              {classOptions!.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.group ? `${c.group.name} · ${c.name}` : c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            className="text-sm sm:col-span-2"
+            label={t('classes.section')}
+            name="classId"
+            value={form.classId}
+            onChange={(classId) =>
+              setForm((f) => ({
+                ...f,
+                classId,
+                courseId: '',
+              }))
+            }
+            required
+            options={classOptions!.map((c) => ({
+              value: c.id,
+              label: c.group ? `${c.group.name} · ${c.name}` : c.name,
+            }))}
+          />
         ) : null}
 
         {isBreak ? (
@@ -280,31 +277,25 @@ export function SessionDialog({
           </label>
         ) : (
           <>
-            <label className="text-sm sm:col-span-2">
-              <span className="es-label">{t('schedule.courseOptional')}</span>
-              <select
-                className="mt-1 w-full es-input"
-                value={form.courseId}
-                onChange={(e) => {
-                  const courseId = e.target.value;
-                  const course = courses.find((c) => c.id === courseId);
-                  setForm((f) => ({
-                    ...f,
-                    courseId,
-                    ...(course ? { classId: course.classId } : {}),
-                    ...(course && !f.title ? { title: course.name } : {}),
-                    ...(course && !f.subject ? { subject: course.name } : {}),
-                  }));
-                }}
-              >
-                <option value="">—</option>
-                {visibleCourses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              className="text-sm sm:col-span-2"
+              label={t('schedule.courseOptional')}
+              value={form.courseId}
+              onChange={(courseId) => {
+                const course = courses.find((c) => c.id === courseId);
+                setForm((f) => ({
+                  ...f,
+                  courseId,
+                  ...(course ? { classId: course.classId } : {}),
+                  ...(course && !f.title ? { title: course.name } : {}),
+                  ...(course && !f.subject ? { subject: course.name } : {}),
+                }));
+              }}
+              options={visibleCourses.map((c) => ({
+                value: c.id,
+                label: c.name,
+              }))}
+            />
             <label className="text-sm">
               <span className="es-label">{t('common.title')}</span>
               <input

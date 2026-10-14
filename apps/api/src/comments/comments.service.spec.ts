@@ -60,7 +60,13 @@ describe('CommentsService admin mutation school scoping (H6)', () => {
         ClassRoom: classRoom,
       },
     };
-    const service = new CommentsService(prisma as never);
+    const blocked = {
+      flatDictionary: vi.fn().mockResolvedValue([]),
+      catalogForSchool: vi.fn(),
+      addWord: vi.fn(),
+      removeWord: vi.fn(),
+    };
+    const service = new CommentsService(prisma as never, blocked as never);
 
     await expect(
       service.update('c1', { body: 'edited' }, adminA),
@@ -93,7 +99,13 @@ describe('CommentsService admin mutation school scoping (H6)', () => {
         ClassRoom: classRoom,
       },
     };
-    const service = new CommentsService(prisma as never);
+    const blocked = {
+      flatDictionary: vi.fn().mockResolvedValue([]),
+      catalogForSchool: vi.fn(),
+      addWord: vi.fn(),
+      removeWord: vi.fn(),
+    };
+    const service = new CommentsService(prisma as never, blocked as never);
 
     await expect(service.remove('c1', adminA)).rejects.toBeInstanceOf(
       NotFoundException,
@@ -137,7 +149,13 @@ describe('CommentsService admin mutation school scoping (H6)', () => {
         ClassRoom: classRoom,
       },
     };
-    const service = new CommentsService(prisma as never);
+    const blocked = {
+      flatDictionary: vi.fn().mockResolvedValue([]),
+      catalogForSchool: vi.fn(),
+      addWord: vi.fn(),
+      removeWord: vi.fn(),
+    };
+    const service = new CommentsService(prisma as never, blocked as never);
 
     await service.update('c1', { body: 'edited' }, adminA);
 

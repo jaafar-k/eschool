@@ -17,6 +17,7 @@ import {
   type User,
 } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select, type SelectOption } from '../components/Select';
 import { WeekCalendar } from '../components/schedule/WeekCalendar';
 import {
   SessionDialog,
@@ -25,6 +26,7 @@ import {
 } from '../components/schedule/SessionDialog';
 import { HolidayDialog } from '../components/schedule/HolidayDialog';
 import { addDays, mondayOf, parseYmd, ymd } from '../lib/calendar';
+import { toast } from '../lib/toast';
 
 const CLASS_STORAGE_KEY = 'es.schedule.classId';
 const TEACHER_STORAGE_KEY = 'es.schedule.teacherId';
@@ -65,7 +67,7 @@ export function SchedulePage() {
   const [sessions, setSessions] = useState<ScheduleSession[]>([]);
   const [holidays, setHolidays] = useState<ScheduleHoliday[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+
   const [dialog, setDialog] = useState<DialogState>(null);
   const loadSeq = useRef(0);
 
@@ -108,10 +110,11 @@ export function SchedulePage() {
         setCourses(co);
         setTeachers(users.filter((u) => u.role === 'TEACHER'));
       })
-      .catch((e) => setError(e instanceof Error ? e.message : t('common.error')));
+      .catch((e) => toast.error(e instanceof Error ? e.message : t('common.error')));
   }, [t]);
 
-  // Restore view + selection from URL / localStorage
+  // Fill missing class/teacher selection from localStorage - never override an
+  // explicit URL view (missing/section → section; view=teacher → teacher).
   useEffect(() => {
     if (!classes?.length || searchParams.get('session')) return;
 
@@ -120,12 +123,19 @@ export function SchedulePage() {
       localStorage.getItem(VIEW_STORAGE_KEY) === 'teacher'
         ? 'teacher'
         : 'section';
-    const nextView: ViewMode =
-      urlView === 'teacher' || urlView === 'section'
-        ? urlView
-        : storedView;
+    // URL wins. Only fall back to localStorage when the URL has no view cue.
+    const wantsTeacher =
+      urlView === 'teacher'
+        ? true
+        : urlView === 'section'
+          ? false
+          : teacherId && !classId
+            ? true
+            : classId
+              ? false
+              : storedView === 'teacher';
 
-    if (nextView === 'teacher') {
+    if (wantsTeacher) {
       localStorage.setItem(VIEW_STORAGE_KEY, 'teacher');
       if (teacherId && teachers.some((u) => u.id === teacherId)) {
         localStorage.setItem(TEACHER_STORAGE_KEY, teacherId);
@@ -150,14 +160,14 @@ export function SchedulePage() {
     if (classId && classes.some((c) => c.id === classId)) {
       localStorage.setItem(CLASS_STORAGE_KEY, classId);
       if (teacherId || urlView === 'teacher') {
-        updateParams({ view: null, teacherId: null });
+        updateParams({ view: 'section', teacherId: null });
       }
       return;
     }
     const stored = localStorage.getItem(CLASS_STORAGE_KEY);
     const fallback = classes.find((c) => c.id === stored) ?? classes[0];
     updateParams({
-      view: null,
+      view: 'section',
       classId: fallback.id,
       teacherId: null,
     });
@@ -189,7 +199,7 @@ export function SchedulePage() {
         })
         .catch((e) => {
           updateParams({ session: null });
-          setError(e instanceof Error ? e.message : t('common.error'));
+          toast.error(e instanceof Error ? e.message : t('common.error'));
         });
     } else if (add === 'lesson' || add === 'break') {
       updateParams({ add: null });
@@ -227,10 +237,10 @@ export function SchedulePage() {
       if (seq !== loadSeq.current) return;
       setSessions(s.sessions);
       setHolidays(h);
-      setError('');
+
     } catch (e) {
       if (seq === loadSeq.current) {
-        setError(e instanceof Error ? e.message : t('common.error'));
+        toast.error(e instanceof Error ? e.message : t('common.error'));
       }
     } finally {
       if (seq === loadSeq.current) setLoading(false);
@@ -273,6 +283,25 @@ export function SchedulePage() {
     }
     return [...groups.values()];
   }, [classes]);
+
+  const sectionClassOptions = useMemo(() => {
+    const opts: SelectOption[] = [];
+    for (const g of groupedClasses) {
+      for (const c of g.items) {
+        opts.push({
+          value: c.id,
+          label: g.label ? classLabel(c) : c.name,
+          ...(g.label ? { group: g.label } : {}),
+        });
+      }
+    }
+    return opts;
+  }, [groupedClasses]);
+
+  const teacherSelectOptions = useMemo(
+    () => teachers.map((u) => ({ value: u.id, label: teacherLabel(u) })),
+    [teachers],
+  );
 
   /** Default start for toolbar adds: next hour today if in view, else Monday 08:00. */
   function defaultStart() {
@@ -330,6 +359,7 @@ export function SchedulePage() {
 
   function setViewMode(next: ViewMode) {
     if (next === 'teacher') {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'teacher');
       const stored = localStorage.getItem(TEACHER_STORAGE_KEY);
       const fallback =
         teachers.find((u) => u.id === stored) ?? teachers[0];
@@ -339,11 +369,12 @@ export function SchedulePage() {
         classId: null,
       });
     } else {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'section');
       const stored = localStorage.getItem(CLASS_STORAGE_KEY);
       const fallback =
         classes?.find((c) => c.id === stored) ?? classes?.[0];
       updateParams({
-        view: null,
+        view: 'section',
         classId: fallback?.id ?? null,
         teacherId: null,
       });
@@ -408,7 +439,6 @@ export function SchedulePage() {
           </>
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
 
       <div className="es-card p-3 mb-3 flex flex-wrap items-center gap-3">
         <div className="es-segmented" role="radiogroup" aria-label={t('schedule.viewBy')}>
@@ -434,89 +464,65 @@ export function SchedulePage() {
         </div>
 
         {view === 'section' ? (
-          <label className="text-sm flex items-center gap-2">
+          <div className="text-sm flex items-center gap-2">
             <span className="es-label">{t('classes.section')}</span>
-            <select
-              className="es-input w-auto min-w-[12rem] py-2"
+            <Select
+              size="sm"
+              triggerClassName="min-w-[12rem]"
               value={selectedClass ? classId : ''}
-              onChange={(e) =>
+              onChange={(value) =>
                 updateParams({
-                  classId: e.target.value,
+                  classId: value,
                   view: null,
                   teacherId: null,
                 })
               }
               disabled={!classes?.length}
-            >
-              {!selectedClass && <option value="">—</option>}
-              {groupedClasses.map((g) =>
-                g.label ? (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.items.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {classLabel(c)}
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : (
-                  g.items.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))
-                ),
-              )}
-            </select>
-          </label>
+              options={sectionClassOptions}
+            />
+          </div>
         ) : (
-          <label className="text-sm flex items-center gap-2">
+          <div className="text-sm flex items-center gap-2">
             <span className="es-label">{t('courses.teacher')}</span>
-            <select
-              className="es-input w-auto min-w-[12rem] py-2"
+            <Select
+              size="sm"
+              triggerClassName="min-w-[12rem]"
               value={selectedTeacher ? teacherId : ''}
-              onChange={(e) => {
-                localStorage.setItem(TEACHER_STORAGE_KEY, e.target.value);
+              onChange={(value) => {
+                localStorage.setItem(TEACHER_STORAGE_KEY, value);
                 updateParams({
                   view: 'teacher',
-                  teacherId: e.target.value,
+                  teacherId: value,
                   classId: null,
                 });
               }}
               disabled={!teachers.length}
-            >
-              {!selectedTeacher && <option value="">—</option>}
-              {teachers.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {teacherLabel(u)}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={teacherSelectOptions}
+            />
+          </div>
         )}
 
-        <div className="flex items-center gap-1.5 ms-auto">
+        <div className="es-week-nav ms-auto" role="navigation" aria-label={t('schedule.weekView')}>
           <button
             type="button"
-            className="es-btn es-btn--ghost inline-flex h-9 w-9 items-center justify-center p-0"
+            className="es-week-nav-btn"
             onClick={() => updateParams({ week: ymd(addDays(weekStart, -7)) })}
             aria-label={t('schedule.prevWeek')}
           >
-            <ChevronLeft size={16} className="rtl:-scale-x-100" />
+            <ChevronLeft size={16} strokeWidth={2.25} className="rtl:-scale-x-100" aria-hidden />
           </button>
-          <span className="text-sm font-medium min-w-[11rem] text-center tabular-nums">
-            {weekLabel}
-          </span>
+          <span className="es-week-nav-label tabular-nums">{weekLabel}</span>
           <button
             type="button"
-            className="es-btn es-btn--ghost inline-flex h-9 w-9 items-center justify-center p-0"
+            className="es-week-nav-btn"
             onClick={() => updateParams({ week: ymd(addDays(weekStart, 7)) })}
             aria-label={t('schedule.nextWeek')}
           >
-            <ChevronRight size={16} className="rtl:-scale-x-100" />
+            <ChevronRight size={16} strokeWidth={2.25} className="rtl:-scale-x-100" aria-hidden />
           </button>
           <button
             type="button"
-            className="es-btn es-btn--ghost text-xs py-1.5 px-2.5"
+            className="es-week-nav-today"
             onClick={() => updateParams({ week: null })}
             disabled={todayInWeek}
           >
@@ -543,6 +549,7 @@ export function SchedulePage() {
             days={days}
             sessions={sessions}
             holidays={holidays}
+            showClass={view === 'teacher'}
             onSlotClick={(day, minutes) => {
               if (!canEdit) return;
               const start = new Date(day);

@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { GraduationCap, Plus } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 type Sheet = Awaited<ReturnType<typeof api.grades.studentSheet>>;
 
@@ -11,7 +13,7 @@ function formatCell(grade: NonNullable<Sheet['cells'][0]['grade']>) {
   const parts: string[] = [];
   if (grade.score != null) parts.push(String(grade.score));
   if (grade.letter) parts.push(grade.letter);
-  return parts.length ? parts.join(' · ') : '—';
+  return parts.length ? parts.join(' · ') : '-';
 }
 
 export function StudentGradesPage() {
@@ -21,17 +23,15 @@ export function StudentGradesPage() {
   const classIdParam = searchParams.get('classId') ?? undefined;
 
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!studentId) return;
     setLoading(true);
-    setError('');
     try {
       setSheet(await api.grades.studentSheet(studentId, classIdParam));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed');
+      toast.error(e instanceof Error ? e.message : 'Failed');
       setSheet(null);
     } finally {
       setLoading(false);
@@ -85,24 +85,19 @@ export function StudentGradesPage() {
         createTo={addBase}
         createLabel={t('grades.create')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
       {loading && <p className="es-muted mb-4">{t('common.loading')}</p>}
 
       {sheet && sheet.classes.length > 1 && (
-        <label className="block text-sm mb-4 max-w-xs">
-          <span className="es-label">{t('classes.classCol')}</span>
-          <select
-            className="mt-1 w-full es-input"
-            value={sheet.class.id}
-            onChange={(e) => onClassChange(e.target.value)}
-          >
-            {sheet.classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.group?.name ? `${c.group.name} · ${c.name}` : c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className="text-sm mb-4 max-w-xs"
+          label={t('classes.classCol')}
+          value={sheet.class.id}
+          onChange={onClassChange}
+          options={sheet.classes.map((c) => ({
+            value: c.id,
+            label: c.group?.name ? `${c.group.name} · ${c.name}` : c.name,
+          }))}
+        />
       )}
 
       {sheet && (
@@ -145,7 +140,7 @@ export function StudentGradesPage() {
                           <Link
                             to={`/grades/${grade.id}/edit`}
                             className="inline-flex flex-col items-center gap-0.5 hover:underline"
-                            style={{ color: 'var(--brand-primary)' }}
+                            style={{ color: 'var(--brand-fg)' }}
                             title={t('common.edit')}
                           >
                             <span>{formatCell(grade)}</span>
@@ -157,7 +152,7 @@ export function StudentGradesPage() {
                       <td key={sem.id} className="px-4 py-3 text-center">
                         <Link
                           to={`/grades/new?studentId=${sheet.student.id}&classId=${sheet.class.id}&courseId=${course.id}&semesterId=${sem.id}`}
-                          className="inline-flex items-center justify-center h-7 w-7 rounded-[var(--radius-sm)] es-muted hover:text-[var(--brand-primary)] hover:bg-[var(--soft-bg)]"
+                          className="inline-flex items-center justify-center h-7 w-7 rounded-[var(--radius-sm)] es-muted hover:text-[var(--brand-fg)] hover:bg-[var(--soft-bg)]"
                           title={t('grades.create')}
                           aria-label={t('grades.create')}
                         >
@@ -167,7 +162,7 @@ export function StudentGradesPage() {
                     );
                   })}
                   {sheet.semesters.length === 0 && (
-                    <td className="px-4 py-3 text-center es-muted">—</td>
+                    <td className="px-4 py-3 text-center es-muted">-</td>
                   )}
                 </tr>
               ))}
@@ -193,7 +188,7 @@ export function StudentGradesPage() {
                         key={sem.id}
                         className="px-4 py-3 text-center font-semibold"
                       >
-                        {avg != null ? avg : '—'}
+                        {avg != null ? avg : '-'}
                       </td>
                     );
                   })}

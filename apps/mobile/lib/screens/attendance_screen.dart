@@ -64,7 +64,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       'PRESENT' => AppColors.leaf,
       'LATE' => AppColors.sun,
       'EXCUSED' => AppColors.dusk,
-      _ => AppColors.coral,
+      _ => AppColors.danger,
     };
   }
 
@@ -95,8 +95,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   String _classLabel(Map<String, dynamic>? cls) {
-    if (cls == null) return '—';
-    final name = cls['name'] as String? ?? '—';
+    if (cls == null) return '-';
+    final name = cls['name'] as String? ?? '-';
     final group = cls['group']?['name'] as String?;
     if (group != null && group.isNotEmpty) return '$group · $name';
     return name;
@@ -158,7 +158,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               )
             : null,
         child: RefreshIndicator(
-          color: primary,
+          color: brandFg(primary),
           onRefresh: _load,
           child: loading
               ? ListView(
@@ -179,7 +179,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           child: Center(
                             child: Text(
                               error!,
-                              style: const TextStyle(color: AppColors.coral),
+                              style: const TextStyle(color: AppColors.danger),
                             ),
                           ),
                         ),
@@ -220,7 +220,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Widget _recordRow(AppLocalizations l10n, Map<String, dynamic> r) {
-    final status = r['status'] as String? ?? '—';
+    final status = r['status'] as String? ?? '-';
     final date = r['session']?['date'] as String?;
     final color = _statusColor(status);
     return DenseListRow(
@@ -293,7 +293,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            date != null ? formatDue(date) : '—',
+            date != null ? formatDue(date) : '-',
             style: TextStyle(fontSize: 12.5, color: muted),
           ),
           const SizedBox(height: 6),

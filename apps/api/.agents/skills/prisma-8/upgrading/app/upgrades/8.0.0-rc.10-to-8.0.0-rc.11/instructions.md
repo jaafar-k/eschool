@@ -23,7 +23,7 @@ changes:
         - '"version": "8.0.0-rc.10"'
 ---
 
-# 8.0.0-rc.10 → 8.0.0-rc.11 — User upgrade instructions
+# 8.0.0-rc.10 → 8.0.0-rc.11 - User upgrade instructions
 
 ## `engine-pin-moves-to-0-4-0`
 

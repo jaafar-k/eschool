@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 
-/** #1a6b7a brand primary as computed rgb */
-const BRAND_PRIMARY = 'rgb(26, 107, 122)';
+/** #cceabc brand primary as computed rgb */
+const BRAND_PRIMARY = 'rgb(204, 234, 188)';
+/** ink label on light primary (#152028) */
+const BTN_FG = 'rgb(21, 32, 40)';
 /** --surface / white chrome */
 const SURFACE = 'rgb(255, 255, 255)';
 /** --line hairline #dde2e6 */
@@ -16,7 +18,7 @@ test.describe('eSchool theme specificity vs utilities', () => {
   test('themed primary button wins over .btn-primary', async ({ page }) => {
     const btn = page.getByTestId('primary-btn');
     await expect(btn).toHaveCSS('background-color', BRAND_PRIMARY);
-    await expect(btn).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(btn).toHaveCSS('color', BTN_FG);
   });
 
   test('sidebar chrome wins over .bg-white / .border-end', async ({ page }) => {

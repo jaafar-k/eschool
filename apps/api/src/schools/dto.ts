@@ -9,12 +9,12 @@ export class UpdateSchoolBrandingDto {
 
   @IsOptional()
   @IsString()
-  @Matches(HEX, { message: 'primaryColor must be hex like #1A6B7A' })
+  @Matches(HEX, { message: 'primaryColor must be a hex color like #RRGGBB' })
   primaryColor?: string | null;
 
   @IsOptional()
   @IsString()
-  @Matches(HEX, { message: 'secondaryColor must be hex like #E07A5F' })
+  @Matches(HEX, { message: 'secondaryColor must be a hex color like #RRGGBB' })
   secondaryColor?: string | null;
 
   @IsOptional()

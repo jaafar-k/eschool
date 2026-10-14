@@ -45,7 +45,7 @@ changes:
       (`CodecTypes[id][side]`). If your extension builds a `CodecLookup` by hand and drives the
       framework emitter (`generateContractDts`), expose `renderValueLiteralFor` so the emit path can
       reach your descriptor's renderer. Framework-built lookups (via the CLI/build / control-stack)
-      already supply it — no action there. (`side`: `output` = the read/SELECT type, `input` = the
+      already supply it - no action there. (`side`: `output` = the read/SELECT type, `input` = the
       create/update type.)
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -83,7 +83,7 @@ changes:
       value sets (`contract.storage.namespaces[<ns>].entries.valueSet`) instead of `domain.enum`; the
       values are identical for enums, so the rendered validator is unchanged. Most extensions author
       Mongo contracts through `mongoContract(...)` / `defineContract(...)`, which call these
-      internally — those need no change.
+      internally - those need no change.
     detection:
       glob: "**/*.{ts,mts,cts}"
       contains:
@@ -93,9 +93,9 @@ changes:
   - id: sql-migration-planner-keep-diff-issue-to-ownership-oracle
     summary: |
       `MigrationPlanner.plan()` (and the SQL family's `SqlMigrationPlannerPlanOptions`) drops the
-      `keepDiffIssue` option — a caller-supplied `(issue: DiffIssue) => boolean` predicate the
+      `keepDiffIssue` option - a caller-supplied `(issue: DiffIssue) => boolean` predicate the
       planner applied to its schema diff for multi-space ownership scoping. It is replaced by
-      `ownership?: SchemaOwnership` — an ownership oracle (`{ declaresEntity(entityName): boolean }`,
+      `ownership?: SchemaOwnership` - an ownership oracle (`{ declaresEntity(entityName): boolean }`,
       exported from `@internal/framework-components/control`) that the `ContractSpaceAggregate`
       satisfies. The planner asks it, per live extra node, whether any contract space declares that
       entity: a node another space owns is left untouched, a node no space owns is a genuine extra it
@@ -103,7 +103,7 @@ changes:
       `keepDiffIssue` (rather than through the aggregate's `db init` / `db update` / `migrate`
       orchestration, which passes the aggregate as the oracle for you), drop the predicate and pass
       the aggregate (or any object implementing `SchemaOwnership`) as `ownership`. There is no
-      names-set and no filter function — ownership lives in the aggregate; the planner only asks.
+      names-set and no filter function - ownership lives in the aggregate; the planner only asks.
     detection:
       glob: "**/*.{ts,mts,cts}"
       contains:
@@ -114,7 +114,7 @@ changes:
       `collectSqlSchemaIssues`, `collectSqlSchemaIssuesPerNamespace`, and their
       `CollectSqlSchemaIssuesOptions` options type are removed from `@internal/family-sql/diff`.
       They implemented the coordinate-based relational schema diff the migration planner used before
-      it moved onto the generic node differ (`plan(start, end)`). There is no drop-in replacement —
+      it moved onto the generic node differ (`plan(start, end)`). There is no drop-in replacement -
       if your extension called either function directly to compare a contract against a live/derived
       schema, use the generic node differ instead: `diffSchemas` (from
       `@internal/framework-components/control`) over two schema-IR trees, or a target's own
@@ -131,7 +131,7 @@ changes:
   - id: sql-control-target-descriptor-diff-database-schema-removed
     summary: |
       `SqlControlTargetDescriptor` (from `@internal/family-sql/control`) drops the
-      `diffDatabaseSchema` field — the per-target `SchemaDiffer` hook that used to back the
+      `diffDatabaseSchema` field - the per-target `SchemaDiffer` hook that used to back the
       coordinate-based relational diff. If your extension implements a custom SQL target descriptor
       and supplied this field, remove it; the migration planner reaches the one differ directly via
       the target's own diff-tree builder now (see the `family-sql-collect-sql-schema-issues-removed`
@@ -148,7 +148,7 @@ changes:
       it does, not how it's implemented: `graphWalkStrategy` -> `resolveRecordedPath`,
       `GraphWalkOutcome` -> `ResolveRecordedPathOutcome`, `GraphWalkStrategyInputs` ->
       `ResolveRecordedPathInputs`. The function's behaviour, inputs, and outcome shape are
-      unchanged — only the names. If your extension imports any of these symbols directly (rather
+      unchanged - only the names. If your extension imports any of these symbols directly (rather
       than going through `planMigration`, which handles this internally), update the import names.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -159,11 +159,11 @@ changes:
       anyMatch: true
   - id: target-postgres-diff-postgres-database-schema-removed
     summary: |
-      `diffPostgresDatabaseSchema` is removed from `@internal/target-postgres/planner` — the
+      `diffPostgresDatabaseSchema` is removed from `@internal/target-postgres/planner` - the
       Postgres-specific coordinate-based `SchemaDiffer` implementation, retired alongside
       `SqlControlTargetDescriptor.diffDatabaseSchema` (see the entry above). If your extension
       imported it directly, use `buildPostgresPlanDiff` from
-      `@internal/target-postgres/diff-database-schema` instead — it runs the same one-differ
+      `@internal/target-postgres/diff-database-schema` instead - it runs the same one-differ
       comparison the planner itself uses (relational + RLS-policy issues in one node-typed list,
       filter to the subset you need) and additionally stamps the op-render payload the planner reads.
     detection:
@@ -176,9 +176,9 @@ changes:
       The coordinate-based issue vocabulary is gone: `BaseSchemaIssue`, `SchemaIssue`,
       `EnumValuesChangedIssue`, and the `DiffIssue` union are removed from
       `@internal/framework-components/control`. `SchemaDiffIssue` (`{ path, reason, message,
-      expected?, actual? }`) is the only issue shape everywhere now — verify results, the codec
+      expected?, actual? }`) is the only issue shape everywhere now - verify results, the codec
       `verifyType` hook, and `SchemaVerifier.issues` all report it. Its `outcome` field is also
-      gone; use `reason` (`'not-found'` | `'not-expected'` | `'not-equal'`) instead — `outcome`'s
+      gone; use `reason` (`'not-found'` | `'not-expected'` | `'not-equal'`) instead - `outcome`'s
       `'missing'` / `'extra'` / `'mismatch'` map onto those three respectively. If your extension
       imports any of the removed types, constructs a `{ kind, table, message }`-shaped issue by
       hand, or reads `.outcome` off a `SchemaDiffIssue`, switch to the node-typed shape and
@@ -198,11 +198,11 @@ changes:
       `SchemaFindingLists` (and therefore `VerifyDatabaseSchemaResult.schema` /
       `.schema.warnings`) collapses from two lists (`issues: SchemaIssue[]`, `schemaDiffIssues:
       SchemaDiffIssue[]`) to one: `{ issues: SchemaDiffIssue[] }`. The framework `SchemaDiff`
-      class follows the same collapse — its constructor now takes one issue array instead of
+      class follows the same collapse - its constructor now takes one issue array instead of
       two (`new SchemaDiff(issues)`, not `new SchemaDiff(issues, schemaDiffIssues)`), and
       `.filter()` narrows the single list. If your extension reads
       `result.schema.schemaDiffIssues` (or `.schema.warnings.schemaDiffIssues`) directly, or
-      constructs a `SchemaDiff` by hand, update both call sites to the single-list shape —
+      constructs a `SchemaDiff` by hand, update both call sites to the single-list shape -
       concatenate the old two lists into one, in the same order, if you need to reproduce prior
       combined output.
     detection:
@@ -215,7 +215,7 @@ changes:
     summary: |
       `CodecControlHooks.verifyType` (the storage-type verification hook,
       `@internal/family-sql/control`) now returns `readonly SchemaDiffIssue[]` instead of
-      `readonly SchemaIssue[]` — no more `kind` string; classify by `reason` instead. A storage
+      `readonly SchemaIssue[]` - no more `kind` string; classify by `reason` instead. A storage
       type (e.g. a native enum) only ever diverges in its value set, so every paired
       `not-equal` finding grades as value drift (suppressed under an `external` control policy,
       same as before); `not-found` is a missing type, `not-expected` an extra one. If your
@@ -273,9 +273,9 @@ changes:
   - id: native-enum-serialized-in-contract-json
     summary: |
       `native_enum` entities now serialize into an extension's emitted `contract.json` (previously they
-      were authoring-time-only — stripped on emit, leaving only the derived `valueSet`). If your
-      extension declares native Postgres enums — `native_enum` blocks in a `.prisma` contract, or
-      `pg.enum(...)` / `nativeEnum(...)` columns in the TypeScript DSL — re-emit your bundled contract
+      were authoring-time-only - stripped on emit, leaving only the derived `valueSet`). If your
+      extension declares native Postgres enums - `native_enum` blocks in a `.prisma` contract, or
+      `pg.enum(...)` / `nativeEnum(...)` columns in the TypeScript DSL - re-emit your bundled contract
       (`prisma-next contract emit`) and commit the result, so the `entries.native_enum` maps and the
       recomputed `storageHash` land in your checked-in `contract.{json,d.ts}`. Re-emitting is what makes
       your pack's enum type names visible in the published contract: a consumer running `contract infer`
@@ -292,8 +292,8 @@ changes:
       anyMatch: true
   - id: native-enum-entry-keyed-by-physical-type-name
     summary: |
-      A serialized `native_enum` entry is now keyed by its physical Postgres type name — the `@@map`
-      value, or the declared type name when unmapped — not the TS-facing PascalCase name it previously
+      A serialized `native_enum` entry is now keyed by its physical Postgres type name - the `@@map`
+      value, or the declared type name when unmapped - not the TS-facing PascalCase name it previously
       used (`entries.native_enum.aal_level`, not `entries.native_enum.AalLevel`). This aligns the
       `native_enum` key with every other storage entry (a table keys by its physical name) per ADR 221.
       If your extension declares native Postgres enums, re-emit your bundled contract
@@ -314,8 +314,8 @@ changes:
       `ScalarFieldState` (from `@internal/sql-contract-ts/contract-builder`) changes its first
       type parameter from the codec-id string (`CodecId extends string = string`) to the full column
       descriptor type (`Descriptor extends ColumnTypeDescriptor = ColumnTypeDescriptor`), so field
-      states preserve the whole descriptor type — including a native-enum entity's member literal
-      tuple — instead of only the codec id. If your extension names `ScalarFieldState<...>` with
+      states preserve the whole descriptor type - including a native-enum entity's member literal
+      tuple - instead of only the codec id. If your extension names `ScalarFieldState<...>` with
       positional generics, wrap the codec id in the descriptor type: `ScalarFieldState<'pg/text@1',
       ...>` becomes `ScalarFieldState<ColumnTypeDescriptor<'pg/text@1'>, ...>` (import
       `ColumnTypeDescriptor` from `@internal/framework-components/codec`); the remaining six
@@ -323,7 +323,7 @@ changes:
       built contract types now keep a descriptor's literal `nativeType`/`typeParams` (previously
       widened to `string`), and `pg.enum(handle)` (from `@internal/postgres`) returns a descriptor
       whose `entityRef` is non-optional and whose `entityRef.entity` is `PostgresNativeEnum<Members>`
-      instead of `unknown`. Both remain assignable everywhere the old types were accepted — update
+      instead of `unknown`. Both remain assignable everywhere the old types were accepted - update
       `expectTypeOf`-style equality assertions to the narrowed types; do not re-widen production
       types to satisfy them.
     detection:
@@ -334,7 +334,7 @@ changes:
   - id: schema-ir-fk-unbound-referenced-schema-absent
     summary: |
       The family's `contractToSchemaIR` (from `@internal/family-sql/control`) no longer stamps
-      `referencedSchema` on a derived `SqlForeignKeyIR` whose target is the unbound namespace — the
+      `referencedSchema` on a derived `SqlForeignKeyIR` whose target is the unbound namespace - the
       field is now absent for that case (it previously carried the `__unbound__` sentinel). Namespace
       identity is answered by the namespace node's new `isUnbound` getter (on `NamespaceBase` /
       `SqlNamespace`), never by comparing an id against the sentinel. If your extension rebuilds a
@@ -342,7 +342,7 @@ changes:
       `SqlForeignKeyIR` (as the Postgres target does in `contractToPostgresDatabaseSchemaNode`),
       default the absent value back to the target's own coordinate for the unbound slot:
       `referencedSchema: fk.referencedSchema ?? UNBOUND_NAMESPACE_ID`. Extensions that read
-      `referencedSchema` only for bound (named-schema) FK targets need no change — absence already
+      `referencedSchema` only for bound (named-schema) FK targets need no change - absence already
       meant "unbound" downstream.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -353,15 +353,15 @@ changes:
   - id: supabase-pack-contract-complete
     summary: |
       The `@internal/extension-supabase` shipped contract is now the complete, introspection-generated
-      description of everything Supabase owns — every `auth` (23) and `storage` (10) table of the
+      description of everything Supabase owns - every `auth` (23) and `storage` (10) table of the
       reference platform version (supabase/postgres:17.6.1.106), all 10 native enum types, and the three
-      roles — up from the previous 5-table minimum. All additive and still `external`: composing apps
+      roles - up from the previous 5-table minimum. All additive and still `external`: composing apps
       re-emit and pick up the new pack storageHash; `db.asServiceRole().supabase.{sql,orm}` now exposes
       the full owned table set; extension-aware `contract infer` omits correspondingly more. `db verify`
-      now requires the full owned set to exist in the live database — real Supabase projects have them;
+      now requires the full owned set to exist in the live database - real Supabase projects have them;
       a local or CI stand-in database should restore the pack's reference fixture: `bootstrapSupabaseShim`
       from `@internal/extension-supabase/test/utils` now does exactly that (it restores the complete
-      reference schema — all Supabase schemas and roles — instead of a hand-authored 5-table subset), so
+      reference schema - all Supabase schemas and roles - instead of a hand-authored 5-table subset), so
       shim users need no change beyond re-running. The curated `/contract` model handles (AuthUser,
       AuthIdentity, AuthSession, StorageBucket, StorageObject) are unchanged.
     detection:
@@ -374,10 +374,10 @@ changes:
       PSL's `@relation(...)` gained an optional boolean `index` argument that lowers onto the foreign
       key's existing IR `index` flag: `@relation(fields: [x], references: [y], index: false)` declares
       the FK without the derived backing-index expectation, for databases whose FK columns genuinely
-      have no physical index (previously unexpressible in PSL — verify would report the synthesized
+      have no physical index (previously unexpressible in PSL - verify would report the synthesized
       index `not-found`). `contract infer` now emits `index: false` automatically for FKs it introspects
       without a live backing index, using the same column-key predicate verify uses (shared helper
-      `backingIndexColumnKeys`/`isBackedByColumnKeys` in `@internal/family-sql`). Purely additive —
+      `backingIndexColumnKeys`/`isBackedByColumnKeys` in `@internal/family-sql`). Purely additive -
       omitted `index` keeps the default `true`; existing contracts re-emit byte-identically.
     detection:
       glob: "**/*.prisma"
@@ -405,7 +405,7 @@ changes:
       `nativeType`, so every list column verified `not-equal` against live introspection); (2) Postgres
       introspection now excludes expression-keyed indexes (e.g. on `lower(email)`) and no longer
       collides a unique and non-unique index over identical columns; (3) `contract infer` carries a
-      non-default index access method through as `@@index(..., type: "<method>")` — note the type must
+      non-default index access method through as `@@index(..., type: "<method>")` - note the type must
       be registered in the stack's IndexTypeRegistry to emit. Extensions that snapshot introspection
       output or assert on derived schema-IR for array/expression-indexed tables should re-run and
       refresh expectations.
@@ -420,7 +420,7 @@ changes:
       The postgres target gains a `pg/inet@1` codec (transparent string carrier, like `pg/uuid@1`):
       `inet` columns are now authorable as `String @db.Inet` in PSL and representable in contracts,
       and `contract infer` maps an introspected `inet` column to `String @db.Inet` instead of
-      `Unsupported("inet")`. Purely additive — no existing contract changes; re-running `contract
+      `Unsupported("inet")`. Purely additive - no existing contract changes; re-running `contract
       infer` against a database with inet columns now includes them in the output.
     detection:
       glob: "**/*.{prisma,ts,mts,cts}"
@@ -433,14 +433,14 @@ changes:
       PSL gains a standalone `role` block on the postgres target, authored inside the explicit
       unbound namespace: `namespace unbound { role anon {} }` (name-only, no parameters) lowers to a
       first-class `PostgresRole` entity in the contract's `__unbound__` storage slot
-      (`control: 'external'` — roles are referenced, never owned; the planner emits no role DDL and
+      (`control: 'external'` - roles are referenced, never owned; the planner emits no role DDL and
       `db verify` checks existence via `pg_roles`). The unbound namespace's purpose is late binding
       (search_path-resolved tables); roles are declared there because they are cluster-scoped and
       belong to no schema. To make this authorable, the "no `namespace unbound { }` alongside named
       namespaces" restriction is narrowed to models: a blocks-only unbound namespace is legal next
       to named namespaces, while one containing models next to named namespaces stays rejected
-      (`PSL_RESERVED_NAMESPACE_NAME`). A `role` block anywhere else — a named namespace or the
-      document top level — is rejected with `PSL_ROLE_BLOCK_OUTSIDE_UNBOUND_NAMESPACE`. Purely
+      (`PSL_RESERVED_NAMESPACE_NAME`). A `role` block anywhere else - a named namespace or the
+      document top level - is rejected with `PSL_ROLE_BLOCK_OUTSIDE_UNBOUND_NAMESPACE`. Purely
       additive for existing contracts.
     detection:
       glob: "**/*.{prisma,ts,mts,cts}"
@@ -455,7 +455,7 @@ changes:
       `control: 'external'`. `db verify` on a project composing the pack now fails with a `not-found`
       schema issue naming each declared role the live database lacks. Real Supabase databases always
       have these roles, so hosted projects need no change; a local or CI database that stands in for
-      Supabase must create them — `bootstrapSupabaseShim` from
+      Supabase must create them - `bootstrapSupabaseShim` from
       `@internal/extension-supabase/test/utils` already does. The public
       `SupabaseRoleBinding['role']` type is unchanged (`'anon' | 'authenticated' | 'service_role'`);
       it is now derived from the `SupabaseRole` Prisma 8 enum handle's values; the contract declares the roles via the
@@ -476,8 +476,8 @@ normal dependency upgrade this recipe covers. Incidental substrate diff only.
 -->
 
 <!--
-TML-2503 (extension-supabase Slice E — launch close-out, PR #985): docs only.
-The `packages/3-extensions/` touch is `packages/3-extensions/supabase/README.md` —
+TML-2503 (extension-supabase Slice E - launch close-out, PR #985): docs only.
+The `packages/3-extensions/` touch is `packages/3-extensions/supabase/README.md` -
 the package README corrected to as-built (runtime usage, JWT validation modes, the
 service_role admin root, unsupported scope). No SPI, contract shape, or emitted
 artefact change. Incidental substrate diff only.
@@ -488,7 +488,7 @@ TML-2787 (M:N slice 3): namespace-scoped execution-default refs land in
 `@internal/sql-orm-client` (nested writes through a junction, the
 required-payload gate, and the namespace-keyed `ExecutionMutationDefault.ref`).
 The changes are internal to the ORM client and its emitted-contract consumption;
-the extension-author surface is unchanged. No extension-author action — re-emit
+the extension-author surface is unchanged. No extension-author action - re-emit
 picks up the new contract ref shape. Incidental substrate diff only.
 
 TML-2929 (replace legacy PSL parser with CST symbol table): the SQL/Mongo PSL
@@ -506,7 +506,7 @@ TML-2868 (Postgres RLS slice 1): adds the additive Postgres row-level-security
 authoring feature. The only `packages/3-extensions/` touches are the re-emitted
 `supabase/src/contract/contract.d.ts` (regeneration picks up the new RLS-capable
 contract shape) and the `supabase/test/supabase-bootstrap.ts` test helper. No
-extension-author API changed — the framework SPI is unchanged and re-emit
+extension-author API changed - the framework SPI is unchanged and re-emit
 absorbs the contract shape. Incidental substrate diff only.
 
 TML-2931 (entity-kind-migration-seam): implements the entity-kind seam for
@@ -521,15 +521,15 @@ changed. Incidental substrate diff only.
 TML-2884 (Mongo enum end-to-end vertical): adds the Mongo domain-enum authoring
 surface. The `packages/3-extensions/mongo/` touches are:
 - New `mongo/src/contract/enum-type.ts` and exports in `mongo/src/exports/contract-builder.ts`
-  (`enumType`, `member`, `EnumTypeHandle`, `EnumMember`) — all net-new exports; nothing
+  (`enumType`, `member`, `EnumTypeHandle`, `EnumMember`) - all net-new exports; nothing
   existing was changed or removed.
-- `mongo/src/runtime/mongo.ts` gains a `db.enums` facade property — an additive
+- `mongo/src/runtime/mongo.ts` gains a `db.enums` facade property - an additive
   field on `MongoClient`; existing fields are unchanged.
 - `mongo/package.json` gains `@internal/emitter` and `@internal/mongo-emitter`
   devDependencies for the new e2e test.
 The `EnumTypeHandle` brand changed from a `Symbol()` to a string-key phantom (`__prismaNextEnumTypeHandle__`);
 extension authors never construct or assert against the brand directly, so the structural surface
-is unchanged. No extension-author action required — the enum surface is purely additive and
+is unchanged. No extension-author action required - the enum surface is purely additive and
 re-emit absorbs the new contract shape. Incidental substrate diff only.
 -->
 
@@ -547,12 +547,12 @@ No extension-author API or surface change. Incidental substrate diff only.
 TML-2919: typed-DDL conversion of the not-null-with-temporary-default recipe (slice
 1 of the typed-DDL migration-ops project). The recipe's ADD COLUMN execute step
 now lowers a typed `PostgresAlterTable` DDL node through the adapter, with the
-temporary backfill value carried as a `FunctionColumnDefault` — so the emitted
+temporary backfill value carried as a `FunctionColumnDefault` - so the emitted
 DEFAULT clause parenthesizes its expression (e.g. `DEFAULT ('')` instead of the
 previous `DEFAULT ''`). Semantically identical in PostgreSQL. The recipe's DROP
 DEFAULT step also routes through a new typed `DropDefaultAction`. The pgvector
 `planner.behavior.test.ts` assertion that pins the recipe's emitted ADD COLUMN
-SQL was updated to the parenthesized form. Test-only assertion update — no
+SQL was updated to the parenthesized form. Test-only assertion update - no
 extension-author API change. Incidental substrate diff only. (The 0.13 → 0.14
 counterpart entry already records the same change; this entry covers the same
 substrate diff against the post-0.14.0 main.)
@@ -561,7 +561,7 @@ substrate diff against the post-0.14.0 main.)
 <!--
 TML-2911 (native scalar-array storage machinery): the emitted contracts now carry
 the adapter-reported `scalarList` capability marker and the bumped envelope
-version. The scalar-list machinery threaded through this release is internal — no
+version. The scalar-list machinery threaded through this release is internal - no
 authoring path emits a list storage column yet, so extension contracts and runtime
 behaviour are unchanged. No extension-author API or surface change. Incidental
 substrate diff only.
@@ -582,7 +582,7 @@ changed; no extension-author action. Incidental substrate diff only.
 
 <!--
 Exercise Mongo enums in retail-store (this PR): the `MongoClient` facade gains two
-additive members — `raw` (MongoRawClient) and `execute<Row>(plan)` (direct query
+additive members - `raw` (MongoRawClient) and `execute<Row>(plan)` (direct query
 execution without going through `runtime()`). Both additive; existing extension code
 is unaffected. No extension-author action required. Incidental substrate diff only.
 -->
@@ -593,16 +593,16 @@ facades gain a client-safe `@internal/{mongo,postgres,sqlite}/static` entrypoint
 (`<target>Static`) and expose `db.context` / `db.contract`. Internally, the mongo
 adapter codec now imports `ObjectId` from `bson` instead of `mongodb` so the static
 `ExecutionContext` is genuinely driver-free (client-bundle-safe). All additive /
-internal — no extension-author API or surface change; existing extensions are
+internal - no extension-author API or surface change; existing extensions are
 unaffected. No extension-author action required. Incidental substrate diff only.
 -->
 
 <!--
 TML-2503 (extension-supabase slice D): `@internal/extension-supabase` gains a
-secondary `.supabase` admin root on `asServiceRole()` — new `ServiceRoleDb` /
+secondary `.supabase` admin root on `asServiceRole()` - new `ServiceRoleDb` /
 `SupabaseInternalDb` exports from `/runtime`, backed by the extension contract's own
 execution context plus a second runtime sharing the app pool + `service_role` session.
-Purely additive for extension authors — no other extension's API is affected, and no
+Purely additive for extension authors - no other extension's API is affected, and no
 released surface changed (the `WithExtensionNamespaces` export existed only on this
 branch's earlier, unmerged merge-design revision and was removed before merge). No
 extension-author API change. Incidental substrate diff only.
@@ -613,7 +613,7 @@ TML-2892 (migration-author ContractView): the `unboundNamespace` helper that the
 SQLite and Mongo runtimes use to unwrap their single default namespace was lifted
 into the shared foundation (`@internal/framework-components/ir`); the two
 extension runtimes (`packages/3-extensions/{mongo,sqlite}/src/runtime`) now import
-it from there instead of defining a local copy. Behaviour-preserving — the runtime
+it from there instead of defining a local copy. Behaviour-preserving - the runtime
 facade surface (`db.enums`, `sql`, `orm`) is byte-identical. No extension-author
 API or surface change; nothing to migrate. Incidental substrate diff only.
 -->
@@ -624,7 +624,7 @@ omit `@@type` and have the codec inferred (text for bare/string members, int for
 integers). Additive: the framework gains an optional `AuthoringEntityContext.enumInferenceCodecs`
 and a `resolveEnumCodecId` export; each built-in target's config supplies its default
 codec ids, and `@internal/adapter-mongo` gains a `./codec-ids` entrypoint. Explicit
-`@@type` is unchanged. No extension-author action required — the new context field is
+`@@type` is unchanged. No extension-author action required - the new context field is
 optional and framework-populated. Incidental substrate diff only.
 -->
 
@@ -633,13 +633,13 @@ TML-2912 (PSL native scalar lists, end-to-end): PSL now lowers scalar-list field
 (`String[]`, `Int[]`, …) to native array storage columns instead of the JSONB
 fallback, gated on the adapter-reported `scalarList` capability. The review-round
 follow-up also makes the adapter capability matrix required end-to-end on the
-contract-source seam — `ContractSourceContext.capabilities`,
+contract-source seam - `ContractSourceContext.capabilities`,
 `InterpretPslDocumentToSqlContractInput`, and the SQL PSL resolution inputs are no
 longer optional. These are framework-internal contract-emission types that the
 control stack always populates; extension authors do not construct them. The only
 `packages/3-extensions/` touch is a one-line test-context update in
 `postgres/test/psl-namespace-qualifier-routing.test.ts` (threading the now-required
-`capabilities` field). No extension-author API changed — re-emit absorbs the
+`capabilities` field). No extension-author API changed - re-emit absorbs the
 scalar-list contract shape. No extension-author action required. Incidental
 substrate diff only.
 -->
@@ -650,7 +650,7 @@ Postgres-RLS slice 2.5 (one-differ-two-ir-planner, the cutover to
 via the generic node differ instead of the coordinate-based relational walk.
 The only `packages/3-extensions/` touch is a fixture fix in
 `pgvector/test/migrations/{planner.behavior,planner.contract-to-schema-ir}.test.ts`
-— the hand-built `PostgresTableSchemaNode` foreign-key fixtures now stamp
+- the hand-built `PostgresTableSchemaNode` foreign-key fixtures now stamp
 `resolvedReferencedSchema` (the differ pairs FK nodes by id, which folds in
 that field; an unresolved FK on a hand-built actual node no longer paired with
 the derived expected side). Test-fixture-only; no extension-author API
@@ -663,16 +663,16 @@ changed. See the `sql-migration-planner-keep-diff-issue-to-ownership-oracle`,
 `codec-verify-type-hook-returns-schema-diff-issue` entries above for the real
 breaking changes this slice makes to the framework SPI.
 
-TML-2976 (native Postgres enums, external Supabase types — this PR): the
+TML-2976 (native Postgres enums, external Supabase types - this PR): the
 `packages/3-extensions/` diff is additive. `@internal/extension-postgres` gains a
 `db.nativeEnums` accessor (new `src/runtime/native-enums.ts`; `runtime/postgres.ts`,
-`exports/runtime.ts`, and `static/postgres-static.ts` expose it) — a Postgres-only
+`exports/runtime.ts`, and `static/postgres-static.ts` expose it) - a Postgres-only
 sibling of `db.enums` for reading external native enum columns.
 `@internal/extension-supabase` gains the same accessor and regenerates its bundled
 contract (`src/contract/contract.{prisma,json,d.ts}`) to carry the `auth.aal_level`
 native enum. A new `sql-orm-client` type test
 (`test/native-enum.field-output.test-d.ts`) pins native-enum field-output typing.
-All additive — the existing extension-author SPI is unchanged, and re-emit absorbs the
+All additive - the existing extension-author SPI is unchanged, and re-emit absorbs the
 contract shape. No extension-author action required. Incidental substrate diff only.
 
 TML-2962 (extension-aware contract infer, PR #919): `contract infer` now omits DB
@@ -681,7 +681,7 @@ app table's foreign key into pack-owned space to the qualified cross-space relat
 (`<spaceId>:<namespace>.<Model>`, e.g. `supabase:auth.AuthUser`) rather than a bare
 local reference. The only `packages/3-extensions/` touch is the `supabase` package
 gaining an `infer-cross-space-fk.integration.test.ts` and a `@internal/psl-printer`
-devDependency for it — no extension-author API changed. One new behavior worth noting
+devDependency for it - no extension-author API changed. One new behavior worth noting
 for pack authors: a pack that declares a table's storage coordinate but no domain
 model mapped to it now makes `contract infer` throw (malformed pack); packs normally
 ship storage + domain together, so no action for well-formed packs. No extension-author
@@ -690,7 +690,7 @@ action required. Incidental substrate diff only.
 TML-2965 (native-enum-ts-authoring): a native Postgres enum + `pg.enum` column is now
 authorable in the TypeScript DSL, producing a contract byte-identical to the PSL
 `native_enum` equivalent (including in a non-`public` schema). The `packages/3-extensions/`
-diff is additive: `@internal/extension-postgres` gains `src/contract/native-enum.ts` —
+diff is additive: `@internal/extension-postgres` gains `src/contract/native-enum.ts` -
 `nativeEnum(name, ...values)` returns a handle whose entity name is `name` and whose
 Postgres type name defaults to `name`; chain `.map(typeName)` to override the Postgres
 type name only. A column binds the handle through `field.column(pg.enum(handle))` (the
@@ -698,7 +698,7 @@ deferred column descriptor resolved at contract-build time). The module exports
 `nativeEnum` / `pg` / `NativeEnumHandle` from `src/exports/contract-builder.ts`;
 `package.json` gains
 `@internal/emitter` and `@internal/sql-contract-emitter` devDependencies for the
-new test's `.d.ts` emission assertion. All net-new exports — nothing existing was
+new test's `.d.ts` emission assertion. All net-new exports - nothing existing was
 changed or removed. No extension-author action required. Incidental substrate diff only.
 -->
 
@@ -722,7 +722,7 @@ extension-author action. Incidental substrate diff only.
 TML-2828 (variant relations on the narrowed accessor, PR #933): the
 `packages/3-extensions/` diff is confined to `@internal/sql-orm-client` (itself an
 extension). The `.variant('X')`-narrowed predicate accessor now surfaces relations the
-variant model declares in the contract, alongside the base model's relations —
+variant model declares in the contract, alongside the base model's relations -
 `createModelAccessor` resolves a variant-owned relation against the variant's
 coordinates (variant table for MTI, base table for STI), and
 `VariantAwareModelAccessor` intersects in the variant's relation accessors so
@@ -767,14 +767,14 @@ changes. No user action required. Incidental substrate diff only.
 <!--
 pg binding resolution by structure, not instanceof (PR #969): the
 `packages/3-extensions/` diff is a bug fix plus additive exports. The postgres
-extension (`@internal/postgres`) gains two net-new `/runtime` exports —
+extension (`@internal/postgres`) gains two net-new `/runtime` exports -
 `isPgPool` / `isPgClient`, structural type guards that identify a `pg`
 Pool/Client by shape instead of `instanceof`. `resolvePostgresBinding` and the
 `@internal/extension-supabase` `toPool` helper now use them, so a
 caller-supplied pool that came from a duplicated `pg` copy in an app bundle
 resolves correctly instead of throwing `Unable to determine pg binding type`
-at boot. The change only accepts inputs the old `instanceof` check rejected —
-nothing that resolved before resolves differently — and the two guards are
+at boot. The change only accepts inputs the old `instanceof` check rejected -
+nothing that resolved before resolves differently - and the two guards are
 additive. No extension-author action required. Incidental substrate diff only.
 -->
 
@@ -784,7 +784,7 @@ TML-2980 (variant-declared SQL ORM includes, PR #976): the `packages/3-extension
 
 <!--
 postgres-rls project close-out (PR #979): the packages/3-extensions/ diff is
-one documentation link in the supabase README — the RLS pointer into the
+one documentation link in the supabase README - the RLS pointer into the
 now-deleted projects/postgres-rls/ directory re-pointed at the promoted
 ADR 234 and the Adapters & Targets subsystem doc, with the surface names
 updated to the shipped forms. No code, API, contract shape, or emitted

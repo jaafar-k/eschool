@@ -5,7 +5,7 @@ import '../widgets/font_size_picker.dart';
 import '../widgets/locale_picker.dart';
 import '../widgets/theme_picker.dart';
 
-/// Language, theme, and font size — persisted in SharedPreferences (user settings).
+/// Language, theme, and font size - persisted in SharedPreferences (user settings).
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 

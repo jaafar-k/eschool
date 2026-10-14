@@ -19,7 +19,7 @@ import {
   type CsvImportResult,
 } from '../common/csv.js';
 
-/** Roles allowed via CSV import — never escalate to admin via file. */
+/** Roles allowed via CSV import - never escalate to admin via file. */
 const IMPORTABLE_ROLES = new Set<Role>([
   Role.STUDENT,
   Role.TEACHER,
@@ -83,7 +83,7 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, actor: AuthUser) {
-    // Always bind to actor school — reject foreign schoolId (tenant isolation)
+    // Always bind to actor school - reject foreign schoolId (tenant isolation)
     if (dto.schoolId && dto.schoolId !== actor.schoolId) {
       throw new ForbiddenException('Cannot create users in another school');
     }
@@ -249,7 +249,7 @@ export class UsersService {
   }
 
   async exportCsv(actor: AuthUser): Promise<string> {
-    // Select only CSV columns — avoid loading passwordHash into memory
+    // Select only CSV columns - avoid loading passwordHash into memory
     const users = await this.prisma.orm.User.where({ schoolId: actor.schoolId })
       .where((u) => u.deletedAt.isNull())
       .select('email', 'firstName', 'lastName', 'role', 'phone')

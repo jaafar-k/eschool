@@ -4,7 +4,15 @@ import { MessagesSquare, Eye, EyeOff, Trash2, BookOpen } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
+import {
+  BlockedWordsPanel,
+  type BlockedCatalog,
+} from '../components/BlockedWordsPanel';
+import { EmptyState, LoadingState } from '../components/EmptyState';
+import { PhoneList, PhoneRow } from '../components/PhoneList';
 import { useListQuery } from '../hooks/useListQuery';
+import { roleLabel } from '../components/RoleBadge';
+import { toast } from '../lib/toast';
 
 type ModMessage = {
   id: string;
@@ -31,31 +39,30 @@ type ModMessage = {
   hiddenBy?: { id: string; firstName: string; lastName: string } | null;
 };
 
-type BlockedCatalog = { en: string[]; fr: string[]; ar: string[] };
-
 function personLabel(p?: {
   firstName: string;
   lastName: string;
   email?: string;
   role?: string;
 }) {
-  if (!p) return '—';
+  if (!p) return '-';
   return `${p.firstName} ${p.lastName}`;
 }
 
 export function MessagesModerationPage() {
   const { t } = useTranslation();
   const [rows, setRows] = useState<ModMessage[]>([]);
-  const [error, setError] = useState('');
+
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [visibility, setVisibility] = useState('all');
   const [showWords, setShowWords] = useState(false);
   const [catalog, setCatalog] = useState<BlockedCatalog | null>(null);
+  const [wordsBusy, setWordsBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError('');
+
     try {
       const params = new URLSearchParams();
       if (visibility && visibility !== 'all') {
@@ -64,7 +71,7 @@ export function MessagesModerationPage() {
       params.set('take', '150');
       setRows(await api.messages.moderation(params.toString()));
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
+      toast.error(e instanceof Error ? e.message : t('common.error'));
       setRows([]);
     } finally {
       setLoading(false);
@@ -80,7 +87,31 @@ export function MessagesModerationPage() {
       setCatalog(await api.messages.blockedWords());
       setShowWords(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
+      toast.error(e instanceof Error ? e.message : t('common.error'));
+    }
+  }
+
+  async function onAddBlockedWord(lang: keyof BlockedCatalog, word: string) {
+    setWordsBusy(true);
+
+    try {
+      setCatalog(await api.messages.addBlockedWord(lang, word));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t('common.error'));
+    } finally {
+      setWordsBusy(false);
+    }
+  }
+
+  async function onRemoveBlockedWord(lang: keyof BlockedCatalog, word: string) {
+    setWordsBusy(true);
+
+    try {
+      setCatalog(await api.messages.removeBlockedWord(lang, word));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t('common.error'));
+    } finally {
+      setWordsBusy(false);
     }
   }
 
@@ -134,12 +165,12 @@ export function MessagesModerationPage() {
 
   async function onHide(id: string, hidden: boolean) {
     setBusyId(id);
-    setError('');
+
     try {
       await api.messages.setVisibility(id, hidden);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
+      toast.error(e instanceof Error ? e.message : t('common.error'));
     } finally {
       setBusyId(null);
     }
@@ -148,16 +179,31 @@ export function MessagesModerationPage() {
   async function onDelete(id: string) {
     if (!window.confirm(t('messages.confirmDelete'))) return;
     setBusyId(id);
-    setError('');
+
     try {
       await api.messages.remove(id);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
+      toast.error(e instanceof Error ? e.message : t('common.error'));
     } finally {
       setBusyId(null);
     }
   }
+
+  const filtered = Boolean(
+    list.query.trim() || (visibility && visibility !== 'all'),
+  );
+  const emptyState =
+    list.total === 0 ? (
+      <EmptyState
+        compact
+        icon={MessagesSquare}
+        title={filtered ? t('common.emptyFiltered') : t('messages.empty')}
+        hint={
+          filtered ? t('common.emptyFilteredHint') : t('messages.emptyHint')
+        }
+      />
+    ) : undefined;
 
   return (
     <div>
@@ -176,37 +222,24 @@ export function MessagesModerationPage() {
           </button>
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
 
-      <div className="flex flex-wrap gap-3 mb-4 text-xs es-muted">
+      <p className="es-list-meta">
         <span>{t('messages.statsTotal', { count: rows.length })}</span>
-        <span>·</span>
+        <span aria-hidden>·</span>
         <span>{t('messages.statsHidden', { count: hiddenCount })}</span>
-        <span>·</span>
+        <span aria-hidden>·</span>
         <span>{t('messages.statsFlagged', { count: flaggedCount })}</span>
-      </div>
+      </p>
 
       {showWords && catalog ? (
-        <div className="es-card p-4 mb-4 space-y-3 text-sm">
-          <p className="es-muted text-xs">{t('messages.wordListHint')}</p>
-          {(['en', 'fr', 'ar'] as const).map((lang) => (
-            <div key={lang}>
-              <div className="font-semibold text-xs uppercase tracking-wide mb-1">
-                {t(`messages.lang.${lang}`)}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {catalog[lang].map((w) => (
-                  <span
-                    key={`${lang}-${w}`}
-                    className="px-2 py-0.5 rounded bg-[var(--soft-bg)] text-xs"
-                  >
-                    {w}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <BlockedWordsPanel
+          catalog={catalog}
+          hint={t('messages.wordListHint')}
+          langLabel={(lang) => t(`messages.lang.${lang}`)}
+          busy={wordsBusy}
+          onAdd={onAddBlockedWord}
+          onRemove={onRemoveBlockedWord}
+        />
       ) : null}
 
       <ListToolbar
@@ -229,134 +262,234 @@ export function MessagesModerationPage() {
       />
 
       {loading ? (
-        <p className="es-muted">{t('common.loading')}</p>
+        <LoadingState label={t('common.loading')} />
       ) : (
-        <div className="es-table-wrap overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="es-thead">
-              <tr>
-                <SortableTh
-                  label={t('common.date')}
-                  sortKey="date"
-                  activeKey={list.sortKey}
-                  dir={list.sortDir}
-                  onSort={list.toggleSort}
-                />
-                <SortableTh
-                  label={t('messages.sender')}
-                  sortKey="sender"
-                  activeKey={list.sortKey}
-                  dir={list.sortDir}
-                  onSort={list.toggleSort}
-                />
-                <SortableTh
-                  label={t('messages.peer')}
-                  sortKey="peer"
-                  activeKey={list.sortKey}
-                  dir={list.sortDir}
-                  onSort={list.toggleSort}
-                />
-                <th className="px-4 py-3">{t('messages.body')}</th>
-                <SortableTh
-                  label={t('messages.status')}
-                  sortKey="status"
-                  activeKey={list.sortKey}
-                  dir={list.sortDir}
-                  onSort={list.toggleSort}
-                />
-                <th className="px-4 py-3">{t('common.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.pageItems.map((m) => (
-                <tr key={m.id} className="es-tr align-top">
-                  <td className="px-4 py-3 whitespace-nowrap es-muted text-xs">
-                    {new Date(m.createdAt).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{personLabel(m.sender)}</div>
-                    <div className="text-xs es-muted">
-                      {m.sender?.role}
-                      {m.sender?.email ? ` · ${m.sender.email}` : ''}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{personLabel(m.peer)}</div>
-                    <div className="text-xs es-muted">
-                      {m.peer?.role}
-                      {m.peer?.email ? ` · ${m.peer.email}` : ''}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 max-w-md">
-                    <div className="whitespace-pre-wrap break-words">{m.body}</div>
-                    {m.hasBlockedLanguage ? (
-                      <div className="mt-1 text-xs font-medium text-[color:var(--brand-secondary)]">
-                        {t('messages.flaggedWords', {
-                          words: (m.blockedHits ?? []).join(', '),
-                        })}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
+        <>
+          <PhoneList empty={emptyState}>
+            {list.pageItems.map((m) => (
+              <PhoneRow
+                key={m.id}
+                title={`${personLabel(m.sender)} → ${personLabel(m.peer)}`}
+                meta={
+                  <>
+                    <span>
+                      {new Date(m.createdAt).toLocaleString(undefined, {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })}
+                    </span>
+                    <span aria-hidden>·</span>
                     {m.hiddenAt ? (
-                      <span className="text-xs font-semibold text-[color:var(--brand-secondary)]">
+                      <span className="font-semibold text-[color:var(--brand-secondary-fg)]">
                         {t('messages.hidden')}
-                        {m.hiddenBy
-                          ? ` · ${m.hiddenBy.firstName} ${m.hiddenBy.lastName}`
-                          : ''}
                       </span>
                     ) : (
-                      <span className="text-xs es-muted">
-                        {t('messages.visible')}
-                      </span>
+                      <span>{t('messages.visible')}</span>
                     )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      {m.hiddenAt ? (
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)]"
-                          disabled={busyId === m.id}
-                          onClick={() => void onHide(m.id, false)}
-                        >
-                          <Eye size={13} />
-                          {t('messages.unhide')}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)]"
-                          disabled={busyId === m.id}
-                          onClick={() => void onHide(m.id, true)}
-                        >
-                          <EyeOff size={13} />
-                          {t('messages.hide')}
-                        </button>
-                      )}
+                    {m.hasBlockedLanguage ? (
+                      <>
+                        <span aria-hidden>·</span>
+                        <span className="font-medium text-[color:var(--brand-secondary-fg)]">
+                          {t('messages.flaggedWords', {
+                            words: (m.blockedHits ?? []).join(', '),
+                          })}
+                        </span>
+                      </>
+                    ) : null}
+                  </>
+                }
+                detail={m.body}
+                actions={
+                  <>
+                    {m.hiddenAt ? (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 text-xs es-muted"
+                        className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)]"
                         disabled={busyId === m.id}
-                        onClick={() => void onDelete(m.id)}
+                        onClick={() => void onHide(m.id, false)}
+                        aria-label={t('messages.unhide')}
+                        title={t('messages.unhide')}
                       >
-                        <Trash2 size={13} />
-                        {t('common.delete')}
+                        <Eye size={13} />
+                        <span className="es-action-label">
+                          {t('messages.unhide')}
+                        </span>
                       </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {list.total === 0 && (
+                    ) : (
+                      <button
+                        type="button"
+                        className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)]"
+                        disabled={busyId === m.id}
+                        onClick={() => void onHide(m.id, true)}
+                        aria-label={t('messages.hide')}
+                        title={t('messages.hide')}
+                      >
+                        <EyeOff size={13} />
+                        <span className="es-action-label">
+                          {t('messages.hide')}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="es-row-action inline-flex items-center gap-1 text-xs es-muted"
+                      disabled={busyId === m.id}
+                      onClick={() => void onDelete(m.id)}
+                      aria-label={t('common.delete')}
+                      title={t('common.delete')}
+                    >
+                      <Trash2 size={13} />
+                      <span className="es-action-label">
+                        {t('common.delete')}
+                      </span>
+                    </button>
+                  </>
+                }
+              />
+            ))}
+          </PhoneList>
+
+          <div className="es-table-wrap es-list-desktop">
+            <table className="w-full text-sm text-left">
+              <thead className="es-thead">
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center es-muted">
-                    {t('common.noResults')}
-                  </td>
+                  <SortableTh
+                    label={t('common.date')}
+                    sortKey="date"
+                    activeKey={list.sortKey}
+                    dir={list.sortDir}
+                    onSort={list.toggleSort}
+                  />
+                  <SortableTh
+                    label={t('messages.sender')}
+                    sortKey="sender"
+                    activeKey={list.sortKey}
+                    dir={list.sortDir}
+                    onSort={list.toggleSort}
+                  />
+                  <SortableTh
+                    label={t('messages.peer')}
+                    sortKey="peer"
+                    activeKey={list.sortKey}
+                    dir={list.sortDir}
+                    onSort={list.toggleSort}
+                  />
+                  <th className="px-4 py-3">{t('messages.body')}</th>
+                  <SortableTh
+                    label={t('messages.status')}
+                    sortKey="status"
+                    activeKey={list.sortKey}
+                    dir={list.sortDir}
+                    onSort={list.toggleSort}
+                  />
+                  <th className="px-4 py-3">{t('common.actions')}</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {list.pageItems.map((m) => (
+                  <tr key={m.id} className="es-tr align-top">
+                    <td className="px-4 py-3 whitespace-nowrap es-muted text-xs">
+                      {new Date(m.createdAt).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{personLabel(m.sender)}</div>
+                      <div className="text-xs es-muted">
+                        {m.sender?.role ? roleLabel(t, m.sender.role) : null}
+                        {m.sender?.email ? ` · ${m.sender.email}` : ''}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{personLabel(m.peer)}</div>
+                      <div className="text-xs es-muted">
+                        {m.peer?.role ? roleLabel(t, m.peer.role) : null}
+                        {m.peer?.email ? ` · ${m.peer.email}` : ''}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 max-w-md">
+                      <div className="whitespace-pre-wrap break-words">
+                        {m.body}
+                      </div>
+                      {m.hasBlockedLanguage ? (
+                        <div className="mt-1 text-xs font-medium text-[color:var(--brand-secondary-fg)]">
+                          {t('messages.flaggedWords', {
+                            words: (m.blockedHits ?? []).join(', '),
+                          })}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {m.hiddenAt ? (
+                        <span className="text-xs font-semibold text-[color:var(--brand-secondary-fg)]">
+                          {t('messages.hidden')}
+                          {m.hiddenBy
+                            ? ` · ${m.hiddenBy.firstName} ${m.hiddenBy.lastName}`
+                            : ''}
+                        </span>
+                      ) : (
+                        <span className="text-xs es-muted">
+                          {t('messages.visible')}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1 sm:gap-2">
+                        {m.hiddenAt ? (
+                          <button
+                            type="button"
+                            className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)]"
+                            disabled={busyId === m.id}
+                            onClick={() => void onHide(m.id, false)}
+                            aria-label={t('messages.unhide')}
+                            title={t('messages.unhide')}
+                          >
+                            <Eye size={13} />
+                            <span className="es-action-label">
+                              {t('messages.unhide')}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)]"
+                            disabled={busyId === m.id}
+                            onClick={() => void onHide(m.id, true)}
+                            aria-label={t('messages.hide')}
+                            title={t('messages.hide')}
+                          >
+                            <EyeOff size={13} />
+                            <span className="es-action-label">
+                              {t('messages.hide')}
+                            </span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="es-row-action inline-flex items-center gap-1 text-xs es-muted"
+                          disabled={busyId === m.id}
+                          onClick={() => void onDelete(m.id)}
+                          aria-label={t('common.delete')}
+                          title={t('common.delete')}
+                        >
+                          <Trash2 size={13} />
+                          <span className="es-action-label">
+                            {t('common.delete')}
+                          </span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {list.total === 0 && (
+                  <tr>
+                    <td colSpan={6} className="p-0">
+                      {emptyState}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

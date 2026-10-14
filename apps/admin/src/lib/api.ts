@@ -198,6 +198,13 @@ export const api = {
       attendanceToday: number;
       homeworkTomorrow: number;
       testsThisWeek: number;
+      attention: {
+        classesMissingAttendance: number;
+        homeworkDueTomorrow: number;
+        testsThisWeek: number;
+        messagesToday: number;
+        commentsToday: number;
+      };
     }>('/dashboard/stats'),
   charts: () =>
     request<{
@@ -555,6 +562,19 @@ export const api = {
       request<{ en: string[]; fr: string[]; ar: string[] }>(
         '/comments/moderation/blocked-words',
       ),
+    addBlockedWord: (lang: string, word: string) =>
+      request<{ en: string[]; fr: string[]; ar: string[] }>(
+        '/comments/moderation/blocked-words',
+        {
+          method: 'POST',
+          body: JSON.stringify({ lang, word }),
+        },
+      ),
+    removeBlockedWord: (lang: string, word: string) =>
+      request<{ en: string[]; fr: string[]; ar: string[] }>(
+        `/comments/moderation/blocked-words?lang=${encodeURIComponent(lang)}&word=${encodeURIComponent(word)}`,
+        { method: 'DELETE' },
+      ),
     setVisibility: (id: string, hidden: boolean) =>
       request(`/comments/${id}/visibility`, {
         method: 'PATCH',
@@ -598,6 +618,19 @@ export const api = {
     blockedWords: () =>
       request<{ en: string[]; fr: string[]; ar: string[] }>(
         '/messages/moderation/blocked-words',
+      ),
+    addBlockedWord: (lang: string, word: string) =>
+      request<{ en: string[]; fr: string[]; ar: string[] }>(
+        '/messages/moderation/blocked-words',
+        {
+          method: 'POST',
+          body: JSON.stringify({ lang, word }),
+        },
+      ),
+    removeBlockedWord: (lang: string, word: string) =>
+      request<{ en: string[]; fr: string[]; ar: string[] }>(
+        `/messages/moderation/blocked-words?lang=${encodeURIComponent(lang)}&word=${encodeURIComponent(word)}`,
+        { method: 'DELETE' },
       ),
     setVisibility: (id: string, hidden: boolean) =>
       request(`/messages/${id}/visibility`, {

@@ -40,6 +40,9 @@ export class DashboardService {
       attendanceTodayAgg,
       homeworkTomorrowAgg,
       testsThisWeekAgg,
+      sessionsToday,
+      schoolConversations,
+      schoolAuthors,
     ] = await Promise.all([
       this.prisma.orm.User.where({ schoolId, role: Role.STUDENT })
         .where((u) => u.deletedAt.isNull())
@@ -63,6 +66,40 @@ export class DashboardService {
         .where((a) => a.dueAt.lt(weekEnd))
         .where((a) => a.classId.in(scoped))
         .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.AttendanceSession.where({ date: today })
+        .where((s) => s.deletedAt.isNull())
+        .where((s) => s.classId.in(scoped))
+        .select('classId')
+        .all(),
+      this.prisma.orm.Conversation.where({ schoolId }).select('id').all(),
+      this.prisma.orm.User.where({ schoolId })
+        .where((u) => u.deletedAt.isNull())
+        .select('id')
+        .all(),
+    ]);
+
+    const classesWithAttendance = new Set(sessionsToday.map((s) => s.classId));
+    const classesMissingAttendance = Math.max(
+      0,
+      classIds.filter((id) => !classesWithAttendance.has(id)).length,
+    );
+
+    const conversationIds = schoolConversations.map((c) => c.id);
+    const authorIds = schoolAuthors.map((u) => u.id);
+    const conversationScoped = conversationIds.length
+      ? conversationIds
+      : ['__none__'];
+    const authorScoped = authorIds.length ? authorIds : ['__none__'];
+
+    const [messagesTodayAgg, commentsTodayAgg] = await Promise.all([
+      this.prisma.orm.Message.where((m) =>
+        m.conversationId.in(conversationScoped),
+      )
+        .where((m) => m.createdAt.gte(today))
+        .aggregate((a) => ({ n: a.count() })),
+      this.prisma.orm.Comment.where((c) => c.authorId.in(authorScoped))
+        .where((c) => c.createdAt.gte(today))
+        .aggregate((a) => ({ n: a.count() })),
     ]);
 
     return {
@@ -71,6 +108,13 @@ export class DashboardService {
       attendanceToday: attendanceTodayAgg.n,
       homeworkTomorrow: homeworkTomorrowAgg.n,
       testsThisWeek: testsThisWeekAgg.n,
+      attention: {
+        classesMissingAttendance,
+        homeworkDueTomorrow: homeworkTomorrowAgg.n,
+        testsThisWeek: testsThisWeekAgg.n,
+        messagesToday: messagesTodayAgg.n,
+        commentsToday: commentsTodayAgg.n,
+      },
     };
   }
 
@@ -128,7 +172,7 @@ export class DashboardService {
         .where((s) => s.classId.in(scoped))
         .select('id', 'date')
         .all(),
-      // Bucket counts — never load every GradeEntry row into memory
+      // Bucket counts - never load every GradeEntry row into memory
       this.prisma.orm.GradeEntry.where((g) => g.deletedAt.isNull())
         .where((g) => g.classId.in(scoped))
         .where((g) => g.score.isNotNull())
@@ -167,7 +211,7 @@ export class DashboardService {
         .aggregate((a) => ({ count: a.count() })),
     ]);
 
-    // Counts per session×status — avoids loading every AttendanceRecord row
+    // Counts per session×status - avoids loading every AttendanceRecord row
     const sessionIds = attendanceSessions.map((s) => s.id);
     const attendanceStatusGroups =
       sessionIds.length === 0

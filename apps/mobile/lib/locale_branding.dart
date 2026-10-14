@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'brand_contrast.dart';
 import 'config.dart';
 
 const _localeKey = 'eschool_locale';
@@ -9,8 +10,9 @@ const _schoolNameKey = 'eschool_school_name';
 const _logoUrlKey = 'eschool_logo_url';
 const _primaryKey = 'eschool_primary';
 const _secondaryKey = 'eschool_secondary';
-const defaultPrimary = Color(0xFF1A6B7A);
-const defaultSecondary = Color(0xFFE07A5F);
+/// Fallback when a school has no primary/secondary - live UI uses [BrandingController].
+const defaultPrimary = Color(0xFFCCEABC);
+const defaultSecondary = Color(0xFFFDCC9D);
 
 class LocaleController extends ChangeNotifier {
   Locale _locale = const Locale('en');
@@ -42,6 +44,12 @@ class BrandingController extends ChangeNotifier {
   String? logoUrl;
   Color primary = defaultPrimary;
   Color secondary = defaultSecondary;
+
+  /// Contrast-safe brand for text/icons on light surfaces.
+  Color get primaryFg => brandFg(primary);
+  Color get secondaryFg => brandFg(secondary);
+  /// Ink/white label on a primary-filled control.
+  Color get onPrimary => onBrandFill(primary);
 
   /// Resolve API-relative logo paths (e.g. `/api/v1/public/logos/…`) for Image.network.
   String? resolveMediaUrl(String? url) {

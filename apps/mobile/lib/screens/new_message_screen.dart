@@ -68,12 +68,12 @@ class _NewMessageScreenState extends State<NewMessageScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(l10n.newMessage)),
       body: loading
-          ? Center(child: CircularProgressIndicator(color: primary))
+          ? Center(child: CircularProgressIndicator(color: brandFg(primary)))
           : error != null
               ? Center(
                   child: Text(
                     error!,
-                    style: const TextStyle(color: AppColors.coral),
+                    style: const TextStyle(color: AppColors.danger),
                   ),
                 )
               : Column(

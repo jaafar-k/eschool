@@ -14,6 +14,7 @@ import {
 } from '../components/BulkActions';
 import { useListQuery } from '../hooks/useListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
+import { toast } from '../lib/toast';
 
 type CourseRow = {
   id: string;
@@ -34,14 +35,13 @@ type CourseRow = {
 export function CoursesPage() {
   const { t } = useTranslation();
   const [courses, setCourses] = useState<CourseRow[]>([]);
-  const [error, setError] = useState('');
 
   async function load() {
     setCourses(await api.courses.list());
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e instanceof Error ? e.message : 'Failed'));
+    load().catch((e) => toast.error(e instanceof Error ? e.message : 'Failed'));
   }, []);
 
   const searchKeys = useCallback(
@@ -93,7 +93,7 @@ export function CoursesPage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -110,12 +110,12 @@ export function CoursesPage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
   function classLabel(c: CourseRow) {
-    if (!c.class) return '—';
+    if (!c.class) return '-';
     return c.class.group
       ? `${c.class.group.name} · ${c.class.name}`
       : c.class.name;
@@ -129,7 +129,7 @@ export function CoursesPage() {
         createTo="/courses/new"
         createLabel={t('courses.create')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}
@@ -197,14 +197,14 @@ export function CoursesPage() {
                 <td className="px-4 py-3">
                   {c.teacher
                     ? `${c.teacher.firstName} ${c.teacher.lastName}`
-                    : '—'}
+                    : '-'}
                 </td>
                 <td className="px-4 py-3">{c._count?.chapters ?? 0}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3 flex-wrap">
                     <Link
                       to={`/courses/${c.id}/curriculum`}
-                      className="text-xs font-medium text-[color:var(--brand-primary)]"
+                      className="text-xs font-medium text-[color:var(--brand-fg)]"
                     >
                       {t('courses.curriculum')}
                     </Link>

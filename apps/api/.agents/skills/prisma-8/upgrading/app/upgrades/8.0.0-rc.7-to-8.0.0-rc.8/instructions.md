@@ -25,11 +25,11 @@ changes:
         - '"version": "8.0.0-rc.7"'
 ---
 
-# 8.0.0-rc.7 → 8.0.0-rc.8 — User upgrade instructions
+# 8.0.0-rc.7 → 8.0.0-rc.8 - User upgrade instructions
 
 ## `engine-pin-moves-to-0-3-0`
 
-For every `package.json` matched by `detection`, change the `@prisma/cli-engine` version from `0.2.3` to `0.3.0` and reinstall. If the project runs the engine outside the unified `prisma` CLI shell (rare), also install `@prisma/management-api-sdk` at a version satisfying `^1.55.0` — the engine now declares it as a peer dependency and no longer bundles it.
+For every `package.json` matched by `detection`, change the `@prisma/cli-engine` version from `0.2.3` to `0.3.0` and reinstall. If the project runs the engine outside the unified `prisma` CLI shell (rare), also install `@prisma/management-api-sdk` at a version satisfying `^1.55.0` - the engine now declares it as a peer dependency and no longer bundles it.
 
 ## `contract-artifacts-restamp`
 

@@ -17,6 +17,7 @@ import 'login_screen.dart';
 import 'messages_list_screen.dart';
 import 'more_screen.dart';
 import 'schedule_screen.dart';
+import 'test_editor_screen.dart';
 
 class TeacherHome extends StatefulWidget {
   const TeacherHome({super.key, required this.user});
@@ -61,7 +62,7 @@ class _TeacherHomeState extends State<TeacherHome> {
   void _onTabSelected(int i) {
     _popShellToRoot();
     if (i == tab) return;
-    // Remount only the active tab — keeps memory low on older devices
+    // Remount only the active tab - keeps memory low on older devices
     setState(() => tab = i);
   }
 
@@ -193,7 +194,7 @@ class _TeacherHomeState extends State<TeacherHome> {
         prefixIcon: Icon(icon, size: 20),
       ),
       child: Text(
-        value.isNotEmpty ? value : '—',
+        value.isNotEmpty ? value : '-',
         style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w600,
@@ -203,15 +204,39 @@ class _TeacherHomeState extends State<TeacherHome> {
     );
   }
 
+  Future<void> _openTestEditor({String? assignmentId}) async {
+    if (courses.isEmpty) return;
+    await _pushShellPage(
+      TestEditorScreen(
+        courses: courses,
+        assignmentId: assignmentId,
+        userId: userId,
+        onChanged: _load,
+      ),
+    );
+    await _load();
+  }
+
   Future<void> _addAssignment(String type) async {
+    if (type == 'TEST') {
+      await _openTestEditor();
+      return;
+    }
     if (courses.isEmpty) return;
     final l10n = AppLocalizations.of(context)!;
     final titleCtrl = TextEditingController();
     // Prefer first course; sole course is shown read-only (auto-filled).
     String? courseId = courses.first['id'] as String?;
-    DateTime due = DateTime.now().toUtc().add(const Duration(days: 1));
-    bool autoQuiz = type == 'TEST';
-    final retriesCtrl = TextEditingController(text: '0');
+    // Default due: local tomorrow noon (changeable in the sheet).
+    final now = DateTime.now();
+    final localTomorrow =
+        DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+    DateTime due = DateTime.utc(
+      localTomorrow.year,
+      localTomorrow.month,
+      localTomorrow.day,
+      12,
+    );
     final primary = brandingController.primary;
     final nameCounts = <String, int>{};
     for (final c in courses) {
@@ -244,7 +269,7 @@ class _TeacherHomeState extends State<TeacherHome> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      type == 'TEST' ? l10n.addTest : l10n.addHomework,
+                      l10n.addHomework,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: AppSpace.section),
@@ -305,7 +330,11 @@ class _TeacherHomeState extends State<TeacherHome> {
                         style: const TextStyle(fontSize: 14),
                       ),
                       trailing:
-                          Icon(Icons.calendar_today, size: 20, color: primary),
+                          Icon(
+                            Icons.calendar_today,
+                            size: 20,
+                            color: brandFg(primary),
+                          ),
                       onTap: () async {
                         final picked = await showDatePicker(
                           context: context,
@@ -326,28 +355,6 @@ class _TeacherHomeState extends State<TeacherHome> {
                         }
                       },
                     ),
-                    if (type == 'TEST') ...[
-                      const SizedBox(height: AppSpace.sm),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(l10n.autoQuiz),
-                        subtitle: Text(l10n.autoQuizHint),
-                        value: autoQuiz,
-                        onChanged: (v) => setModal(() => autoQuiz = v),
-                      ),
-                      if (autoQuiz) ...[
-                        const SizedBox(height: AppSpace.sm),
-                        TextField(
-                          controller: retriesCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(
-                            labelText: l10n.quizMaxRetries,
-                            helperText: l10n.quizMaxRetriesHint,
-                            prefixIcon: const Icon(Icons.replay, size: 20),
-                          ),
-                        ),
-                      ],
-                    ],
                     const SizedBox(height: AppSpace.md),
                     FilledButton(
                       onPressed: courseId == null
@@ -371,18 +378,13 @@ class _TeacherHomeState extends State<TeacherHome> {
     final subject = (selected['name'] as String?)?.trim() ?? '';
     if (classId == null || classId.isEmpty || subject.isEmpty) return;
 
-    final retries = int.tryParse(retriesCtrl.text.trim()) ?? 0;
     final created = await api.post('/assignments', {
       'type': type,
       'title': titleCtrl.text.trim(),
       'subject': subject,
       'classId': classId,
       'dueAt': due.toIso8601String(),
-      'description': autoQuiz
-          ? 'Auto-graded quiz (multiple choice & true/false).'
-          : '',
-      if (autoQuiz) 'gradingMode': 'AUTO',
-      if (autoQuiz) 'maxRetries': retries < 0 ? 0 : retries,
+      'description': '',
     }) as Map<String, dynamic>;
     await _load();
     if (!mounted) return;
@@ -444,7 +446,7 @@ class _TeacherHomeState extends State<TeacherHome> {
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           extendBody: true,
           body: loading
-              ? Center(child: CircularProgressIndicator(color: primary))
+              ? Center(child: CircularProgressIndicator(color: brandFg(primary)))
               : ShellNavScope(
                   navigatorKey: _contentNavKey,
                   push: _pushShellPage,
@@ -456,7 +458,7 @@ class _TeacherHomeState extends State<TeacherHome> {
                           children: [
                             SchoolHomeHeader(
                               greeting: l10n.hiUser(name),
-                              subtitle: l10n.comingUp,
+                              // subtitle: l10n.comingUp,
                               fallbackTitle: l10n.appTitle,
                               actions: const [HeaderPrefsMenu()],
                             ),
@@ -466,7 +468,7 @@ class _TeacherHomeState extends State<TeacherHome> {
                                 padding: const EdgeInsets.all(AppSpace.page),
                                 child: Text(
                                   error!,
-                                  style: const TextStyle(color: AppColors.coral),
+                                  style: const TextStyle(color: AppColors.danger),
                                 ),
                               ),
                             Expanded(
@@ -532,6 +534,8 @@ class _TeacherHomeState extends State<TeacherHome> {
           userId: userId,
           onViewHomework: _openHomework,
           onViewTimetable: _openTimetable,
+          onAddHomework: () => _addAssignment('HOMEWORK'),
+          onAddTest: () => _addAssignment('TEST'),
         );
     }
   }

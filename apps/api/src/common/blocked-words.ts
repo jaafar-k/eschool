@@ -1,6 +1,6 @@
 /**
  * School-safe blocked terms for user-generated text (comments, messages) (EN / AR / FR).
- * Matching uses normalized substring / word checks — see findBlockedWords().
+ * Matching uses normalized substring / word checks - see findBlockedWords().
  * Keep lists conservative (clear abuse / sexual content / insults); expand carefully.
  */
 
@@ -120,14 +120,7 @@ const AR = [
   'اقتل نفسك',
 ];
 
-/** Flattened unique list used at runtime. */
-export const BLOCKED_WORDS: string[] = Array.from(
-  new Set(
-    [...EN, ...FR, ...AR]
-      .map((w) => w.trim())
-      .filter((w) => w.length > 0),
-  ),
-);
+export type BlockedLang = 'en' | 'fr' | 'ar';
 
 export type BlockedWordsByLang = {
   en: string[];
@@ -135,9 +128,23 @@ export type BlockedWordsByLang = {
   ar: string[];
 };
 
+/** Built-in defaults (before per-school ADD/REMOVE overrides). */
 export function blockedWordsByLang(): BlockedWordsByLang {
   return { en: [...EN], fr: [...FR], ar: [...AR] };
 }
+
+export function flattenBlockedCatalog(byLang: BlockedWordsByLang): string[] {
+  return Array.from(
+    new Set(
+      [...byLang.en, ...byLang.fr, ...byLang.ar]
+        .map((w) => w.trim())
+        .filter((w) => w.length > 0),
+    ),
+  );
+}
+
+/** Flattened unique defaults used when no school context is available. */
+export const BLOCKED_WORDS: string[] = flattenBlockedCatalog(blockedWordsByLang());
 
 /** Normalize for matching: casefold, strip combining marks, unify Arabic letters. */
 export function normalizeForBlocklist(input: string): string {
@@ -147,7 +154,8 @@ export function normalizeForBlocklist(input: string): string {
   s = s.toLowerCase();
   // Tatweel / punctuation noise
   s = s.replace(/[\u0640]/g, '');
-  s = s.replace(/[._\-–—*•·]+/g, ' ');
+  // Hyphen last so it is literal (not a range); en-dash is U+2013
+  s = s.replace(/[._*•·\u2013-]+/g, ' ');
   // Arabic letter variants → common forms
   s = s
     .replace(/[أإآٱ]/g, 'ا')
@@ -165,11 +173,14 @@ export function normalizeForBlocklist(input: string): string {
  * Multi-word phrases matched as substrings; single tokens prefer word boundaries
  * for Latin scripts, substring for Arabic (no reliable \b).
  */
-export function findBlockedWords(text: string): string[] {
+export function findBlockedWords(
+  text: string,
+  dictionary: string[] = BLOCKED_WORDS,
+): string[] {
   const normalized = normalizeForBlocklist(text);
   if (!normalized) return [];
   const hits: string[] = [];
-  for (const raw of BLOCKED_WORDS) {
+  for (const raw of dictionary) {
     const term = normalizeForBlocklist(raw);
     if (!term) continue;
     const isArabic = /[\u0600-\u06FF]/.test(term);

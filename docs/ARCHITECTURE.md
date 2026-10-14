@@ -81,9 +81,9 @@ Registered in `app.module.ts`:
 | `ScheduleModule` | `schedule` | Timetable sessions |
 | `MessagesModule` | `messages` | 1:1 DMs (student ↔ teacher); admin moderation + shared EN/FR/AR blocklist |
 | `DashboardModule` | `dashboard` | Admin stats |
-| `PrismaModule` | — | Shared Prisma client |
+| `PrismaModule` | - | Shared Prisma client |
 
-Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@CurrentUser()`.
+Cross-cutting: `common/` - `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@CurrentUser()`.
 
 ### Auth & roles
 
@@ -92,7 +92,7 @@ Cross-cutting: `common/` — `JwtAuthGuard`, `RolesGuard`, `@Roles()`, `@Current
 - **Login** `POST /auth/login` → access JWT (payload: `sub`, `email`, `role`) + opaque refresh token (DB, ~7 days). **Must** be rate-limited (see §8).
 - **Refresh** `POST /auth/refresh` rotates refresh token. **Must** be rate-limited; prefer hashed storage + logout/revoke (see §8).
 - **Me** `GET /auth/me` (JWT required)
-- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call — **service-layer scoping is mandatory** (see §8). Prefer `isAdminRole()` in services for ADMIN/ORG_ADMIN checks.
+- Endpoints use `@UseGuards(JwtAuthGuard, RolesGuard)`; missing `@Roles` means any authenticated role may call - **service-layer scoping is mandatory** (see §8). Prefer `isAdminRole()` in services for ADMIN/ORG_ADMIN checks.
 - **`JWT_SECRET` must be set** in every environment; the API must fail closed if it is missing (no hardcoded fallback in `jwt.strategy.ts`).
 
 ### Domain models (Prisma)
@@ -147,7 +147,7 @@ All under `/api/v1`:
 | Student | `student@eschool.test` | `Password1` |
 | Teachers | `math-teacher@eschool.test`, `science-teacher@eschool.test`, `physics-teacher@eschool.test`, `english-teacher@eschool.test`, `arabic-teacher@eschool.test`, `history-geography-teacher@eschool.test` | `Password1` |
 
-Seeds **Sunrise Academy** org with two campuses: **Downtown (DTN)** (full demo data) and **North (NTH)** (branch-admin only). Downtown also gets extra students per class, courses/chapters/lessons, schedule, grades, assignments, sample DMs, branding colors (`#1A6B7A` / `#E07A5F`), plus sample lesson/assignment/submission attachments and comments (tiny `.txt` files under `uploads/`).
+Seeds **Sunrise Academy** org with two campuses: **Downtown (DTN)** (full demo data) and **North (NTH)** (branch-admin only). Downtown also gets extra students per class, courses/chapters/lessons, schedule, grades, assignments, sample DMs, branding colors (`#CCEABC` / `#FDCC9D`), plus sample lesson/assignment/submission attachments and comments (tiny `.txt` files under `uploads/`).
 
 ---
 
@@ -219,7 +219,7 @@ Protected layout (sidebar + outlet). Login accepts `ADMIN` and `ORG_ADMIN`. Org 
 ### Stack
 
 - **Flutter** (SDK ≥3.3), Material 3
-- **UI:** [DESIGN.md](./DESIGN.md) — tokens in `lib/theme.dart` (`AppColors`, `AppSpace`, `DenseListRow`, …)
+- **UI:** [DESIGN.md](./DESIGN.md) - tokens in `lib/theme.dart` (`AppColors`, `AppSpace`, `DenseListRow`, …)
 - **http**, **shared_preferences**, **intl** + **flutter_localizations**
 - Codegen l10n from ARB (`l10n.yaml` → `lib/l10n/`)
 
@@ -241,7 +241,7 @@ lib/
 
 | Role | Home |
 |------|------|
-| `STUDENT` / `PARENT` | `StudentParentHome` — shared shell; parents pick child via `/classes/my-children` |
+| `STUDENT` / `PARENT` | `StudentParentHome` - shared shell; parents pick child via `/classes/my-children` |
 | `TEACHER` | `TeacherHome` |
 | `ADMIN` | Message: use web admin panel |
 
@@ -279,7 +279,7 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 ### API client
 
-`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`. Successful GET JSON responses are cached in SharedPreferences (LRU, size-capped — no `path_provider` dependency for offline mode). Pages still refresh from the network when opened; if the server is unreachable, the last cached body for that path is returned and a light offline banner is shown. Mutations are not queued offline.
+`ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`. Successful GET JSON responses are cached in SharedPreferences (LRU, size-capped - no `path_provider` dependency for offline mode). Pages still refresh from the network when opened; if the server is unreachable, the last cached body for that path is returned and a light offline banner is shown. Mutations are not queued offline.
 
 ---
 
@@ -290,21 +290,21 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 | Capability | Admin web | Mobile | API notes |
 |------------|-----------|--------|-----------|
 | School branding | ✓ | Read (theme) | Patch mine = ADMIN / ORG_ADMIN |
-| Org branches | ✓ list/create/switch | — | List = ADMIN+; create/switch = ORG_ADMIN |
-| Users / classes admin | ✓ | — | ADMIN / ORG_ADMIN (active school) |
-| Dashboard stats | ✓ | — | ADMIN / ORG_ADMIN |
-| Semesters CRUD | ✓ | — | Write = ADMIN |
+| Org branches | ✓ list/create/switch | - | List = ADMIN+; create/switch = ORG_ADMIN |
+| Users / classes admin | ✓ | - | ADMIN / ORG_ADMIN (active school) |
+| Dashboard stats | ✓ | - | ADMIN / ORG_ADMIN |
+| Semesters CRUD | ✓ | - | Write = ADMIN |
 | Attendance write | Take-roll UI | Take-roll UI | Sessions = ADMIN/TEACHER |
 | Announcements write | ✓ | Teachers | ADMIN/TEACHER |
 | Grades write | ✓ | Teachers | ADMIN/TEACHER |
 | Assignments create | ✓ | Teachers | ADMIN/TEACHER |
-| Focus / homework complete | — | Students/parents (+ teachers) | Completion multi-role |
+| Focus / homework complete | - | Students/parents (+ teachers) | Completion multi-role |
 | Assignment edit + attach | ✓ | Teachers | Attachments optional |
-| Student submission attach | — | Students/parents | `SUBMISSION` → `AssignmentCompletion` |
+| Student submission attach | - | Students/parents | `SUBMISSION` → `AssignmentCompletion` |
 | Comments on lesson/chapter/assignment | Moderation UI | Students/parents/teachers | Flat list; hidden filtered; EN/FR/AR blocklist on write |
-| Courses / schedule read | — | Students/parents (+ teachers via drawer) | Parents use `childId` |
+| Courses / schedule read | - | Students/parents (+ teachers via drawer) | Parents use `childId` |
 | Messages (1:1) | Moderation UI | Students & teachers | Admin: school-scoped hide/delete; participants see visible only |
-| Parent child switcher | — | Parents | `/classes/my-children` |
+| Parent child switcher | - | Parents | `/classes/my-children` |
 
 ### Localization
 
@@ -315,7 +315,7 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 ### Theming
 
-Both clients apply school **primary/secondary** colors from the API and support **system / light / dark**. Mobile also exposes **font scale**. Defaults match seed branding (`#1A6B7A`, `#E07A5F`).
+Both clients apply school **primary/secondary** colors from the API and support **system / light / dark**. Mobile also exposes **font scale**. Defaults match seed branding (`#CCEABC`, `#FDCC9D`).
 
 ### Security
 
@@ -332,7 +332,7 @@ Authorization, tenant scoping, auth hardening, uploads, and HTTP defaults are de
 | NestJS modules/controllers | Clear domain boundaries, DI |
 | Prisma | Type-safe schema + migrations; SQLite for zero-ops local |
 | Passport JWT + bcryptjs | Stateless access tokens + hashed passwords |
-| RefreshToken table | Revocable long-lived sessions (hash at rest; expose logout — §8) |
+| RefreshToken table | Revocable long-lived sessions (hash at rest; expose logout - §8) |
 | Multer (memory) + local `uploads/` | Optional attachments; keep `@nestjs/platform-express` / multer patched; MIME allowlists required (§8) |
 | class-validator / ValidationPipe | DTO validation at the edge |
 | `@Roles` + RolesGuard | Declarative RBAC; not a substitute for school/enrollment checks |
@@ -350,7 +350,7 @@ Authorization, tenant scoping, auth hardening, uploads, and HTTP defaults are de
 | Tailwind 4 | Utility styling + CSS variables for brand/theme |
 | i18next | JSON locales + RTL |
 | Vite `/api` proxy | Same-origin API in dev without CORS friction |
-| localStorage tokens | Current admin session storage — XSS-sensitive; API remains source of truth (§8) |
+| localStorage tokens | Current admin session storage - XSS-sensitive; API remains source of truth (§8) |
 
 ### Mobile
 
@@ -425,7 +425,7 @@ Ensure the API is running. Local CORS may reflect any origin for convenience; **
 
 ## 8. Security & authorization
 
-Standing rules for API and clients. Prefer short, enforceable checks in services over relying on controllers alone. Patterns below reflect lessons from the 2026-10 security scan; H1–H6 remediations landed in [PR #2](https://github.com/jaafar-k/eschool/pull/2). Auth throttling / multer upgrades (H8/H9) may still be in flight — treat the rules as required either way.
+Standing rules for API and clients. Prefer short, enforceable checks in services over relying on controllers alone. Patterns below reflect lessons from the 2026-10 security scan; H1–H6 remediations landed in [PR #2](https://github.com/jaafar-k/eschool/pull/2). Auth throttling / multer upgrades (H8/H9) may still be in flight - treat the rules as required either way.
 
 ### Tenant boundary (school / org)
 
@@ -433,7 +433,7 @@ Standing rules for API and clients. Prefer short, enforceable checks in services
 |------|--------|
 | **Actor school is authoritative** | Persist and filter with `actor.schoolId` from `@CurrentUser()` / JWT-validated user. **Must not** trust client-supplied `schoolId` to choose another tenant. |
 | **Reject foreign `schoolId` on writes** | On admin create/update (e.g. users), if a DTO carries `schoolId` and it differs from `actor.schoolId`, reject (`ForbiddenException`). Always write `actor.schoolId`. |
-| **List endpoints stay scoped** | Admin school/branch listing must be limited to the actor’s school or (for `ORG_ADMIN`) schools in `actor`’s organization — never unscoped `findMany` across the DB. See `SchoolsService.listBranches`. |
+| **List endpoints stay scoped** | Admin school/branch listing must be limited to the actor’s school or (for `ORG_ADMIN`) schools in `actor`’s organization - never unscoped `findMany` across the DB. See `SchoolsService.listBranches`. |
 | **ORG_ADMIN stays org-scoped** | Branch create/switch must verify the target school’s `organizationId` matches the actor’s. Active campus is still `User.schoolId`; data queries remain school-scoped after switch. |
 
 ### Query filters must not override viewer scope (IDOR)
@@ -450,7 +450,7 @@ List/detail filters such as `classId`, `classGroupId`, `courseId`, or `childId` 
 
 ### Mutations: ownership, enrollment, admin school checks
 
-- **Teachers creating/editing class-bound resources** (courses, assignments, announcements, attendance sessions, etc.) **must** pass `teacherOwnsClassOrCourse` (or equivalent) for the target class — same-school alone is not enough.
+- **Teachers creating/editing class-bound resources** (courses, assignments, announcements, attendance sessions, etc.) **must** pass `teacherOwnsClassOrCourse` (or equivalent) for the target class - same-school alone is not enough.
 - **Force teacher identity where it confers access:** on course create, teachers **must** get `teacherId = actor.id` (cannot assign another teacher to gain ownership).
 - **Admin is not global:** attachment/comment (and similar) update/delete for admins **must** still go through school-scoped access helpers (`assertCanView` / `assertCanAccess` style), not “admin ⇒ skip checks”.
 - **Bulk or multi-id writes** (e.g. attendance `studentId`s) **must** verify each id is enrolled in the target class (and thus the actor’s school) after the class-level access check.
@@ -464,12 +464,12 @@ List/detail filters such as `classId`, `classGroupId`, `courseId`, or `childId` 
 | **Rate-limit login and refresh** | `POST /auth/login` and `POST /auth/refresh` **must** be throttled (e.g. Nest Throttler on `AuthController` / global guard). |
 | **Refresh tokens** | Prefer store **hashed** tokens; keep rotation on refresh; expose **logout/revoke** that deletes the caller’s refresh row(s). |
 | **Password policy** | Prefer stronger minimums than demo seed length for real deployments; keep bcrypt cost appropriate for school PII. |
-| **RolesGuard caveat** | Omitting `@Roles` allows any authenticated user. That is intentional for multi-role reads — **services must still authorize**. Do not add unused always-true guard stubs. |
+| **RolesGuard caveat** | Omitting `@Roles` allows any authenticated user. That is intentional for multi-role reads - **services must still authorize**. Do not add unused always-true guard stubs. |
 | **Clients are not the security boundary** | Admin UI role gates (`auth.tsx`) and mobile role routing are UX only; the API enforces access. |
 
 ### Uploads & dependencies
 
-- Attachment upload **must** enforce a **MIME / extension allowlist** in addition to size limits (do not trust client `mimetype` alone). Logo uploads already use an allowlist pattern in `SchoolsService` — mirror that for general attachments.
+- Attachment upload **must** enforce a **MIME / extension allowlist** in addition to size limits (do not trust client `mimetype` alone). Logo uploads already use an allowlist pattern in `SchoolsService` - mirror that for general attachments.
 - Keep **`multer` / `@nestjs/platform-express`** on patched versions; authenticated upload endpoints are DoS-sensitive.
 - Run `npm audit` on workspace changes; upgrade Prisma when advisories land in the tooling chain.
 - Prefer `Content-Disposition: attachment` on downloads (already used) so stored files are not executed inline.
@@ -478,9 +478,9 @@ List/detail filters such as `classId`, `classGroupId`, `courseId`, or `childId` 
 
 | Rule | Detail |
 |------|--------|
-| **CORS** | Local may use reflective origins for Flutter/web demos. **Deployed API must allowlist** known admin/mobile origins — avoid `origin: true` + `credentials: true` as a production default (`main.ts`). |
+| **CORS** | Local may use reflective origins for Flutter/web demos. **Deployed API must allowlist** known admin/mobile origins - avoid `origin: true` + `credentials: true` as a production default (`main.ts`). |
 | **Security headers** | API (and any static admin host) **should** use Helmet (or equivalent): CSP, `X-Content-Type-Options`, HSTS where TLS is terminated, etc. |
-| **Token storage** | Admin `localStorage` / mobile `SharedPreferences` hold bearer tokens — any XSS steals the session. Prefer httpOnly cookie migration carefully (then CORS must stay strict); until then, treat XSS prevention and CSP as session security. |
+| **Token storage** | Admin `localStorage` / mobile `SharedPreferences` hold bearer tokens - any XSS steals the session. Prefer httpOnly cookie migration carefully (then CORS must stay strict); until then, treat XSS prevention and CSP as session security. |
 | **User-controlled URLs** | Fields like `logoUrl` **must** allowlist schemes (`https:` / same-origin `/…`); reject arbitrary schemes. |
 
 ### Local / demo hygiene
@@ -502,10 +502,10 @@ List/detail filters such as `classId`, `classGroupId`, `courseId`, or `childId` 
 
 ## Related
 
-- Root [README.md](../README.md) — quick start and demo accounts
-- [CHANGELOG.md](../CHANGELOG.md) — shipped changes
-- [GAPS.md](GAPS.md) — open feature gaps / build plan
-- [DESIGN.md](DESIGN.md) — shared UI design system
+- Root [README.md](../README.md) - quick start and demo accounts
+- [CHANGELOG.md](../CHANGELOG.md) - shipped changes
+- [GAPS.md](GAPS.md) - open feature gaps / build plan
+- [DESIGN.md](DESIGN.md) - shared UI design system
 - Prisma schema: `apps/api/prisma/schema.prisma`
 - Seed: `apps/api/prisma/seed.ts`
 - Security remediation (IDOR / cross-tenant): [PR #2](https://github.com/jaafar-k/eschool/pull/2)

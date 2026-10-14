@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { BookOpen, BookPlus } from 'lucide-react';
 import { api, type User } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 type ClassOpt = {
   id: string;
@@ -54,38 +56,30 @@ function CourseFormFields({
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      <label className="block text-sm">
-        <span className="es-label">{t('courses.class')}</span>
-        <select
-          className="mt-1 w-full es-input"
-          value={classId}
-          onChange={(e) => setClassId(e.target.value)}
-          required
-        >
-          <option value="">—</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.group ? `${c.group.name} · ${c.name}` : c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block text-sm">
-        <span className="es-label">{t('courses.teacher')}</span>
-        <select
-          className="mt-1 w-full es-input"
-          value={teacherId}
-          onChange={(e) => setTeacherId(e.target.value)}
-          required
-        >
-          <option value="">—</option>
-          {teachers.map((tch) => (
-            <option key={tch.id} value={tch.id}>
-              {tch.firstName} {tch.lastName}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Select
+        className="block text-sm"
+        label={t('courses.class')}
+        name="classId"
+        value={classId}
+        onChange={setClassId}
+        required
+        options={classes.map((c) => ({
+          value: c.id,
+          label: c.group ? `${c.group.name} · ${c.name}` : c.name,
+        }))}
+      />
+      <Select
+        className="block text-sm"
+        label={t('courses.teacher')}
+        name="teacherId"
+        value={teacherId}
+        onChange={setTeacherId}
+        required
+        options={teachers.map((tch) => ({
+          value: tch.id,
+          label: `${tch.firstName} ${tch.lastName}`,
+        }))}
+      />
     </>
   );
 }
@@ -99,7 +93,7 @@ export function CourseCreatePage() {
   const [description, setDescription] = useState('');
   const [classId, setClassId] = useState('');
   const [teacherId, setTeacherId] = useState('');
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -108,7 +102,7 @@ export function CourseCreatePage() {
         setClasses(c);
         setUsers(u);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : t('common.error')));
+      .catch((e) => toast.error(e instanceof Error ? e.message : t('common.error')));
   }, [t]);
 
   const teachers = users.filter((u) => u.role === 'TEACHER');
@@ -116,7 +110,7 @@ export function CourseCreatePage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     try {
       await api.courses.create({
         name,
@@ -126,7 +120,7 @@ export function CourseCreatePage() {
       });
       navigate('/courses');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -140,7 +134,7 @@ export function CourseCreatePage() {
         backTo="/courses"
         backLabel={t('courses.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
         <CourseFormFields
           name={name}
@@ -181,7 +175,7 @@ export function CourseEditPage() {
   const [description, setDescription] = useState('');
   const [classId, setClassId] = useState('');
   const [teacherId, setTeacherId] = useState('');
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -196,7 +190,7 @@ export function CourseEditPage() {
         setClasses(c);
         setUsers(u);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : t('common.error')))
+      .catch((e) => toast.error(e instanceof Error ? e.message : t('common.error')))
       .finally(() => setLoading(false));
   }, [id, t]);
 
@@ -206,7 +200,7 @@ export function CourseEditPage() {
     e.preventDefault();
     if (!id) return;
     setBusy(true);
-    setError('');
+
     try {
       await api.courses.update(id, {
         name,
@@ -216,7 +210,7 @@ export function CourseEditPage() {
       });
       navigate('/courses');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -225,12 +219,12 @@ export function CourseEditPage() {
   async function onDeactivate() {
     if (!id || !window.confirm(t('common.confirmDeactivate'))) return;
     setBusy(true);
-    setError('');
+
     try {
       await api.courses.remove(id);
       navigate('/courses');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -258,7 +252,7 @@ export function CourseEditPage() {
           ) : null
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 space-y-3">
         <CourseFormFields
           name={name}
@@ -285,7 +279,7 @@ export function CourseEditPage() {
           </button>
           <button
             type="button"
-            className="es-btn es-btn--ghost text-[color:var(--brand-secondary)] ml-auto"
+            className="es-btn es-btn--ghost text-[color:var(--brand-secondary-fg)] ml-auto"
             disabled={busy}
             onClick={onDeactivate}
           >

@@ -21,7 +21,7 @@ class ScheduleScreen extends StatefulWidget {
 
   final String? childId;
 
-  /// STUDENT / PARENT / TEACHER — teachers get a my-sessions vs section picker.
+  /// STUDENT / PARENT / TEACHER - teachers get a my-sessions vs section picker.
   final String role;
 
   @override
@@ -395,7 +395,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 labelStyle: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: view == _TimetableView.day ? primary : muted,
+                  color: view == _TimetableView.day
+                      ? brandFg(primary)
+                      : muted,
                 ),
                 side: BorderSide(
                   color: view == _TimetableView.day
@@ -491,7 +493,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                 child: Text(
                                   error!,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(color: AppColors.coral),
+                                  style: const TextStyle(color: AppColors.danger),
                                 ),
                               ),
                             ),

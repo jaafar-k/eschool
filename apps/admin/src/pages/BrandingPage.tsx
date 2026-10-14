@@ -2,8 +2,13 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Palette, Upload, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
-import { useBranding } from '../branding';
+import {
+  DEFAULT_PRIMARY,
+  DEFAULT_SECONDARY,
+  useBranding,
+} from '../branding';
 import { PageHeader } from '../components/PageHeader';
+import { toast } from '../lib/toast';
 
 export function BrandingPage() {
   const { t } = useTranslation();
@@ -11,10 +16,10 @@ export function BrandingPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
-  const [primaryColor, setPrimaryColor] = useState('#1A6B7A');
-  const [secondaryColor, setSecondaryColor] = useState('#E07A5F');
+  const [primaryColor, setPrimaryColor] = useState(DEFAULT_PRIMARY);
+  const [secondaryColor, setSecondaryColor] = useState(DEFAULT_SECONDARY);
   const [msg, setMsg] = useState('');
-  const [error, setError] = useState('');
+
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -22,14 +27,14 @@ export function BrandingPage() {
     if (!school) return;
     setName(school.name);
     setLogoUrl(school.logoUrl || '');
-    setPrimaryColor(school.primaryColor || '#1A6B7A');
-    setSecondaryColor(school.secondaryColor || '#E07A5F');
+    setPrimaryColor(school.primaryColor || DEFAULT_PRIMARY);
+    setSecondaryColor(school.secondaryColor || DEFAULT_SECONDARY);
   }, [school]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+
     setMsg('');
     try {
       await api.schools.updateMine({
@@ -41,7 +46,7 @@ export function BrandingPage() {
       await refresh();
       setMsg(t('branding.saved'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -50,7 +55,7 @@ export function BrandingPage() {
   async function onUpload(file: File | null) {
     if (!file) return;
     setUploading(true);
-    setError('');
+
     setMsg('');
     try {
       const updated = await api.schools.uploadLogo(file);
@@ -58,7 +63,7 @@ export function BrandingPage() {
       await refresh();
       setMsg(t('branding.logoUploaded'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -68,7 +73,7 @@ export function BrandingPage() {
   async function onClearLogo() {
     if (!window.confirm(t('branding.confirmClearLogo'))) return;
     setUploading(true);
-    setError('');
+
     setMsg('');
     try {
       await api.schools.clearLogo();
@@ -76,7 +81,7 @@ export function BrandingPage() {
       await refresh();
       setMsg(t('branding.logoCleared'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setUploading(false);
     }
@@ -89,7 +94,7 @@ export function BrandingPage() {
         subtitle={t('branding.subtitle')}
         icon={Palette}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       {msg && <p className="es-success mb-4">{msg}</p>}
       <form onSubmit={onSubmit} className="max-w-md space-y-4 es-card p-6">
         <label className="block text-sm">
@@ -134,7 +139,7 @@ export function BrandingPage() {
               {logoUrl ? (
                 <button
                   type="button"
-                  className="es-btn es-btn--ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-2.5 text-[color:var(--brand-secondary)]"
+                  className="es-btn es-btn--ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-2.5 text-[color:var(--brand-secondary-fg)]"
                   disabled={uploading}
                   onClick={() => void onClearLogo()}
                 >

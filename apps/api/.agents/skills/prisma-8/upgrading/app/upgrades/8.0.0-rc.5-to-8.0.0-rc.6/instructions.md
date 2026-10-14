@@ -18,9 +18,9 @@ changes:
 
       1. **Decide a representation per column.** The bare PSL spellings (`Date`, `Timestamp`,
          `Timestamptz`, `Time`) keep working and now select the Temporal-backed codec. If a
-         column's values should stay text — because your code treats them as strings, or
+         column's values should stay text - because your code treats them as strings, or
          because they include values Temporal cannot denote (`infinity`, non-ISO `DateStyle`
-         output, years beyond ±271821) — rename the type to its `*String` spelling. Note
+         output, years beyond ±271821) - rename the type to its `*String` spelling. Note
          `pg/time@1` already handed back a `string`: a `time` column whose value you treat as
          text needs `TimeString(p)`, not `Time(p)`.
       2. **Replace `field.timestamp()`.** The generic cross-target helper and its
@@ -37,7 +37,7 @@ changes:
          runtime.
       5. **Provide a Temporal implementation if you kept any Temporal-backed column.** Prisma
          bundles no polyfill. Where the runtime has no native `Temporal`, install a global one
-         in your entry point before any query runs — `import 'temporal-polyfill/full/global';`.
+         in your entry point before any query runs - `import 'temporal-polyfill/full/global';`.
          Take `full/global`, not `global`: the default build omits non-ISO calendars and its
          published types resolve to `export {}`, so TypeScript will not see the namespace.
          **Every read** of a Temporal-backed column needs it, and so does any insert into a
@@ -46,7 +46,7 @@ changes:
          codec and recommends the matching `*String` type. A contract whose temporal columns
          are all `*String` needs no Temporal anywhere.
       6. **Update application code that consumed a `Date`.** `Temporal.Instant.from()` parses
-         **only an ISO string carrying an offset** — it throws on a `Date`, on an
+         **only an ISO string carrying an offset** - it throws on a `Date`, on an
          epoch-millisecond number, and on a date-time string with no offset. Convert by source:
 
          | You have | Use |
@@ -63,11 +63,11 @@ changes:
          takes an `Instant`.
 
          `Temporal.Instant.compare(a, b)` replaces `a.getTime() - b.getTime()`, but **both
-         operands must already be `Instant`s** — it throws on a `Date`. Values read back from
+         operands must already be `Instant`s** - it throws on a `Date`. Values read back from
          the ORM already are; convert anything you brought from elsewhere first.
 
          In tests, be careful with **`toMatchObject`**. A Temporal value has no own enumerable
-         properties — every accessor lives on the prototype — so a subset matcher finds nothing
+         properties - every accessor lives on the prototype - so a subset matcher finds nothing
          to compare and passes for *any* value of the same type. `toEqual` is not affected
          (Vitest compares these correctly), but `toMatchObject` will silently stop checking the
          timestamp. Where you need a subset match, compare `toString()` or use the type's own
@@ -98,7 +98,7 @@ changes:
       occurredAt TimestamptzString @default("2024-01-01T00:00:00Z")
       ```
 
-      Function defaults are unaffected — `@default(now())` lowers to a PostgreSQL `now()`
+      Function defaults are unaffected - `@default(now())` lowers to a PostgreSQL `now()`
       storage default, never passes through a codec, and works on either representation.
     detection:
       glob: "**/*.prisma"
@@ -130,17 +130,17 @@ changes:
         - '"version": "8.0.0-rc.5"'
 ---
 
-# 8.0.0-rc.5 → 8.0.0-rc.6 — User upgrade instructions
+# 8.0.0-rc.5 → 8.0.0-rc.6 - User upgrade instructions
 
 # PostgreSQL temporal representations
 
 Both entries are schema-and-code renames; there is no codemod, because the choice between the
 Temporal and the string representation is per column and only you know which values a column
 holds. Work through the schema first, re-emit, then let the generated `contract.d.ts` types drive
-the application-code changes — the compiler will point at every site whose value type moved.
+the application-code changes - the compiler will point at every site whose value type moved.
 
 Two behaviours are worth knowing before you choose. A Temporal codec rejects what `Temporal` cannot
-denote — `infinity`, years beyond roughly ±271821, and output rendered under a non-ISO `DateStyle` —
+denote - `infinity`, years beyond roughly ±271821, and output rendered under a non-ISO `DateStyle` -
 naming the `*String` type that reads the same column losslessly. And a nested read returns the same
 text a flat read does, because temporal expressions are cast to `text` before PostgreSQL builds the
 JSON, which means both reflect the session `TimeZone`.
@@ -149,7 +149,7 @@ JSON, which means both reflect the session `TimeZone`.
 
 Nothing to change in an existing project: skills already on disk stay as they are. Walk every `orm init` invocation the detection finds (a mention in prose that is not a command needs no action):
 
-- An invocation passing `--skip-skills`: drop the flag — it no longer exists and the invocation fails with an unknown-flag error. The behavior it opted out of is gone, so the flagless invocation is the equivalent.
+- An invocation passing `--skip-skills`: drop the flag - it no longer exists and the invocation fails with an unknown-flag error. The behavior it opted out of is gone, so the flagless invocation is the equivalent.
 - A plain invocation with no flag: the scaffold itself is unchanged, but it no longer installs agent skills. If the script (or the person following it) relied on that, run `prisma init` in the project afterwards; that command owns skills setup now. If skills were incidental, no change is needed.
 
 ## `contract-artifacts-restamp`

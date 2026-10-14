@@ -415,7 +415,7 @@ export class ClassesService {
           .include('group', (g) => g.select('name')),
       )
       .all();
-    // Sort in memory — to-one orderBy fields are Orderable-only for filters, but
+    // Sort in memory - to-one orderBy fields are Orderable-only for filters, but
     // orderBy on relations may still work; keep stable sort here for safety.
     rows.sort((a, b) => {
       const an = a.class?.name ?? '';

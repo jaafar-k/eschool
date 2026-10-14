@@ -34,7 +34,7 @@ changes:
         - '@(?:default\(|updatedAt\b|db\.)'
 ---
 
-# 8.0.0-rc.8 → 8.0.0-rc.9 — User upgrade instructions
+# 8.0.0-rc.8 → 8.0.0-rc.9 - User upgrade instructions
 
 ## `reemit-supabase-extension-version`
 

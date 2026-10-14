@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { CalendarCheck } from 'lucide-react';
 import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 const STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as const;
 type Status = (typeof STATUSES)[number];
@@ -40,7 +42,6 @@ export function AttendanceTakePage() {
   const [marks, setMarks] = useState<Record<string, Status>>({});
   const [rosterBusy, setRosterBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     api.classes
@@ -49,7 +50,7 @@ export function AttendanceTakePage() {
         setClasses(list);
         if (!classId && list.length === 1) setClassId(list[0].id);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => toast.error(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only bootstrap classes once
   }, []);
 
@@ -60,7 +61,7 @@ export function AttendanceTakePage() {
       return;
     }
     setRosterBusy(true);
-    setError('');
+
     try {
       const roster = await api.classes.students(cid);
       setStudents(roster);
@@ -86,7 +87,7 @@ export function AttendanceTakePage() {
       }
       setMarks(next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
       setStudents([]);
       setMarks({});
     } finally {
@@ -113,7 +114,7 @@ export function AttendanceTakePage() {
     e.preventDefault();
     if (!classId || students.length === 0) return;
     setBusy(true);
-    setError('');
+
     try {
       await api.attendance.create({
         classId,
@@ -125,7 +126,7 @@ export function AttendanceTakePage() {
       });
       navigate('/attendance');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -139,25 +140,21 @@ export function AttendanceTakePage() {
         backTo="/attendance"
         backLabel={t('attendance.title')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <form onSubmit={onSubmit} className="es-card p-5 space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="es-label">{t('classes.classCol')}</span>
-            <select
-              className="mt-1 w-full es-input"
-              value={classId}
-              onChange={(e) => setClassId(e.target.value)}
-              required
-            >
-              <option value="">—</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {classLabel(c)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            className="block text-sm"
+            label={t('classes.classCol')}
+            name="classId"
+            value={classId}
+            onChange={setClassId}
+            required
+            options={classes.map((c) => ({
+              value: c.id,
+              label: classLabel(c),
+            }))}
+          />
           <label className="block text-sm">
             <span className="es-label">{t('common.date')}</span>
             <input
@@ -204,23 +201,22 @@ export function AttendanceTakePage() {
                   </div>
                   <div className="es-muted text-xs truncate">{s.email}</div>
                 </div>
-                <select
-                  className="es-input text-sm w-full sm:w-40"
+                <Select
+                  size="sm"
+                  className="w-full sm:w-40"
                   value={marks[s.id] ?? 'PRESENT'}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     setMarks((prev) => ({
                       ...prev,
-                      [s.id]: e.target.value as Status,
+                      [s.id]: value as Status,
                     }))
                   }
                   aria-label={t('attendance.statusLabel')}
-                >
-                  {STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {t(`attendance.status.${st}`)}
-                    </option>
-                  ))}
-                </select>
+                  options={STATUSES.map((st) => ({
+                    value: st,
+                    label: t(`attendance.status.${st}`),
+                  }))}
+                />
               </li>
             ))}
           </ul>

@@ -5,13 +5,14 @@ import { api, type BranchesResponse, type School } from '../lib/api';
 import { useAuth } from '../auth';
 import { useBranding } from '../branding';
 import { PageHeader } from '../components/PageHeader';
+import { toast } from '../lib/toast';
 
 export function BranchesPage() {
   const { t } = useTranslation();
   const { user, setUserFromSwitch } = useAuth();
   const { refresh } = useBranding();
   const [data, setData] = useState<BranchesResponse | null>(null);
-  const [error, setError] = useState('');
+
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -23,11 +24,11 @@ export function BranchesPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError('');
+
     try {
       setData(await api.schools.branches());
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
+      toast.error(e instanceof Error ? e.message : t('common.error'));
       setData(null);
     } finally {
       setLoading(false);
@@ -41,7 +42,7 @@ export function BranchesPage() {
   async function onSwitch(branch: School) {
     if (!isOrgAdmin || branch.id === data?.activeSchoolId) return;
     setBusy(true);
-    setError('');
+
     setMsg('');
     try {
       const res = await api.schools.switchBranch(branch.id);
@@ -50,7 +51,7 @@ export function BranchesPage() {
       await load();
       setMsg(t('branches.switched', { name: branch.name }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
+      toast.error(e instanceof Error ? e.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -60,7 +61,7 @@ export function BranchesPage() {
     e.preventDefault();
     if (!isOrgAdmin) return;
     setBusy(true);
-    setError('');
+
     setMsg('');
     try {
       await api.schools.createBranch({
@@ -74,7 +75,7 @@ export function BranchesPage() {
       await load();
       setMsg(t('branches.created'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'));
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setBusy(false);
     }
@@ -91,7 +92,7 @@ export function BranchesPage() {
         }
         icon={Building2}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       {msg && <p className="es-success mb-4">{msg}</p>}
 
       {loading ? (
@@ -112,11 +113,11 @@ export function BranchesPage() {
                         {b.name}
                       </div>
                       <div className="text-xs es-muted mt-0.5">
-                        {[b.area, b.code].filter(Boolean).join(' · ') || '—'}
+                        {[b.area, b.code].filter(Boolean).join(' · ') || '-'}
                       </div>
                     </div>
                     {active ? (
-                      <span className="text-xs font-semibold text-[color:var(--brand-primary)] shrink-0">
+                      <span className="text-xs font-semibold text-[color:var(--brand-fg)] shrink-0">
                         {t('branches.active')}
                       </span>
                     ) : null}

@@ -29,7 +29,7 @@ export class ListMessagesQueryDto {
   @Max(100)
   limit?: number;
 
-  /** ISO createdAt — load messages older than this cursor. */
+  /** ISO createdAt - load messages older than this cursor. */
   @IsOptional()
   @IsString()
   before?: string;
@@ -65,4 +65,16 @@ export class MessageModerationQueryDto {
 export class SetMessageVisibilityDto {
   @IsBoolean()
   hidden!: boolean;
+}
+
+export class UpsertBlockedWordDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(2)
+  lang!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  word!: string;
 }

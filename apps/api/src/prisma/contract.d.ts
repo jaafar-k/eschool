@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-sqlite/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'79581db75be9008a33ce569eef4c6a3e538efe86f349f233fbcb3b33c59f7958'>;
+  StorageHashBase<'e749f8025dd9edb2f3cce222ebc10d1c4f3255d1c76f33c3971337676c4ea7cb'>;
 export type ExecutionHash =
   ExecutionHashBase<'3ae787f7a0c6bc92f15d67c2149f7a4db47601496dc7823e7600b9c2900ca26f'>;
 export type ProfileHash =
@@ -387,6 +387,14 @@ export type FieldOutputTypes = {
       readonly secondaryColor: CodecTypes['sqlite/text@1']['output'] | null;
       readonly timezone: CodecTypes['sqlite/text@1']['output'];
     };
+    readonly SchoolBlockedWord: {
+      readonly action: CodecTypes['sqlite/text@1']['output'];
+      readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
+      readonly id: CodecTypes['sqlite/text@1']['output'];
+      readonly lang: CodecTypes['sqlite/text@1']['output'];
+      readonly schoolId: CodecTypes['sqlite/text@1']['output'];
+      readonly word: CodecTypes['sqlite/text@1']['output'];
+    };
     readonly Semester: {
       readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
       readonly deletedAt: CodecTypes['sqlite/datetime@1']['output'] | null;
@@ -670,6 +678,14 @@ export type FieldInputTypes = {
       readonly primaryColor: CodecTypes['sqlite/text@1']['input'] | null;
       readonly secondaryColor: CodecTypes['sqlite/text@1']['input'] | null;
       readonly timezone: CodecTypes['sqlite/text@1']['input'];
+    };
+    readonly SchoolBlockedWord: {
+      readonly action: CodecTypes['sqlite/text@1']['input'];
+      readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
+      readonly id: CodecTypes['sqlite/text@1']['input'];
+      readonly lang: CodecTypes['sqlite/text@1']['input'];
+      readonly schoolId: CodecTypes['sqlite/text@1']['input'];
+      readonly word: CodecTypes['sqlite/text@1']['input'];
     };
     readonly Semester: {
       readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
@@ -955,6 +971,14 @@ export type StorageColumnTypes = {
       readonly secondaryColor: CodecTypes['sqlite/text@1']['output'] | null;
       readonly timezone: CodecTypes['sqlite/text@1']['output'];
     };
+    readonly SchoolBlockedWord: {
+      readonly action: CodecTypes['sqlite/text@1']['output'];
+      readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
+      readonly id: CodecTypes['sqlite/text@1']['output'];
+      readonly lang: CodecTypes['sqlite/text@1']['output'];
+      readonly schoolId: CodecTypes['sqlite/text@1']['output'];
+      readonly word: CodecTypes['sqlite/text@1']['output'];
+    };
     readonly Semester: {
       readonly createdAt: CodecTypes['sqlite/datetime@1']['output'];
       readonly deletedAt: CodecTypes['sqlite/datetime@1']['output'] | null;
@@ -1238,6 +1262,14 @@ export type StorageColumnInputTypes = {
       readonly primaryColor: CodecTypes['sqlite/text@1']['input'] | null;
       readonly secondaryColor: CodecTypes['sqlite/text@1']['input'] | null;
       readonly timezone: CodecTypes['sqlite/text@1']['input'];
+    };
+    readonly SchoolBlockedWord: {
+      readonly action: CodecTypes['sqlite/text@1']['input'];
+      readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
+      readonly id: CodecTypes['sqlite/text@1']['input'];
+      readonly lang: CodecTypes['sqlite/text@1']['input'];
+      readonly schoolId: CodecTypes['sqlite/text@1']['input'];
+      readonly word: CodecTypes['sqlite/text@1']['input'];
     };
     readonly Semester: {
       readonly createdAt: CodecTypes['sqlite/datetime@1']['input'];
@@ -1631,6 +1663,7 @@ export namespace Models {
     primaryColor: CodecTypes['sqlite/text@1']['output'] | null;
     secondaryColor: CodecTypes['sqlite/text@1']['output'] | null;
     timezone: CodecTypes['sqlite/text@1']['output'];
+    blockedWords: SchoolBlockedWord[];
     classGroups: ClassGroup[];
     classes: ClassRoom[];
     holidays: ScheduleHoliday[];
@@ -1638,7 +1671,23 @@ export namespace Models {
     semesters: Semester[];
     users: User[];
     readonly [RelationKeys]?:
-      'classGroups' | 'classes' | 'holidays' | 'organization' | 'semesters' | 'users';
+      | 'blockedWords'
+      | 'classGroups'
+      | 'classes'
+      | 'holidays'
+      | 'organization'
+      | 'semesters'
+      | 'users';
+  };
+  export type SchoolBlockedWord = {
+    action: CodecTypes['sqlite/text@1']['output'];
+    createdAt: CodecTypes['sqlite/datetime@1']['output'];
+    id: CodecTypes['sqlite/text@1']['output'];
+    lang: CodecTypes['sqlite/text@1']['output'];
+    schoolId: CodecTypes['sqlite/text@1']['output'];
+    word: CodecTypes['sqlite/text@1']['output'];
+    school: School;
+    readonly [RelationKeys]?: 'school';
   };
   export type Semester = {
     createdAt: CodecTypes['sqlite/datetime@1']['output'];
@@ -1739,6 +1788,7 @@ export declare const models: {
   ScheduleHoliday: Models.ScheduleHoliday;
   ScheduleSession: Models.ScheduleSession;
   School: Models.School;
+  SchoolBlockedWord: Models.SchoolBlockedWord;
   Semester: Models.Semester;
   User: Models.User;
 };
@@ -4165,6 +4215,65 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly SchoolBlockedWord: {
+              columns: {
+                readonly action: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/datetime@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly id: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                };
+                readonly lang: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                };
+                readonly schoolId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                };
+                readonly word: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'sqlite/text@1';
+                  readonly nullable: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['schoolId', 'lang', 'word'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'SchoolBlockedWord_schoolId_idx_82b454d7';
+                  readonly prefix: 'SchoolBlockedWord_schoolId_idx';
+                  readonly columns: readonly ['schoolId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'SchoolBlockedWord';
+                    readonly columns: readonly ['schoolId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: '__unbound__' & NamespaceId;
+                    readonly tableName: 'School';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly Semester: {
               columns: {
                 readonly createdAt: {
@@ -4477,6 +4586,10 @@ type ContractBase = Omit<
       readonly model: 'ScheduleSession';
     };
     readonly School: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'School' };
+    readonly SchoolBlockedWord: {
+      readonly namespace: '__unbound__' & NamespaceId;
+      readonly model: 'SchoolBlockedWord';
+    };
     readonly Semester: {
       readonly namespace: '__unbound__' & NamespaceId;
       readonly model: 'Semester';
@@ -6643,6 +6756,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly blockedWords: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'SchoolBlockedWord';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['schoolId'];
+                };
+              };
               readonly classGroups: {
                 readonly to: {
                   readonly namespace: '__unbound__' & NamespaceId;
@@ -6725,6 +6849,60 @@ type ContractBase = Omit<
                 readonly primaryColor: { readonly column: 'primaryColor' };
                 readonly secondaryColor: { readonly column: 'secondaryColor' };
                 readonly timezone: { readonly column: 'timezone' };
+              };
+            };
+          };
+          readonly SchoolBlockedWord: {
+            readonly fields: {
+              readonly action: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/datetime@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly lang: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly schoolId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+              readonly word: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'sqlite/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly school: {
+                readonly to: {
+                  readonly namespace: '__unbound__' & NamespaceId;
+                  readonly model: 'School';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['schoolId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'SchoolBlockedWord';
+              readonly namespaceId: '__unbound__';
+              readonly fields: {
+                readonly action: { readonly column: 'action' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly lang: { readonly column: 'lang' };
+                readonly schoolId: { readonly column: 'schoolId' };
+                readonly word: { readonly column: 'word' };
               };
             };
           };

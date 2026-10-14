@@ -14,7 +14,7 @@ type AuthState = {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
-  /** After org-admin branch switch — update cached user.schoolId. */
+  /** After org-admin branch switch - update cached user.schoolId. */
   setUserFromSwitch: (user: User) => void;
 };
 

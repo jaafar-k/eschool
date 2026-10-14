@@ -26,7 +26,7 @@ class HomeworkCalendarScreen extends StatefulWidget {
   final String? userId;
   /// Teachers: only assignments they created.
   final bool mineOnly;
-  /// Teacher Add control — stacked above search, clears glass nav.
+  /// Teacher Add control - stacked above search, clears glass nav.
   final VoidCallback? onAdd;
 
   @override
@@ -355,11 +355,11 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
 
   String _sectionLabel(Map<String, dynamic> item) {
     final cls = item['class'] as Map?;
-    if (cls == null) return '—';
+    if (cls == null) return '-';
     final group = cls['group']?['name'] as String?;
     final name = cls['name'] as String? ?? '';
     if (group != null && group.isNotEmpty) return '$group · $name';
-    return name.isEmpty ? '—' : name;
+    return name.isEmpty ? '-' : name;
   }
 
   String _dayKey(Map<String, dynamic> item) {
@@ -545,7 +545,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
           const Divider(height: 1),
           Expanded(
             child: RefreshIndicator(
-              color: primary,
+              color: brandFg(primary),
               onRefresh: _load,
               child: loading
                   ? ListView(
@@ -566,7 +566,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
                               child: Center(
                                 child: Text(
                                   error!,
-                                  style: const TextStyle(color: AppColors.coral),
+                                  style: const TextStyle(color: AppColors.danger),
                                 ),
                               ),
                             ),

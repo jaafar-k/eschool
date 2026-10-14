@@ -7,7 +7,7 @@ function readSecret(config?: ConfigService): string | undefined {
   return (config?.get<string>('JWT_SECRET') ?? process.env.JWT_SECRET)?.trim();
 }
 
-/** Require a strong JWT secret — never fall back to a known default. */
+/** Require a strong JWT secret - never fall back to a known default. */
 export function requireJwtSecret(config?: ConfigService): string {
   const secret = readSecret(config);
   if (!secret || secret.length < MIN_LEN) {

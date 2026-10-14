@@ -202,7 +202,7 @@ export class ScheduleService {
       if (actor.role === Role.STUDENT || actor.role === Role.PARENT) {
         throw new ForbiddenException('teacherId not allowed');
       }
-      if (actor.role === Role.ADMIN || actor.role === Role.TEACHER) {
+      if (isAdminRole(actor.role) || actor.role === Role.TEACHER) {
         const teacher = await this.prisma.orm.User.where({
           id: query.teacherId,
           schoolId: actor.schoolId,
@@ -456,7 +456,7 @@ export class ScheduleService {
     return { ok: true, count };
   }
 
-  // —— Holidays ——
+  // -- Holidays --
 
   async listHolidays(query: HolidayQueryDto, actor: AuthUser) {
     // School-wide always visible; class holidays only for classes the viewer may see

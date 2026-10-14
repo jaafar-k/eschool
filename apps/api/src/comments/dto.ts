@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -73,4 +74,16 @@ export class ModerationQueryDto {
 export class SetCommentVisibilityDto {
   @IsBoolean()
   hidden!: boolean;
+}
+
+export class UpsertBlockedWordDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(2)
+  lang!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  word!: string;
 }

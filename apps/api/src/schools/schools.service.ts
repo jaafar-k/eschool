@@ -21,7 +21,7 @@ import { UPLOADS_DIR } from '../attachments/attachments.service.js';
 
 export const LOGOS_DIR = path.join(UPLOADS_DIR, 'logos');
 
-// No SVG — browsers can execute scripts in SVG (stored XSS via public logo URL).
+// No SVG - browsers can execute scripts in SVG (stored XSS via public logo URL).
 const ALLOWED_MIME = new Set([
   'image/png',
   'image/jpeg',

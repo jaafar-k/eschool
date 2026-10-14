@@ -7,6 +7,7 @@ import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
 import { DeleteRowButton } from '../components/BulkActions';
 import { useListQuery } from '../hooks/useListQuery';
+import { toast } from '../lib/toast';
 
 type StudentRow = {
   id: string;
@@ -20,13 +21,11 @@ export function ClassRosterPage() {
   const { id = '' } = useParams();
   const [className, setClassName] = useState('');
   const [students, setStudents] = useState<StudentRow[]>([]);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!id) return;
     setLoading(true);
-    setError('');
     try {
       const [cls, roster] = await Promise.all([
         api.classes.get(id),
@@ -38,7 +37,7 @@ export function ClassRosterPage() {
       setClassName(label);
       setStudents(roster);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed');
+      toast.error(e instanceof Error ? e.message : 'Failed');
       setStudents([]);
     } finally {
       setLoading(false);
@@ -77,7 +76,7 @@ export function ClassRosterPage() {
       await api.classes.unenroll(id, studentId);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed');
+      toast.error(e instanceof Error ? e.message : 'Failed');
     }
   }
 
@@ -100,7 +99,6 @@ export function ClassRosterPage() {
           </Link>
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
       {loading && <p className="es-muted mb-4">{t('common.loading')}</p>}
 
       <ListToolbar
@@ -146,7 +144,7 @@ export function ClassRosterPage() {
                   <div className="flex items-center gap-3">
                     <Link
                       to={`/classes/${id}/students/${s.id}/progress`}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-primary)]"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[color:var(--brand-fg)]"
                     >
                       <ChartNoAxesColumn size={13} />
                       {t('classes.progress')}

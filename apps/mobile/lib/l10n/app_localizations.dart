@@ -325,8 +325,134 @@ abstract class AppLocalizations {
   /// No description provided for @addTest.
   ///
   /// In en, this message translates to:
-  /// **'Add test'**
+  /// **'Create Test'**
   String get addTest;
+
+  /// No description provided for @editTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit test'**
+  String get editTest;
+
+  /// No description provided for @testTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Test title'**
+  String get testTitleHint;
+
+  /// No description provided for @gradingModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Grading'**
+  String get gradingModeLabel;
+
+  /// No description provided for @gradingManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual grade'**
+  String get gradingManual;
+
+  /// No description provided for @manualTestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Students submit work; you grade it in the app'**
+  String get manualTestHint;
+
+  /// No description provided for @addOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Add option'**
+  String get addOption;
+
+  /// No description provided for @removeOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove option'**
+  String get removeOption;
+
+  /// No description provided for @questionType.
+  ///
+  /// In en, this message translates to:
+  /// **'Question type'**
+  String get questionType;
+
+  /// No description provided for @questionTypeMc.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple choice'**
+  String get questionTypeMc;
+
+  /// No description provided for @questionTypeTrueFalse.
+  ///
+  /// In en, this message translates to:
+  /// **'True / false'**
+  String get questionTypeTrueFalse;
+
+  /// No description provided for @markCorrectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the circle to mark the correct answer'**
+  String get markCorrectHint;
+
+  /// No description provided for @deleteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete question'**
+  String get deleteQuestion;
+
+  /// No description provided for @testSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Test saved'**
+  String get testSaved;
+
+  /// No description provided for @unsavedChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get unsavedChangesTitle;
+
+  /// No description provided for @unsavedChangesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your changes before leaving, or discard them.'**
+  String get unsavedChangesMessage;
+
+  /// No description provided for @discard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discard;
+
+  /// No description provided for @needTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a test title'**
+  String get needTestTitle;
+
+  /// No description provided for @needQuizQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one quiz question'**
+  String get needQuizQuestions;
+
+  /// No description provided for @needTwoOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Each question needs at least two answers'**
+  String get needTwoOptions;
+
+  /// No description provided for @needCorrectAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark the correct answer for each question'**
+  String get needCorrectAnswer;
+
+  /// No description provided for @questionNeedsPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a prompt for question {n}'**
+  String questionNeedsPrompt(int n);
 
   /// No description provided for @comingUp.
   ///
@@ -1285,13 +1411,13 @@ abstract class AppLocalizations {
   /// No description provided for @autoQuiz.
   ///
   /// In en, this message translates to:
-  /// **'Auto-graded quiz'**
+  /// **'Auto-graded'**
   String get autoQuiz;
 
   /// No description provided for @autoQuizHint.
   ///
   /// In en, this message translates to:
-  /// **'Multiple choice & true/false — scored on submit'**
+  /// **'Multiple choice & true/false - scored on submit'**
   String get autoQuizHint;
 
   /// No description provided for @quizQuestions.
@@ -1357,7 +1483,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoGradedBadge.
   ///
   /// In en, this message translates to:
-  /// **'Auto-graded quiz'**
+  /// **'Auto-graded'**
   String get autoGradedBadge;
 
   /// No description provided for @quizMaxRetries.
@@ -1429,7 +1555,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineBanner.
   ///
   /// In en, this message translates to:
-  /// **'You’re offline — showing saved data. Pull to refresh when back online.'**
+  /// **'You’re offline - showing saved data. Pull to refresh when back online.'**
   String get offlineBanner;
 
   /// No description provided for @timetableScope.
@@ -1447,7 +1573,7 @@ abstract class AppLocalizations {
   /// No description provided for @sectionTimetable.
   ///
   /// In en, this message translates to:
-  /// **'{section} — full timetable'**
+  /// **'{section} - full timetable'**
   String sectionTimetable(String section);
 
   /// No description provided for @prevWeek.

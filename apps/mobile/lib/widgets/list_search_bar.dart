@@ -174,7 +174,7 @@ class _FloatingSearchLayerState extends State<FloatingSearchLayer> {
 
   @override
   Widget build(BuildContext context) {
-    // Shell keeps the nav on pushed pages — always clear it when present.
+    // Shell keeps the nav on pushed pages - always clear it when present.
     final aboveNav = effectiveGlassNav(context, widget.glassNav);
     // Search sits just above the nav; Add stacks above search in the column.
     final bottom = aboveNav

@@ -5,7 +5,7 @@ changes:
   - id: postgres-temporal-codec-ids-retired
     summary: |
       Five PostgreSQL temporal codec ids were removed with no compatibility aliases. Each
-      native type now has two representation-explicit codecs — one whose application value is a
+      native type now has two representation-explicit codecs - one whose application value is a
       `Temporal.*`, one that passes PostgreSQL's own text through unchanged:
 
       | Retired | Temporal replacement | Text replacement |
@@ -21,7 +21,7 @@ changes:
       1. **Column descriptors in an extension contract.** A pack that declares its own tables
          (`extensionModel(...)` with `{ codecId, nativeType }` column literals) picks the
          representation on its consumers' behalf. Choose the Temporal id where application code
-         reads the column as a value, and the `*String` id where it should stay text — the
+         reads the column as a value, and the `*String` id where it should stay text - the
          Supabase pack's `auth` tables took the Temporal id for exactly that reason.
       2. **`descriptor-meta` registrations, control-plane hooks and aggregate matrices.** Any
          table keyed by codec id gains two entries where it had one, or moves its single entry.
@@ -55,14 +55,14 @@ changes:
          column, install a polyfill in a vitest `setupFiles` entry
          (`import 'temporal-polyfill/full/global';`) and add `temporal-polyfill` as a
          devDependency. For TypeScript to see the same global, add a `.d.ts` under your test
-         directory containing `/// <reference types="temporal-polyfill/types/global" />` — the
+         directory containing `/// <reference types="temporal-polyfill/types/global" />` - the
          package's own `temporal-polyfill/global` types resolve to `export {}` and declare
          nothing.
       2. **Encode is nominally typed now.** These codecs check `Symbol.toStringTag` and refuse
          anything that is not their own Temporal type, including a `Date`, with
          `RUNTIME.ENCODE_FAILED` naming the codec. If your pack contributes a mutation-default
          generator or any other value that lands in a Temporal-backed column, it must produce
-         the matching `Temporal.*` value — a `Date` no longer slips through to be serialized as
+         the matching `Temporal.*` value - a `Date` no longer slips through to be serialized as
          `Date.prototype.toString()`.
     detection:
       glob: "**/*.{ts,mts,cts}"
@@ -82,7 +82,7 @@ changes:
         - '"version": "8.0.0-rc.5"'
 ---
 
-# 8.0.0-rc.5 → 8.0.0-rc.6 — Extension author upgrade instructions
+# 8.0.0-rc.5 → 8.0.0-rc.6 - Extension author upgrade instructions
 
 # PostgreSQL temporal representations, for extension authors
 

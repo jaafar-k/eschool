@@ -17,7 +17,7 @@ changes:
         - '"version": "8.0.0-rc.6"'
 ---
 
-# 8.0.0-rc.6 → 8.0.0-rc.7 — Extension author upgrade instructions
+# 8.0.0-rc.6 → 8.0.0-rc.7 - Extension author upgrade instructions
 
 ## `rename-orm-pagination-methods`
 

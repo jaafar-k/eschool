@@ -76,7 +76,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
       onChanged: (v) => setState(() => query = v),
       glassNav: false,
       child: RefreshIndicator(
-        color: primary,
+        color: brandFg(primary),
         onRefresh: _load,
         child: loading
             ? ListView(
@@ -97,7 +97,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
                         child: Center(
                           child: Text(
                             error!,
-                            style: const TextStyle(color: AppColors.coral),
+                            style: const TextStyle(color: AppColors.danger),
                           ),
                         ),
                       ),
@@ -281,7 +281,7 @@ class _TeacherClassDetailScreenState extends State<TeacherClassDetailScreen> {
         hint: l10n.searchStudents,
         glassNav: false,
         child: RefreshIndicator(
-          color: primary,
+          color: brandFg(primary),
           onRefresh: _load,
           child: loading
               ? ListView(

@@ -486,7 +486,7 @@ class WeekTimetable extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: isToday ? primary : muted,
+                      color: isToday ? brandFg(primary) : muted,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -496,7 +496,7 @@ class WeekTimetable extends StatelessWidget {
                       fontSize: 11,
                       fontWeight:
                           isToday ? FontWeight.w700 : FontWeight.w500,
-                      color: isToday ? primary : ink,
+                      color: isToday ? brandFg(primary) : ink,
                     ),
                   ),
                   if (dayHolidays.isNotEmpty) ...[

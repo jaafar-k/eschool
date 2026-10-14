@@ -56,6 +56,6 @@ export async function classIdsOwnedByTeacher(
  * Resolve related IDs first, then filter with `.in(...)` / FK equality.
  */
 export function emptyInGuard(ids: string[]): string[] {
-  // SQLite `IN ()` is invalid — callers should short-circuit when empty.
+  // SQLite `IN ()` is invalid - callers should short-circuit when empty.
   return ids;
 }

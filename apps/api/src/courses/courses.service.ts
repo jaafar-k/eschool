@@ -66,7 +66,7 @@ export class CoursesService {
       const ids = studentScopedIds;
       q = q.where((c) => c.classId.in(ids));
     } else if (actor.role === Role.TEACHER) {
-      // Only courses this teacher teaches — not every course in a shared section.
+      // Only courses this teacher teaches - not every course in a shared section.
       q = q.where((c) => c.teacherId.eq(actor.id));
     } else {
       const ids = await this.schoolClassIds(actor.schoolId);

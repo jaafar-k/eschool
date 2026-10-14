@@ -7,6 +7,7 @@ import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
 import { CsvTools } from '../components/CsvTools';
 import { useListQuery } from '../hooks/useListQuery';
+import { toast } from '../lib/toast';
 
 type GradeStudent = {
   id: string;
@@ -34,7 +35,7 @@ function classLabel(
     group?: { name: string } | null;
   } | null,
 ) {
-  if (!c) return '—';
+  if (!c) return '-';
   if (c.group?.name) return `${c.group.name} · ${c.name}`;
   return c.name;
 }
@@ -42,14 +43,12 @@ function classLabel(
 export function GradesPage() {
   const { t } = useTranslation();
   const [students, setStudents] = useState<GradeStudent[]>([]);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
     return api.grades
       .listStudents()
       .then(setStudents)
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed'));
+      .catch((e) => toast.error(e instanceof Error ? e.message : 'Failed'));
   }, []);
 
   useEffect(() => {
@@ -102,16 +101,12 @@ export function GradesPage() {
             onExport={() => api.grades.exportCsv()}
             onImport={(file) => api.grades.importCsv(file)}
             onImported={() => load()}
-            onError={(m) => setError(m)}
-            onNotice={(m) => {
-              setNotice(m);
-              setError('');
-            }}
+            onError={(m) => toast.error(m)}
+            onNotice={(m) => toast.success(m)}
           />
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
-      {notice && <p className="es-muted mb-4 text-sm">{notice}</p>}
+
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}
@@ -164,7 +159,7 @@ export function GradesPage() {
                   <Link
                     to={`/grades/students/${s.id}`}
                     className="font-medium hover:underline"
-                    style={{ color: 'var(--brand-primary)' }}
+                    style={{ color: 'var(--brand-fg)' }}
                   >
                     {s.firstName} {s.lastName}
                   </Link>

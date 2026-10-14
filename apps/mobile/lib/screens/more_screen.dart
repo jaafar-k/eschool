@@ -137,7 +137,7 @@ class _MoreScreenState extends State<MoreScreen> {
                     child: _ActionCard(
                       icon: Icons.logout,
                       label: l10n.signOut,
-                      color: AppColors.coral,
+                      color: AppColors.danger,
                       onTap: widget.onSignOut,
                     ),
                   ),

@@ -203,12 +203,12 @@ class _ChatScreenState extends State<ChatScreen> {
           if (loadingOlder) const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: loading
-                ? Center(child: CircularProgressIndicator(color: primary))
+                ? Center(child: CircularProgressIndicator(color: brandFg(primary)))
                 : error != null
                     ? Center(
                         child: Text(
                           error!,
-                          style: const TextStyle(color: AppColors.coral),
+                          style: const TextStyle(color: AppColors.danger),
                         ),
                       )
                     : messages.isEmpty
@@ -272,15 +272,15 @@ class _ChatScreenState extends State<ChatScreen> {
                     onPressed: sending ? null : _send,
                     style: IconButton.styleFrom(
                       backgroundColor: primary,
-                      foregroundColor: Colors.white,
+                      foregroundColor: onBrandFill(primary),
                     ),
                     icon: sending
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: onBrandFill(primary),
                             ),
                           )
                         : const Icon(Icons.send_rounded),
@@ -350,10 +350,9 @@ class _Bubble extends StatelessWidget {
     final bg = mine
         ? primary.withValues(alpha: 0.88)
         : (context.isDark ? AppColors.darkCard : const Color(0xFFECEEF0));
-    final fg = mine ? Colors.white : context.ink;
-    final timeFg = mine
-        ? Colors.white.withValues(alpha: 0.75)
-        : context.mutedInk;
+    final onMine = onBrandFill(primary);
+    final fg = mine ? onMine : context.ink;
+    final timeFg = mine ? onMine.withValues(alpha: 0.75) : context.mutedInk;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(

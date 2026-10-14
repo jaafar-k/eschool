@@ -68,7 +68,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         onChanged: (v) => setState(() => query = v),
         glassNav: false,
         child: RefreshIndicator(
-          color: primary,
+          color: brandFg(primary),
           onRefresh: _load,
           child: loading
               ? ListView(
@@ -89,7 +89,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           child: Center(
                             child: Text(
                               error!,
-                              style: const TextStyle(color: AppColors.coral),
+                              style: const TextStyle(color: AppColors.danger),
                             ),
                           ),
                         ),

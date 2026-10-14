@@ -171,7 +171,7 @@ changes:
         - 'targetTypes\s*:\s*\[\s*[^\]\s,][^\],]*,\s*[^\]\s]'
 ---
 
-# 8.0.0-rc.12 → 8.0.0-rc.13 — Extension author upgrade instructions
+# 8.0.0-rc.12 → 8.0.0-rc.13 - Extension author upgrade instructions
 
 ## `execution-ref-entry-field`
 

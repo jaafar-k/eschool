@@ -144,7 +144,7 @@ export class AttendanceService {
       }
       if (allowedClassIds.length === 0) return [];
 
-      // Resolve session IDs first — to-one session fields are Orderable-only
+      // Resolve session IDs first - to-one session fields are Orderable-only
       let sessionsQ = this.prisma.orm.AttendanceSession.where((s) =>
         s.deletedAt.isNull(),
       ).where((s) => s.classId.in(allowedClassIds));

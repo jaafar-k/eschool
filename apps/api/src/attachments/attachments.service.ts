@@ -22,7 +22,7 @@ import { UploadAttachmentDto } from './dto.js';
 
 export const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
 
-/** Safe docs/images/video only — no SVG/HTML/JS (XSS) or executables. */
+/** Safe docs/images/video only - no SVG/HTML/JS (XSS) or executables. */
 const ALLOWED_ATTACHMENT_MIME = new Set([
   'application/pdf',
   'image/png',
@@ -218,8 +218,8 @@ export class AttachmentsService {
 
   /**
    * Resolve all classIds behind an attachment/comment target (for membership checks).
-   * A LESSON/CHAPTER target may resolve to several classIds — one per section course the
-   * shared chapter is linked to — so callers must grant access if ANY of them match.
+   * A LESSON/CHAPTER target may resolve to several classIds - one per section course the
+   * shared chapter is linked to - so callers must grant access if ANY of them match.
    */
   async resolveClassIds(
     targetType: string,

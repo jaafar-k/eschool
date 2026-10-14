@@ -2,7 +2,7 @@ import { Role } from '../prisma/enums.js';
 import { MessagesService } from './messages.service.js';
 import { AuthUser } from '../common/decorators.js';
 
-/** Chainable ORM collection mock — methods return `this` until a terminal. */
+/** Chainable ORM collection mock - methods return `this` until a terminal. */
 function makeChain(terminals: Record<string, unknown> = {}) {
   const chain: Record<string, unknown> = {};
   const self = () => chain;
@@ -81,7 +81,13 @@ describe('MessagesService listMessages pagination', () => {
       updateAndCount: vi.fn().mockResolvedValue(0),
     });
     const prisma = { orm: { Conversation: conversation, Message: message } };
-    const service = new MessagesService(prisma as never);
+    const blocked = {
+      flatDictionary: vi.fn().mockResolvedValue([]),
+      catalogForSchool: vi.fn(),
+      addWord: vi.fn(),
+      removeWord: vi.fn(),
+    };
+    const service = new MessagesService(prisma as never, blocked as never);
 
     const result = await service.listMessages('c1', student);
 
@@ -113,7 +119,13 @@ describe('MessagesService listMessages pagination', () => {
       updateAndCount: vi.fn(),
     });
     const prisma = { orm: { Conversation: conversation, Message: message } };
-    const service = new MessagesService(prisma as never);
+    const blocked = {
+      flatDictionary: vi.fn().mockResolvedValue([]),
+      catalogForSchool: vi.fn(),
+      addWord: vi.fn(),
+      removeWord: vi.fn(),
+    };
+    const service = new MessagesService(prisma as never, blocked as never);
     const before = '2026-01-02T00:00:00.000Z';
 
     const result = await service.listMessages('c1', student, {

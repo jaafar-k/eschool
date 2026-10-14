@@ -34,11 +34,12 @@ class ESchoolApp extends StatelessWidget {
       ]),
       builder: (context, _) {
         final primary = brandingController.primary;
+        final secondary = brandingController.secondary;
         return MaterialApp(
           title: 'eSchool',
           debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(primary: primary),
-          darkTheme: buildAppDarkTheme(primary: primary),
+          theme: buildAppTheme(primary: primary, secondary: secondary),
+          darkTheme: buildAppDarkTheme(primary: primary, secondary: secondary),
           themeMode: themeController.mode,
           locale: localeController.locale,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -173,7 +174,7 @@ String formatTime(String iso) {
 }
 
 /// Locale-safe calendar day key (`yyyy-MM-dd` with ASCII digits).
-/// Never use [DateFormat] for this — Arabic locale emits Eastern digits that break [DateTime.parse] / APIs.
+/// Never use [DateFormat] for this - Arabic locale emits Eastern digits that break [DateTime.parse] / APIs.
 String formatYmd(DateTime d) {
   final local = DateTime(d.year, d.month, d.day);
   final y = local.year.toString().padLeft(4, '0');

@@ -16,7 +16,7 @@ export type WorkflowFixtures = {
   admin: { id: string; email: string; password: string };
   teacher: { id: string; email: string; password: string };
   student: { id: string; email: string; password: string };
-  /** Same school, not enrolled in classId — for enrollment edge cases */
+  /** Same school, not enrolled in classId - for enrollment edge cases */
   outsiderStudent: { id: string; email: string; password: string };
   outsiderTeacher: { id: string; email: string; password: string };
   parent: { id: string; email: string; password: string };
@@ -38,7 +38,7 @@ async function freePort(): Promise<number> {
   });
 }
 
-/** Sync schema (no reset) then wipe rows — never touches production/dev.db. */
+/** Sync schema (no reset) then wipe rows - never touches production/dev.db. */
 export async function resetWorkflowDb(): Promise<WorkflowFixtures> {
   execSync('npx prisma db update', {
     cwd: API_ROOT,

@@ -5,7 +5,7 @@ import '../locale_branding.dart';
 import '../theme.dart';
 import 'shell_nav_scope.dart';
 
-/// Telegram-inspired floating frosted chrome — tight insets, soft shadow.
+/// Telegram-inspired floating frosted chrome - tight insets, soft shadow.
 class AppGlass {
   /// Edge gap for header / nav / FAB stack (Telegram-like, not airy).
   static const double inset = 8;
@@ -68,7 +68,7 @@ class AppGlass {
   }
 }
 
-/// Frosted translucent panel — content shows through softly.
+/// Frosted translucent panel - content shows through softly.
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -241,7 +241,7 @@ class _GlassLogo extends StatelessWidget {
         color: primary.withValues(alpha: context.isDark ? 0.28 : 0.14),
         borderRadius: BorderRadius.circular(9),
       ),
-      child: Icon(Icons.school_rounded, color: primary, size: 16),
+      child: Icon(Icons.school_rounded, color: context.brandAccent, size: 16),
     );
   }
 }
@@ -265,7 +265,7 @@ class GlassNavItem {
   final String label;
 }
 
-/// Floating bottom tab capsule — shrink-wrapped (~72px per tab), full stadium highlight.
+/// Floating bottom tab capsule - shrink-wrapped (~72px per tab), full stadium highlight.
 class FloatingGlassNav extends StatelessWidget {
   const FloatingGlassNav({
     super.key,
@@ -285,9 +285,10 @@ class FloatingGlassNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    final accent = context.brandAccent;
     final muted = context.mutedInk;
 
-    // Prefer viewPadding — nested routes often zero out padding.bottom.
+    // Prefer viewPadding - nested routes often zero out padding.bottom.
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final lift = safeBottom > 0 ? safeBottom : AppGlass.inset;
 
@@ -314,7 +315,8 @@ class FloatingGlassNav extends StatelessWidget {
                     child: _GlassNavButton(
                       item: items[i],
                       selected: i == selectedIndex,
-                      primary: primary,
+                      wash: primary,
+                      accent: accent,
                       muted: muted,
                       radius: _innerRadius,
                       onTap: () => onSelect(i),
@@ -333,7 +335,8 @@ class _GlassNavButton extends StatelessWidget {
   const _GlassNavButton({
     required this.item,
     required this.selected,
-    required this.primary,
+    required this.wash,
+    required this.accent,
     required this.muted,
     required this.radius,
     required this.onTap,
@@ -341,7 +344,8 @@ class _GlassNavButton extends StatelessWidget {
 
   final GlassNavItem item;
   final bool selected;
-  final Color primary;
+  final Color wash;
+  final Color accent;
   final Color muted;
   final double radius;
   final VoidCallback onTap;
@@ -359,7 +363,7 @@ class _GlassNavButton extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? primary.withValues(alpha: context.isDark ? 0.28 : 0.14)
+                ? wash.withValues(alpha: context.isDark ? 0.28 : 0.14)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(radius),
           ),
@@ -379,7 +383,7 @@ class _GlassNavButton extends StatelessWidget {
                 Icon(
                   selected ? item.selectedIcon! : item.icon!,
                   size: 20,
-                  color: selected ? primary : muted,
+                  color: selected ? accent : muted,
                 ),
               const SizedBox(height: AppGlass.navIconLabelGap),
               Text(
@@ -391,7 +395,7 @@ class _GlassNavButton extends StatelessWidget {
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                   height: 1.0,
-                  color: selected ? primary : muted,
+                  color: selected ? accent : muted,
                 ),
               ),
             ],
@@ -404,7 +408,7 @@ class _GlassNavButton extends StatelessWidget {
 
 /// Circular chrome control sized to match the floating search circle ([AppGlass.actionSize]).
 ///
-/// Use for Add / compose / take-attendance above the glass nav — never a default
+/// Use for Add / compose / take-attendance above the glass nav - never a default
 /// Material FAB (56), which sits too low and covers the nav.
 class GlassActionButton extends StatelessWidget {
   const GlassActionButton({
@@ -425,6 +429,7 @@ class GlassActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final ink = context.ink;
+    final onFill = onBrandFill(primary);
     final child = filled
         ? Material(
             color: primary,
@@ -437,7 +442,7 @@ class GlassActionButton extends StatelessWidget {
               child: SizedBox(
                 width: AppGlass.actionSize,
                 height: AppGlass.actionSize,
-                child: Icon(icon, size: 22, color: Colors.white),
+                child: Icon(icon, size: 22, color: onFill),
               ),
             ),
           )
@@ -468,7 +473,7 @@ double floatingHeaderClearance(BuildContext context) {
   return MediaQuery.paddingOf(context).top + 60;
 }
 
-/// Home-indicator / gesture inset — [viewPadding] stays correct in nested routes.
+/// Home-indicator / gesture inset - [viewPadding] stays correct in nested routes.
 double floatingSafeBottom(BuildContext context) {
   final bottom = MediaQuery.viewPaddingOf(context).bottom;
   return bottom > 0 ? bottom : AppGlass.inset;

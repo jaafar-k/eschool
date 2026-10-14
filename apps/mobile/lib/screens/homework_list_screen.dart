@@ -322,7 +322,9 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                       avatar: Icon(
                         Icons.event_outlined,
                         size: 16,
-                        color: fromDate != null ? primary : context.mutedInk,
+                        color: fromDate != null
+                            ? brandFg(primary)
+                            : context.mutedInk,
                       ),
                       label: Text(
                         fromDate == null
@@ -363,7 +365,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
           const Divider(height: 1),
           Expanded(
             child: RefreshIndicator(
-              color: primary,
+              color: brandFg(primary),
               onRefresh: _load,
               child: loading
                   ? ListView(

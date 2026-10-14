@@ -6,7 +6,7 @@
  * `refs/*.json` at the recomputed hashes.
  *
  * Background: starting at the 0.17 release, content hashes are bare
- * lowercase hex — the `sha256:` prefix is gone from every surface (emitted
+ * lowercase hex - the `sha256:` prefix is gone from every surface (emitted
  * `contract.json` / `contract.d.ts`, migration manifests, refs, CLI output,
  * and the marker/ledger tables). The algorithm never varied per hash, so the
  * prefix carried no information; a format change is signalled by the hash
@@ -17,7 +17,7 @@
  *
  *   - Contract hashes (`from` / `to` in `migration.json`, `storageHash` /
  *     `profileHash` in contract snapshots and `.d.ts` branded literals,
- *     `storageHash` stamps inside `ops.json`) keep their VALUE — only the
+ *     `storageHash` stamps inside `ops.json`) keep their VALUE - only the
  *     `sha256:` prefix drops.
  *   - `migrationHash` VALUES change, because the hashed manifest bytes embed
  *     the (now bare) `from` / `to` strings. Every manifest gets a freshly
@@ -57,7 +57,7 @@
  * literals stripped. Content-addressed store entries
  * (`migrations/snapshots/<hex>/contract.json` + `contract.d.ts`) are also
  * covered, so the codemod handles both the pre-store sibling layout and the
- * store layout — run it BEFORE `scripts/migrate-migrations-layout.mjs` when
+ * store layout - run it BEFORE `scripts/migrate-migrations-layout.mjs` when
  * converting the layout in the same upgrade (the 0.17 migrator accepts only
  * bare-hex trees). Store directory names are the hash's hex, which is
  * unchanged by the prefix drop, so no directory is renamed. Ref files are
@@ -68,7 +68,7 @@
  * The hash algorithm is replicated inline (canonicalisation rules from
  * `@internal/framework-components` `canonicalizeJson` + the
  * migration-tools `computeMigrationHash`, which returns bare hex from 0.17)
- * so this script stays self-contained — consumers run it via `pnpm exec tsx`
+ * so this script stays self-contained - consumers run it via `pnpm exec tsx`
  * from their project root with no dependency on any `@internal/*` package
  * being resolvable from that root.
  *
@@ -92,7 +92,7 @@ const projectRoot = process.cwd();
 // --- Inline canonicalisation + hash --------------------------------------
 // Replicated from `@internal/framework-components` `canonicalizeJson`
 // (sortKeys + JSON.stringify) and the migration-tools `computeMigrationHash`.
-// Kept inline so the script has no `@internal/*` import — pnpm's strict
+// Kept inline so the script has no `@internal/*` import - pnpm's strict
 // node_modules layout won't resolve transitive framework deps from a
 // consumer's project root.
 
@@ -173,7 +173,7 @@ async function findMigrationArtifacts(root: string): Promise<WalkResult> {
     try {
       entries = await readdir(dir, { withFileTypes: true });
     } catch {
-      // Unreadable directory — skip silently. The consumer's project root may
+      // Unreadable directory - skip silently. The consumer's project root may
       // legitimately contain restricted directories.
       return;
     }
@@ -272,7 +272,7 @@ async function processPackage(manifestPath: string): Promise<Result[]> {
   const out: Result[] = [];
 
   // Ops: strip prefixes (e.g. `meta.storageHash` stamps inside operation
-  // payloads), then parse the stripped text — the recomputed hash covers the
+  // payloads), then parse the stripped text - the recomputed hash covers the
   // bare-hex operations exactly as they will sit on disk.
   const strippedOpsRaw = stripHashPrefixes(opsRaw);
   const ops: unknown = JSON.parse(strippedOpsRaw);
@@ -307,7 +307,7 @@ async function processPackage(manifestPath: string): Promise<Result[]> {
 
   // Siblings: contract snapshots (`*-contract.json`), branded-literal type
   // files (`*.d.ts`), and the executable `migration.ts` all carry contract
-  // hash literals whose value is stable — only the prefix drops.
+  // hash literals whose value is stable - only the prefix drops.
   let entries: Awaited<ReturnType<typeof readdir>>;
   try {
     entries = await readdir(packageDir, { withFileTypes: true });
@@ -327,7 +327,7 @@ async function processRefFile(path: string): Promise<Result> {
   const raw = await readFile(path, 'utf-8');
 
   // Repoint at recomputed migration hashes first (a ref stores the migration
-  // hash of the package it names), then strip any remaining prefixes — which
+  // hash of the package it names), then strip any remaining prefixes - which
   // covers contract-hash refs and maps `sha256:empty` → `empty`.
   let text = raw;
   for (const [oldHash, newHash] of migrationHashMap) {
@@ -366,7 +366,7 @@ for (const result of results) {
     alreadyClean += 1;
   } else if (result.status === 'skipped-no-ops') {
     skipped += 1;
-    console.log(`SKIP  ${rel}  (no sibling ops.json — not a migration package)`);
+    console.log(`SKIP  ${rel}  (no sibling ops.json - not a migration package)`);
   } else {
     changed += 1;
     const verb = dryRun ? 'WOULD FIX' : 'FIXED';

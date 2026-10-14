@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Users } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import { api, type User } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
 import { CsvTools } from '../components/CsvTools';
-import { RoleBadge } from '../components/RoleBadge';
+import { APP_ROLES, RoleBadge, roleLabel } from '../components/RoleBadge';
 import {
   BulkDeleteBar,
   DeleteRowButton,
@@ -13,21 +14,22 @@ import {
   RowCheckbox,
   SelectAllTh,
 } from '../components/BulkActions';
+import { EmptyState } from '../components/EmptyState';
+import { PhoneList, PhoneRow, PhoneSelectAll } from '../components/PhoneList';
 import { useListQuery } from '../hooks/useListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
+import { toast } from '../lib/toast';
 
 export function UsersPage() {
   const { t } = useTranslation();
   const [users, setUsers] = useState<User[]>([]);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   async function load() {
     setUsers(await api.users.list());
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e instanceof Error ? e.message : 'Failed'));
+    load().catch((e) => toast.error(e instanceof Error ? e.message : 'Failed'));
   }, []);
 
   const searchKeys = useCallback(
@@ -69,7 +71,7 @@ export function UsersPage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -86,9 +88,33 @@ export function UsersPage() {
       sel.clear();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
+
+  const filtered = Boolean(list.query.trim() || list.filter);
+  const emptyState =
+    list.total === 0 ? (
+      <EmptyState
+        compact
+        icon={Users}
+        title={filtered ? t('common.emptyFiltered') : t('users.empty')}
+        hint={
+          filtered ? t('common.emptyFilteredHint') : t('users.emptyHint')
+        }
+        action={
+          filtered ? undefined : (
+            <Link
+              to="/users/new"
+              className="es-btn inline-flex items-center gap-1.5 text-sm py-2 px-3"
+            >
+              <Plus size={14} strokeWidth={2.25} />
+              {t('users.create')}
+            </Link>
+          )
+        }
+      />
+    ) : undefined;
 
   return (
     <div>
@@ -102,16 +128,11 @@ export function UsersPage() {
             onExport={() => api.users.exportCsv()}
             onImport={(file) => api.users.importCsv(file)}
             onImported={() => load()}
-            onError={(m) => setError(m)}
-            onNotice={(m) => {
-              setNotice(m);
-              setError('');
-            }}
+            onError={(m) => toast.error(m)}
+            onNotice={(m) => toast.success(m)}
           />
         }
       />
-      {error && <p className="es-error mb-4">{error}</p>}
-      {notice && <p className="es-muted mb-4 text-sm">{notice}</p>}
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}
@@ -121,11 +142,7 @@ export function UsersPage() {
         filterLabel={t('users.role')}
         filterOptions={[
           { value: '', label: t('common.all') },
-          { value: 'ADMIN', label: 'ADMIN' },
-          { value: 'ORG_ADMIN', label: 'ORG_ADMIN' },
-          { value: 'TEACHER', label: 'TEACHER' },
-          { value: 'PARENT', label: 'PARENT' },
-          { value: 'STUDENT', label: 'STUDENT' },
+          ...APP_ROLES.map((r) => ({ value: r, label: roleLabel(t, r) })),
         ]}
         page={list.page}
         pageCount={list.pageCount}
@@ -138,7 +155,44 @@ export function UsersPage() {
         onBulkDelete={onBulkDeactivate}
         labelKey="common.deactivateSelected"
       />
-      <div className="es-table-wrap">
+
+      {list.pageItems.length > 0 ? (
+        <PhoneSelectAll
+          checked={sel.allPageSelected}
+          indeterminate={sel.somePageSelected}
+          onChange={sel.toggleAllOnPage}
+          label={t('common.selectAllPage')}
+        />
+      ) : null}
+
+      <PhoneList empty={emptyState}>
+        {list.pageItems.map((u) => (
+          <PhoneRow
+            key={u.id}
+            title={`${u.firstName} ${u.lastName}`}
+            meta={
+              <>
+                <RoleBadge role={u.role} />
+                <span className="truncate">{u.email}</span>
+              </>
+            }
+            selected={sel.isSelected(u.id)}
+            onSelectChange={() => sel.toggle(u.id)}
+            selectLabel={`${u.firstName} ${u.lastName}`}
+            actions={
+              <>
+                <EditRowLink to={`/users/${u.id}/edit`} />
+                <DeleteRowButton
+                  onClick={() => onDeactivate(u.id)}
+                  labelKey="common.deactivate"
+                />
+              </>
+            }
+          />
+        ))}
+      </PhoneList>
+
+      <div className="es-table-wrap es-list-desktop">
         <table className="w-full text-sm">
           <thead className="es-thead">
             <tr>
@@ -198,8 +252,8 @@ export function UsersPage() {
             ))}
             {list.total === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center es-muted">
-                  {t('common.noResults')}
+                <td colSpan={5} className="p-0">
+                  {emptyState}
                 </td>
               </tr>
             )}

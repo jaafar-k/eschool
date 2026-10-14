@@ -9,7 +9,7 @@ changes:
     summary: |
       `prisma-next db verify --json` (and `db verify --schema-only --json`) now report a single
       `schema.issues` array instead of the split `schema.issues` / `schema.schemaDiffIssues`
-      pair — the one-differ-two-ir-planner slice unified the CLI's schema-issue vocabulary onto
+      pair - the one-differ-two-ir-planner slice unified the CLI's schema-issue vocabulary onto
       one shape: `{ path, reason, message, expected?, actual? }`. `reason` replaces the retired
       `outcome` field (`'missing'` -> `'not-found'`, `'extra'` -> `'not-expected'`, `'mismatch'`
       -> `'not-equal'`). The same collapse applies to `schema.warnings`. If a script or CI step
@@ -50,14 +50,14 @@ Release bump to 0.15.0 (PR #988): the version bump itself. Every workspace
 lockstep), and the `examples/supabase` contract artifacts regenerate because the
 emitted contract embeds the composed extension pack's version
 (`packs.supabase.version: '0.14.0' → '0.15.0'` in `contract.json` /
-`contract.d.ts`) — no structural contract change. No user action beyond the
+`contract.d.ts`) - no structural contract change. No user action beyond the
 normal dependency upgrade this recipe covers. Incidental substrate diff only.
 -->
 
 <!--
-TML-2503 (extension-supabase Slice E — launch close-out, PR #985): docs + test only.
+TML-2503 (extension-supabase Slice E - launch close-out, PR #985): docs + test only.
 The `examples/` touch is `examples/supabase/README.md` (new) plus
-`examples/supabase/test/real-supabase.acceptance.test.ts` — an env-guarded (`skipIf`
+`examples/supabase/test/real-supabase.acceptance.test.ts` - an env-guarded (`skipIf`
 on DATABASE_URL / SUPABASE_JWT_SECRET) real-Supabase acceptance test, skipped on the
 normal CI path. No framework surface, contract shape, or emitted artefact change.
 Incidental substrate diff only.
@@ -67,7 +67,7 @@ Incidental substrate diff only.
 TML-2501 (extension-supabase slice B close-out, this PR): test-only. The only
 `examples/` touch is `examples/supabase/test/rls-role-binding.integration.test.ts`:
 the acceptance test's fixture no longer hand-applies `ENABLE ROW LEVEL SECURITY` /
-`CREATE POLICY` SQL — the test now exercises exactly the policies `dbInit` applies
+`CREATE POLICY` SQL - the test now exercises exactly the policies `dbInit` applies
 from `contract.prisma`, and gains a WITH CHECK assertion (reassigning an owned row
 to another owner is rejected). No framework surface, contract shape, or emitted
 artefact changes. No user action required. Incidental substrate diff only.
@@ -82,14 +82,14 @@ alongside the existing `policy_select`. Postgres database roles also enter
 `db verify`: a role a contract declares but the live cluster lacks fails verify
 under every control policy, while an undeclared live role is tolerated
 unconditionally (the framework references but does not own the cluster's role
-list). Both are opt-in and additive — existing schemas that use only
+list). Both are opt-in and additive - existing schemas that use only
 `policy_select` (or no `policy_*` blocks) emit and verify byte-identically, and
 no contract declares a role today unless authored to. The only `examples/`
 touch is the `examples/supabase` walking skeleton: `Profile` gains an `anon`
 public-read policy and an `authenticated` UPDATE-own policy (`using` +
 `withCheck`), its `contract.json`/`contract.d.ts` regenerate, and the
 integration tests extend to prove WITH CHECK enforcement under `SET ROLE` and
-role verify. No user upgrade action — a re-emit picks up any contract shape.
+role verify. No user upgrade action - a re-emit picks up any contract shape.
 Incidental substrate diff only.
 -->
 
@@ -100,7 +100,7 @@ coordinate-based issue vocabulary (`BaseSchemaIssue` / `SchemaIssue` /
 planner and `db verify` both run on the one node-typed differ. The only
 `examples/` touch is `examples/supabase/test/skeleton.integration.test.ts`,
 which read a verify result's `schema.schemaDiffIssues` list and an issue's
-`.outcome` field directly — updated to `schema.issues` and `.reason` per the
+`.outcome` field directly - updated to `schema.issues` and `.reason` per the
 `db-verify-json-single-issue-list` entry above. Superseds the "internal
 refactor... not a stable shipped API" framing of the TML-2931 entry below: the
 JSON shape is now settled and consumer-facing action is required for the
@@ -110,7 +110,7 @@ collapse.
 <!--
 TML-2891 (eliminate the SQL family placeholder namespace): app authors who build
 contracts through the public facades / target `defineContract` wrappers
-(`@internal/postgres`, `@internal/sqlite`) are unaffected — those wrappers
+(`@internal/postgres`, `@internal/sqlite`) are unaffected - those wrappers
 supply the now-required `createNamespace` factory, so no app-author code changes.
 The only `examples/` diff is regenerated migration `end-contract.d.ts` snapshots
 whose SQL namespace `kind` changed from `'sql-namespace'` to `'postgres-schema'`;
@@ -123,17 +123,17 @@ snapshots are type-only (the runtime reads `contract.json`, which already carrie
 TML-2868 (Postgres RLS slice 1): adds the additive Postgres row-level-security
 authoring feature (PSL `policy_select` blocks lower to RLS policies; `db verify`
 diffs them, scoped to the namespaces a contract owns). The `examples/supabase/*`
-touches — re-emitted `contract.json` / `contract.d.ts` / `contract.prisma`, the
+touches - re-emitted `contract.json` / `contract.d.ts` / `contract.prisma`, the
 `profile-queries.ts` demo, and the `skeleton.integration.test.ts` walking
-skeleton — only demonstrate the new feature plus merge regeneration. RLS is opt
+skeleton - only demonstrate the new feature plus merge regeneration. RLS is opt
 in; existing schemas without `policy_*` blocks emit and verify unchanged. No user
-upgrade action — re-emit picks up the contract shape. Incidental substrate diff
+upgrade action - re-emit picks up the contract shape. Incidental substrate diff
 only.
 -->
 
 <!--
 TML-2931 (Postgres RLS migration seam): internal refactor of how the RLS schema
-diff is represented — policies nest under a table node, the framework differ keys
+diff is represented - policies nest under a table node, the framework differ keys
 nodes by an `id()` path rather than an entity coordinate, and `SchemaDiffIssue`
 carries `path` instead of `coordinate`. The only `examples/` touch is
 `examples/supabase/test/skeleton.integration.test.ts`, which reads a diff issue's
@@ -149,7 +149,7 @@ authors the relation in PSL (with a re-baselined `add_post_tags` migration), swi
 its id fields to native uuid storage for M:N parity, and adds M:N ORM examples, CLI
 commands, seed data, and PGlite integration coverage. Demonstrates the many-to-many
 authoring surface that slice 5 (TML-2794) added to the framework; the example diff
-spans `examples/prisma-8-demo/**` only. Additive and opt-in — no existing consumer
+spans `examples/prisma-8-demo/**` only. Additive and opt-in - no existing consumer
 contract changes shape and no migration is forced. No consumer action required.
 Incidental substrate diff only.
 -->
@@ -179,7 +179,7 @@ action required. Incidental substrate diff only.
 <!--
 TML-2503 (extension-supabase slice D): the `examples/supabase` diff adds two new
 integration/type tests exercising the additive `db.asServiceRole().supabase.{sql,orm}`
-admin surface — a secondary root for reading Supabase-internal `auth.*`/`storage.*`
+admin surface - a secondary root for reading Supabase-internal `auth.*`/`storage.*`
 tables as `service_role`. App authors are unaffected: the admin root is additive, and
 the primary `db.asServiceRole().sql`/`.orm` surface (plus `asUser`/`asAnon`) is
 unchanged. No user action. Incidental substrate diff only.
@@ -193,7 +193,7 @@ and generated migrations use `Migration<Start, End>` with `endContractJson`/
 typed `this.startContract`/`this.endContract` ContractViews for the (hand-authored)
 data-transform case. Every example `migration.ts` is regenerated to this shape; the
 `operations` bodies are preserved verbatim, so `ops.json`/`migration.json` and every
-emitted contract are byte-identical. No consumer action — re-scaffold via
+emitted contract are byte-identical. No consumer action - re-scaffold via
 `migration plan` picks up the new shape. Incidental substrate diff only.
 -->
 
@@ -201,13 +201,13 @@ emitted contract are byte-identical. No consumer action — re-scaffold via
 
 No consumer-facing action is required for this transition.
 
-The diff under `examples/` (and the example migration snapshots) is incidental —
+The diff under `examples/` (and the example migration snapshots) is incidental -
 emitted contract artefacts (`contract.json` / `contract.d.ts`) were regenerated
 for two internal substrate changes:
 
 - **Scalar-list storage machinery.** The emitted contracts now carry the
   adapter-reported `scalarList` capability marker and the bumped envelope
-  version. The scalar-list machinery threaded through this release is internal —
+  version. The scalar-list machinery threaded through this release is internal -
   no authoring path emits a list storage column yet, so generated types and
   runtime behaviour for existing schemas are unchanged.
 - **Namespace-scoped execution-default refs (M:N).** The contract's
@@ -216,7 +216,7 @@ for two internal substrate changes:
   `(namespace, table, column)`, disambiguating same-named tables across
   namespaces. The runtime applies defaults by namespace transparently.
 
-No user action — a re-emit picks up the new contract shape.
+No user action - a re-emit picks up the new contract shape.
 
 <!--
 Exercise Mongo enums in retail-store (this PR): the retail-store example replaces
@@ -232,11 +232,11 @@ TML-2954 (reshaping-pipeline decode): the Mongo query builder now reifies a per-
 result shape, so reads through reshaping aggregation stages (`$project`/`$addFields`,
 with more stages to follow) decode their output fields through the contract codecs
 instead of returning raw BSON. Previously any reshaping stage collapsed the plan to an
-un-decoded pass-through — a projected `_id` came back as a raw `ObjectId`; it now comes
+un-decoded pass-through - a projected `_id` came back as a raw `ObjectId`; it now comes
 back decoded, matching the row type the builder already declared. `$vectorSearch`
 (shape-preserving) is reclassified as identity, so the retail-store `findSimilarProducts`
 example drops its `db.raw` + `blindCast` for the typed builder. This is a runtime
-behaviour fix — no API or contract-shape change and no re-emit needed; code that relied
+behaviour fix - no API or contract-shape change and no re-emit needed; code that relied
 on the previous un-decoded values would now observe decoded ones. Incidental to emit.
 -->
 
@@ -246,7 +246,7 @@ static surface. New `@internal/{mongo,postgres,sqlite}/static` entrypoints expor
 `<target>Static({ contractJson })`, returning the driver-free `ExecutionContext`
 plus derived `enums` / query builder / `raw` / `contract`; the facades also expose
 `db.context` (Mongo now typed `MongoExecutionContext<TContract>`) and `db.contract`.
-All additive — existing app code is unaffected. The `retail-store` example's
+All additive - existing app code is unaffected. The `retail-store` example's
 `src/enums.ts` switches from the interim `buildNamespacedEnums` + `blindCast` to
 `mongoStatic(...).enums` (example-internal). No user action required. Incidental
 substrate diff only.
@@ -256,8 +256,8 @@ substrate diff only.
 TML-2952 (this PR): route SQL enum/value-set column TS typing through the codec.
 A field/column restricted to a value set now derives its narrowed TS literal union
 by rendering each stored value through its codec, replacing the framework's
-(now-deleted) domain-enum override. The only `examples/` touch is a type test —
-`examples/prisma-8-demo/test/demo-dx.types.test.ts` — asserting the emitted
+(now-deleted) domain-enum override. The only `examples/` touch is a type test -
+`examples/prisma-8-demo/test/demo-dx.types.test.ts` - asserting the emitted
 `FieldOutputTypes` enum field equals the no-emit `typeof contract` value union
 (emit-vs-no-emit agreement). The emitted contract is byte-identical (`fixtures:check`
 clean; `contract.json`, `contract.d.ts`, and both hashes unchanged). No user action
@@ -268,7 +268,7 @@ required. Incidental substrate diff only.
 Slow-query warning middleware example (PR #912): the `prisma-8-demo` example
 gains a `slowQueryWarning` custom middleware (`src/prisma/slow-query-warning.ts`,
 wired into the runtime `middleware: [...]` chain in `src/prisma/db.ts`, with
-offline unit tests). Documentation-driven example code only — it exercises the
+offline unit tests). Documentation-driven example code only - it exercises the
 existing public `SqlMiddleware` `afterExecute` hook and changes no framework
 surface, contract shape, or emitted artefact. No user action required.
 Incidental substrate diff only.
@@ -284,13 +284,13 @@ regenerate to carry the value set (`contract.json` gains `entries.valueSet` and 
 `storageHash` updates); the emitted `contract.d.ts` field types and the `$jsonSchema`
 validator are byte-identical. `db.enums` runtime behaviour is unchanged. A re-emit
 picks up the new `contract.json` shape; existing migrations are unaffected (the value
-set is non-physical — no new migration op). No user action required. Incidental
+set is non-physical - no new migration op). No user action required. Incidental
 substrate diff only.
 -->
 
 <!--
-TML-2976 (native Postgres enums, external Supabase types — this PR): adds external
-native Postgres enum support — Postgres `CREATE TYPE ... AS ENUM` types the database
+TML-2976 (native Postgres enums, external Supabase types - this PR): adds external
+native Postgres enum support - Postgres `CREATE TYPE ... AS ENUM` types the database
 already owns (e.g. Supabase's `auth.aal_level`), represented via a `native_enum` PSL
 entity, typed as a value union, and read at runtime through a Postgres-only
 `db.nativeEnums` accessor. The `examples/` diff is additive:
@@ -302,7 +302,7 @@ entity, typed as a value union, and read at runtime through a Postgres-only
   phantom (`Db['enums'][X]['Value']`). `EnumValues` is unchanged and still exported;
   `.Value` is the new preferred form, so this is an optional style adoption, not a
   forced migration.
-Native enums are opt-in — existing schemas without a `native_enum` emit and run
+Native enums are opt-in - existing schemas without a `native_enum` emit and run
 unchanged, and a re-emit picks up any contract shape. No user action required.
 Incidental substrate diff only.
 -->
@@ -314,7 +314,7 @@ bumps only (arktype 2.2.x, prettier 3.9.4, pg 8.22, pg-cursor 2.21, next
 `pnpm dedupe arktype` so every workspace package resolves the same arktype
 instance (the split 2.2.2/2.2.3 resolution broke cross-package `Type`
 assignability). The `examples/` diff is package.json dependency version
-ranges only — no framework surface, contract shape, or emitted artefact
+ranges only - no framework surface, contract shape, or emitted artefact
 changes. No user action required. Incidental substrate diff only.
 -->
 
@@ -323,7 +323,7 @@ TML-2503 (extension-supabase: the complete, introspected Supabase contract, this
 PR): additive + test-only. The pack's emitted `contract.json` / `contract.d.ts`
 grow from a partial hand-scoped shape to the full contract introspected from a
 Supabase reference instance (every `auth`/`storage` table, native enum, and
-platform role), so consumers re-import a now-complete set of types — additive;
+platform role), so consumers re-import a now-complete set of types - additive;
 nothing previously shipped is renamed or removed except two internal named-type
 aliases (`Uuid` / `Timestamptz`) folded into the canonicalized named-type set.
 Back-relation field names are corrected from the inferrer's double-pluralized
@@ -353,7 +353,7 @@ Dependabot dev-deps group bump (PR #961): dev-dependency version bumps only
 (biome 2.5.2, wrangler, @types/react, @cloudflare/* and friends), plus the
 biome.jsonc schema-version alignment and the handful of code sites biome 2.5
 newly flags (useOptionalChain / noProto in tests). The `examples/` diff is
-package.json devDependency version ranges only — no framework surface,
+package.json devDependency version ranges only - no framework surface,
 contract shape, or emitted artefact changes. No user action required.
 Incidental substrate diff only.
 -->

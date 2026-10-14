@@ -37,7 +37,7 @@ describe('DashboardService charts aggregates', () => {
     lastName: 'Min',
   };
 
-  it('uses GradeEntry/AssignmentCompletion aggregate — not all()', async () => {
+  it('uses GradeEntry/AssignmentCompletion aggregate - not all()', async () => {
     const gradeEntry = makeChain({
       all: vi.fn(),
       aggregate: vi.fn().mockResolvedValue({ n: 0 }),
@@ -84,7 +84,7 @@ describe('DashboardService charts aggregates', () => {
     });
   });
 
-  it('aggregates attendance trend via groupBy — not row all()', async () => {
+  it('aggregates attendance trend via groupBy - not row all()', async () => {
     const day = new Date(Date.UTC(2026, 9, 1));
     const attendanceRecord = makeChain({
       all: vi.fn(),
@@ -129,5 +129,63 @@ describe('DashboardService charts aggregates', () => {
       late: 0,
       excused: 0,
     });
+  });
+});
+
+describe('DashboardService stats attention', () => {
+  const admin: AuthUser = {
+    id: 'admin-1',
+    email: 'admin@example.com',
+    role: Role.ADMIN,
+    schoolId: 'school-a',
+    firstName: 'Ada',
+    lastName: 'Min',
+  };
+
+  it('returns attention counts for missing attendance and queues', async () => {
+    const attendanceSession = makeChain({
+      aggregate: vi.fn().mockResolvedValue({ n: 1 }),
+      all: vi.fn().mockResolvedValue([{ classId: 'class-1' }]),
+    });
+    const prisma = {
+      orm: {
+        User: makeChain({
+          aggregate: vi.fn().mockResolvedValue({ n: 40 }),
+          all: vi.fn().mockResolvedValue([{ id: 'u1' }]),
+        }),
+        ClassRoom: makeChain({
+          aggregate: vi.fn().mockResolvedValue({ n: 2 }),
+        }),
+        AttendanceSession: attendanceSession,
+        Assignment: makeChain({
+          aggregate: vi
+            .fn()
+            .mockResolvedValueOnce({ n: 3 })
+            .mockResolvedValueOnce({ n: 1 }),
+        }),
+        Conversation: makeChain({
+          all: vi.fn().mockResolvedValue([{ id: 'c1' }]),
+        }),
+        Message: makeChain({
+          aggregate: vi.fn().mockResolvedValue({ n: 5 }),
+        }),
+        Comment: makeChain({
+          aggregate: vi.fn().mockResolvedValue({ n: 2 }),
+        }),
+      },
+    };
+    const service = new DashboardService(prisma as never);
+
+    const result = await service.stats(admin);
+
+    expect(result.attention).toEqual({
+      classesMissingAttendance: 0,
+      homeworkDueTomorrow: 3,
+      testsThisWeek: 1,
+      messagesToday: 5,
+      commentsToday: 2,
+    });
+    expect(result.students).toBe(40);
+    expect(result.classes).toBe(2);
   });
 });

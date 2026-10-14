@@ -20,6 +20,8 @@ import {
 } from '../components/BulkActions';
 import { useListQuery } from '../hooks/useListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
+import { Select } from '../components/Select';
+import { toast } from '../lib/toast';
 
 type Assignment = {
   id: string;
@@ -53,7 +55,6 @@ export function HomeworkPage() {
   });
   const [attachFor, setAttachFor] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [error, setError] = useState('');
 
   async function load(typeFilter = '') {
     const params = typeFilter ? `type=${typeFilter}` : '';
@@ -61,7 +62,7 @@ export function HomeworkPage() {
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message));
+    load().catch((e) => toast.error(e.message));
   }, []);
 
   const searchKeys = useCallback(
@@ -133,7 +134,7 @@ export function HomeworkPage() {
       setEditingId(null);
       await load(list.filter);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -144,7 +145,7 @@ export function HomeworkPage() {
       sel.clear();
       await load(list.filter);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -161,7 +162,7 @@ export function HomeworkPage() {
       sel.clear();
       await load(list.filter);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -170,7 +171,7 @@ export function HomeworkPage() {
     try {
       setAttachments(await api.attachments.list('ASSIGNMENT', id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -183,7 +184,7 @@ export function HomeworkPage() {
       });
       setAttachments(await api.attachments.list('ASSIGNMENT', attachFor));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -194,7 +195,7 @@ export function HomeworkPage() {
         setAttachments(await api.attachments.list('ASSIGNMENT', attachFor));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     }
   }
 
@@ -206,7 +207,7 @@ export function HomeworkPage() {
         createTo="/homework/new"
         createLabel={t('homework.create')}
       />
-      {error && <p className="es-error mb-4">{error}</p>}
+
       <ListToolbar
         query={list.query}
         onQueryChange={list.setQuery}
@@ -214,7 +215,7 @@ export function HomeworkPage() {
         filter={list.filter}
         onFilterChange={(v) => {
           list.setFilter(v);
-          load(v).catch((e) => setError(e.message));
+          load(v).catch((e) => toast.error(e.message));
         }}
         filterLabel={t('homework.type')}
         filterOptions={[
@@ -289,16 +290,17 @@ export function HomeworkPage() {
                 {editingId === a.id ? (
                   <>
                     <td className="px-4 py-3">
-                      <select
-                        className="es-input"
+                      <Select
+                        size="sm"
                         value={editForm.type}
-                        onChange={(e) =>
-                          setEditForm({ ...editForm, type: e.target.value })
+                        onChange={(type) =>
+                          setEditForm({ ...editForm, type })
                         }
-                      >
-                        <option value="HOMEWORK">{t('homework.homework')}</option>
-                        <option value="TEST">{t('homework.test')}</option>
-                      </select>
+                        options={[
+                          { value: 'HOMEWORK', label: t('homework.homework') },
+                          { value: 'TEST', label: t('homework.test') },
+                        ]}
+                      />
                     </td>
                     <td className="px-4 py-3">
                       <input
@@ -371,7 +373,7 @@ export function HomeworkPage() {
                     <td className="px-4 py-3 font-medium">
                       <Link
                         to={`/homework/${a.id}`}
-                        className="hover:text-[color:var(--brand-primary)]"
+                        className="hover:text-[color:var(--brand-fg)]"
                       >
                         {a.title}
                       </Link>
@@ -392,25 +394,31 @@ export function HomeworkPage() {
                       <div className="flex flex-wrap gap-2">
                         <Link
                           to={`/homework/${a.id}`}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-primary)]"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-fg)]"
                         >
                           {t('homework.detail')}
                         </Link>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-primary)]"
+                          className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-fg)]"
                           onClick={() => startEdit(a)}
+                          aria-label={t('semesters.edit')}
+                          title={t('semesters.edit')}
                         >
                           <Pencil size={13} />
-                          {t('semesters.edit')}
+                          <span className="es-action-label">{t('semesters.edit')}</span>
                         </button>
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-primary)]"
+                          className="es-row-action inline-flex items-center gap-1 text-xs font-medium text-[var(--brand-fg)]"
                           onClick={() => openAttachments(a.id)}
+                          aria-label={t('homework.attachments')}
+                          title={t('homework.attachments')}
                         >
                           <Paperclip size={13} />
-                          {t('homework.attachments')}
+                          <span className="es-action-label">
+                            {t('homework.attachments')}
+                          </span>
                         </button>
                         <DeleteRowButton onClick={() => onDelete(a.id)} />
                       </div>
@@ -485,7 +493,7 @@ export function HomeworkPage() {
                 </a>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 text-xs text-[color:var(--brand-secondary)]"
+                  className="inline-flex items-center gap-1 text-xs text-[color:var(--brand-secondary-fg)]"
                   onClick={() => onRemoveAttachment(att.id)}
                 >
                   <Trash2 size={13} />

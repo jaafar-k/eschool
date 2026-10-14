@@ -14,7 +14,7 @@ AttachmentMediaKind mediaKindFor(String? mime) {
 }
 
 /// Full-screen image or video viewer. Video controller is created only here
-/// (after the user opens this route) — never while browsing the list.
+/// (after the user opens this route) - never while browsing the list.
 class AttachmentViewerScreen extends StatelessWidget {
   const AttachmentViewerScreen({
     super.key,
@@ -80,7 +80,7 @@ class _ImageViewer extends StatelessWidget {
           errorBuilder: (_, __, ___) => Center(
             child: Text(
               AppLocalizations.of(context)!.mediaLoadFailed,
-              style: const TextStyle(color: AppColors.coral),
+              style: const TextStyle(color: AppColors.danger),
               textAlign: TextAlign.center,
             ),
           ),
@@ -121,7 +121,7 @@ class _VideoViewerState extends State<_VideoViewer> {
       await controller.initialize();
       if (!mounted) return;
       setState(() => _ready = true);
-      // Start paused — user taps play (load already happened on open).
+      // Start paused - user taps play (load already happened on open).
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
@@ -155,7 +155,7 @@ class _VideoViewerState extends State<_VideoViewer> {
           padding: const EdgeInsets.all(AppSpace.page),
           child: Text(
             l10n.mediaLoadFailed,
-            style: const TextStyle(color: AppColors.coral),
+            style: const TextStyle(color: AppColors.danger),
             textAlign: TextAlign.center,
           ),
         ),

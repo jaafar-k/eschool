@@ -1,5 +1,5 @@
 ---
-description: Mobile performance on older devices — tabs, glass, lists
+description: Mobile performance on older devices - tabs, glass, lists
 globs: apps/mobile/**/*
 alwaysApply: false
 ---

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Plus, type LucideIcon } from 'lucide-react';
+import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 
 type Props = {
   title: string;
@@ -8,7 +9,12 @@ type Props = {
   icon?: LucideIcon;
   createTo?: string;
   createLabel?: string;
-  /** Extra actions (e.g. secondary create links) */
+  /**
+   * Secondary actions. On narrow screens these collapse into a ⋮ menu;
+   * from `sm` up they render as ghost buttons.
+   */
+  moreItems?: MoreMenuItem[];
+  /** Extra actions always shown (prefer moreItems for secondary work). */
   actions?: React.ReactNode;
   backTo?: string;
   backLabel?: string;
@@ -19,17 +25,20 @@ export function PageHeader({
   subtitle,
   createTo,
   createLabel,
+  moreItems,
   actions,
   backTo,
   backLabel,
 }: Props) {
+  const hasMore = moreItems && moreItems.length > 0;
+
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 mb-7">
-      <div className="min-w-0">
+    <div className="es-page-header">
+      <div className="es-page-header-text min-w-0">
         {backTo ? (
           <Link
             to={backTo}
-            className="inline-flex items-center gap-1.5 text-xs font-medium es-muted hover:text-[var(--page-fg)] mb-2"
+            className="inline-flex items-center gap-1.5 text-xs font-medium es-muted hover:text-[var(--page-fg)] mb-1.5 sm:mb-2"
           >
             <ArrowLeft size={14} />
             {backLabel ?? 'Back'}
@@ -38,10 +47,23 @@ export function PageHeader({
         <h1 className="es-title">{title}</h1>
         {subtitle ? <p className="es-subtitle">{subtitle}</p> : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="es-page-header-actions">
+        {hasMore ? (
+          <>
+            <MoreMenu
+              items={moreItems}
+              variant="inline"
+              className="es-only-desktop"
+            />
+            <MoreMenu items={moreItems} className="es-only-phone" />
+          </>
+        ) : null}
         {actions}
         {createTo ? (
-          <Link to={createTo} className="es-btn inline-flex items-center gap-1.5">
+          <Link
+            to={createTo}
+            className="es-btn inline-flex items-center gap-1.5 shrink-0"
+          >
             <Plus size={16} strokeWidth={2.25} />
             {createLabel ?? 'Create'}
           </Link>

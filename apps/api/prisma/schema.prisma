@@ -74,16 +74,33 @@ model School {
   area           String?
   timezone       String       @default("UTC")
   logoUrl        String?
-  primaryColor   String?  // hex, e.g. #1A6B7A
-  secondaryColor String?  // hex
+  primaryColor   String?  // hex, e.g. #CCEABC
+  secondaryColor String?  // hex, e.g. #FDCC9D
   createdAt      DateTime     @default(now())
   users          User[]
   classes        ClassRoom[]
   classGroups    ClassGroup[]
   semesters      Semester[]
   holidays       ScheduleHoliday[]
+  blockedWords   SchoolBlockedWord[]
 
   @@index([organizationId])
+}
+
+// Per-school blocklist override: ADD extra term or REMOVE a built-in.
+model SchoolBlockedWord {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  // en | fr | ar
+  lang      String
+  word      String
+  // ADD | REMOVE
+  action    String
+  createdAt DateTime @default(now())
+
+  @@unique([schoolId, lang, word])
+  @@index([schoolId])
 }
 
 model Semester {
@@ -574,7 +591,7 @@ model AuditLog {
   entityType String
   entityId   String?
   summary    String
-  /** Redacted JSON extras (counts, ids — never passwords / full CSV). */
+  /** Redacted JSON extras (counts, ids - never passwords / full CSV). */
   metadata   Json?
   createdAt  DateTime @default(now())
 

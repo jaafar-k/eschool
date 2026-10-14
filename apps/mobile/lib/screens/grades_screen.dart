@@ -112,7 +112,7 @@ class _GradesScreenState extends State<GradesScreen> {
         onChanged: (v) => setState(() => query = v),
         glassNav: false,
         child: RefreshIndicator(
-          color: primary,
+          color: brandFg(primary),
           onRefresh: _load,
           child: loading
               ? ListView(
@@ -133,7 +133,7 @@ class _GradesScreenState extends State<GradesScreen> {
                           child: Center(
                             child: Text(
                               error!,
-                              style: const TextStyle(color: AppColors.coral),
+                              style: const TextStyle(color: AppColors.danger),
                             ),
                           ),
                         ),
@@ -184,7 +184,7 @@ class _GradesScreenState extends State<GradesScreen> {
                                         ),
                                       ),
                                       Text(
-                                        '${g['score'] ?? g['letter'] ?? '—'}',
+                                        '${g['score'] ?? g['letter'] ?? '-'}',
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
