@@ -1,6 +1,9 @@
 {
   "name": "eschool",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "workspaces": [
     "apps/api",
     "apps/admin",

@@ -21,7 +21,8 @@
     "prisma:generate": "prisma contract emit",
     "prisma:migrate": "prisma db update",
     "prisma:emit": "prisma contract emit",
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts",
+    "bootstrap:db": "node --input-type=module -e \"import fs from 'fs'; fs.copyFileSync('prisma/dev.db','prisma/bootstrap.db'); console.log('Wrote prisma/bootstrap.db')\""
   },
   "dependencies": {
     "@nestjs/common": "^12.1.2",

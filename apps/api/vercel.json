@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd ../.. && npm install",
+  "functions": {
+    "src/main.ts": {
+      "includeFiles": "prisma/bootstrap.db"
+    }
+  }
+}

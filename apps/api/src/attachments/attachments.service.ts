@@ -19,8 +19,9 @@ import { asIntBool } from '../prisma/dates.js';
 import { classIdsForSchool } from '../prisma/query-helpers.js';
 import { AuthUser } from '../common/decorators.js';
 import { UploadAttachmentDto } from './dto.js';
+import { uploadsDir } from '../paths.js';
 
-export const UPLOADS_DIR = path.join(process.cwd(), 'uploads');
+export const UPLOADS_DIR = uploadsDir();
 
 /** Safe docs/images/video only - no SVG/HTML/JS (XSS) or executables. */
 const ALLOWED_ATTACHMENT_MIME = new Set([

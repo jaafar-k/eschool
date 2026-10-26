@@ -8,6 +8,8 @@ Monorepo for the eSchool MVP: NestJS API, React admin panel, and Flutter mobile 
 
 **Gaps / plan:** see [docs/GAPS.md](docs/GAPS.md) for open features (living backlog). Ship notes: [CHANGELOG.md](CHANGELOG.md). When closing a gap, update GAPS + CHANGELOG + architecture/design as needed.
 
+**Deploy (Vercel):** see [docs/DEPLOY.md](docs/DEPLOY.md) — API + admin + Flutter **web** (`apps/api`, `apps/admin`, `apps/mobile`). Native stores are separate (§6 in that doc).
+
 ## Structure
 
 ```
