@@ -7,7 +7,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "nest build && node --input-type=module -e \"import fs from 'fs'; fs.mkdirSync('dist/prisma',{recursive:true}); fs.copyFileSync('prisma/bootstrap.db','dist/prisma/bootstrap.db')\"",
+    "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
@@ -22,7 +22,7 @@
     "prisma:migrate": "prisma db update",
     "prisma:emit": "prisma contract emit",
     "seed": "tsx prisma/seed.ts",
-    "bootstrap:db": "node --input-type=module -e \"import fs from 'fs'; fs.copyFileSync('prisma/dev.db','prisma/bootstrap.db'); console.log('Wrote prisma/bootstrap.db')\""
+    "bootstrap:db": "node --input-type=module -e \"import fs from 'fs'; fs.mkdirSync('src/data',{recursive:true}); fs.copyFileSync('prisma/dev.db','prisma/bootstrap.db'); fs.copyFileSync('prisma/dev.db','src/data/bootstrap.db'); console.log('Wrote prisma/bootstrap.db + src/data/bootstrap.db')\""
   },
   "dependencies": {
     "@nestjs/common": "^12.1.2",

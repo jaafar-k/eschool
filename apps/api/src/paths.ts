@@ -25,27 +25,49 @@ export function sqlitePath(): string {
   return path.join(process.cwd(), 'prisma', 'dev.db');
 }
 
+/** Seeded schema+demo DB shipped with the API (must travel with the serverless bundle). */
+const BUNDLED_BOOTSTRAP = fileURLToPath(
+  new URL('./data/bootstrap.db', import.meta.url),
+);
+
 function bootstrapTemplate(): string | undefined {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const candidates = [
-    path.join(here, 'prisma', 'bootstrap.db'), // dist/prisma after nest build
+    BUNDLED_BOOTSTRAP,
+    path.join(here, 'data', 'bootstrap.db'),
+    path.join(process.cwd(), 'src', 'data', 'bootstrap.db'),
     path.join(process.cwd(), 'prisma', 'bootstrap.db'),
-    path.join(process.cwd(), 'dist', 'prisma', 'bootstrap.db'),
+    path.join(process.cwd(), 'dist', 'data', 'bootstrap.db'),
   ];
   return candidates.find((p) => fs.existsSync(p));
 }
 
-/** Ensure upload dirs exist; on Vercel copy bootstrap DB once into /tmp. */
+/** Empty / cold-start DBs are tiny; seeded bootstrap is ~900KB. */
+function dbNeedsBootstrap(dbPath: string): boolean {
+  if (!fs.existsSync(dbPath)) return true;
+  try {
+    return fs.statSync(dbPath).size < 50_000;
+  } catch {
+    return true;
+  }
+}
+
+/** Ensure upload dirs exist; seed /tmp SQLite from bundled bootstrap when missing/empty. */
 export function ensureRuntimePaths(): void {
-  const uploads = uploadsDir();
-  const logos = logosDir();
-  fs.mkdirSync(uploads, { recursive: true });
-  fs.mkdirSync(logos, { recursive: true });
+  fs.mkdirSync(uploadsDir(), { recursive: true });
+  fs.mkdirSync(logosDir(), { recursive: true });
 
   const db = sqlitePath();
   fs.mkdirSync(path.dirname(db), { recursive: true });
-  if (fs.existsSync(db)) return;
+  if (!dbNeedsBootstrap(db)) return;
 
   const template = bootstrapTemplate();
-  if (template) fs.copyFileSync(template, db);
+  if (!template) {
+    console.error(
+      '[eschool] bootstrap.db not found — DB will have no tables. Bundle src/data/bootstrap.db.',
+    );
+    return;
+  }
+  fs.copyFileSync(template, db);
+  console.log(`[eschool] seeded SQLite from ${template} → ${db}`);
 }

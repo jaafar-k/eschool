@@ -20,13 +20,16 @@ Three Vercel projects from the same Git repo:
 - [Vercel](https://vercel.com) account
 - Node 20+ locally (optional, for CLI)
 
-Refresh the demo DB artifact after schema/seed changes (committed as `apps/api/prisma/bootstrap.db`):
+Refresh the demo DB after schema/seed changes (ships as `apps/api/src/data/bootstrap.db` for Vercel):
 
 ```bash
 cd apps/api
-# ensure prisma/dev.db is migrated + seeded
+# ensure prisma/dev.db is migrated + seeded, then:
 npm run bootstrap:db
+git add prisma/bootstrap.db src/data/bootstrap.db && git commit -m "Refresh API bootstrap DB"
 ```
+
+On each cold start the API copies that file into `/tmp` when the runtime DB is missing or empty.
 
 ---
 
