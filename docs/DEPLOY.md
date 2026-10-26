@@ -43,7 +43,7 @@ npm run bootstrap:db
 | `JWT_REFRESH_SECRET` | long random string (≥16 chars) |
 | `JWT_EXPIRES_IN` | `15m` |
 | `JWT_REFRESH_EXPIRES_IN` | `7d` |
-| `CORS_ORIGIN` | comma-separated frontends, e.g. `https://eschool-admin.vercel.app,https://eschool-mobile.vercel.app` (set after those deploys; then redeploy API) |
+| `CORS_ORIGIN` | comma-separated full origins, e.g. `https://eschool-admin-sooty.vercel.app,https://eschool-mobile.vercel.app` (include `https://`; set after those deploys; then redeploy API) |
 | `DATABASE_URL` | `file:/tmp/eschool-data/eschool.db` (optional; default on Vercel) |
 
 5. Deploy. Copy the URL, e.g. `https://eschool-api.vercel.app`.
@@ -61,7 +61,7 @@ Demo logins (from bootstrap seed): `admin@eschool.test` / `Password1`.
 
 | Name | Value |
 |------|--------|
-| `VITE_API_URL` | `https://<your-api-host>/api/v1` |
+| `VITE_API_URL` | `https://eschool-api.vercel.app/api/v1` (must include `https://` or the browser will call your admin host instead) |
 
 5. Deploy. Copy the admin URL.
 
@@ -78,7 +78,7 @@ Vercel has no Flutter runtime — the build script clones the Flutter SDK, then 
 
 | Name | Value |
 |------|--------|
-| `API_BASE` | `https://<your-api-host>/api/v1` |
+| `API_BASE` | `https://eschool-api.vercel.app/api/v1` (must include `https://`; rebuild required after changing) |
 
 5. Deploy. Copy the mobile web URL.
 
@@ -142,9 +142,25 @@ Distribute via Play Console / App Store Connect (or Firebase App Distribution fo
 
 ## 7. Verify
 
-1. Admin URL → sign in with a demo account.
-2. Mobile web URL → same.
-3. If login fails: check `VITE_API_URL` / `API_BASE`, API `CORS_ORIGIN`, and API runtime logs.
+1. Open `https://<api-host>/` — should not show `FUNCTION_INVOCATION_FAILED`.
+2. Admin URL → sign in with a demo account.
+3. Mobile web URL → same.
+4. If the browser shows “Provisional headers” / failed `login`: the API is crashing or CORS is wrong. Open the API project → **Runtime Logs** and fix the stack trace (often missing `JWT_SECRET`, or SQLite native module issues on Vercel).
+5. Confirm `VITE_API_URL` / `API_BASE` use full `https://…/api/v1` URLs.
+
+### Required API env (boot will fail without these)
+
+| Name | Notes |
+|------|--------|
+| `JWT_SECRET` | ≥16 characters |
+| `JWT_REFRESH_SECRET` | ≥16 characters |
+| `CORS_ORIGIN` | `https://admin…,https://mobile…` |
+| `NODE_OPTIONS` | `--experimental-require-module` (Nest 12 + CJS `@nestjs/throttler` on Vercel; also set in `apps/api/vercel.json`) |
+| `DATABASE_URL` | `file:/tmp/eschool-data/eschool.db` (required on Vercel; also defaulted in `apps/api/vercel.json`) |
+
+If Runtime Logs show `ERR_REQUIRE_ESM` from `@nestjs/throttler`, confirm `NODE_OPTIONS` is present and redeploy. Prefer Node **20.19+** on the project (Settings → Node.js Version).
+
+If logs show `Configuration key "DATABASE_URL" does not exist`, set `DATABASE_URL` as above and redeploy (or push the latest API defaults).
 
 ---
 

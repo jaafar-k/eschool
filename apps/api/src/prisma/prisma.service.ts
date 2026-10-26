@@ -4,6 +4,7 @@ import 'temporal-polyfill/global';
 import sqlite from '@prisma/orm-sqlite/runtime';
 import type { Contract } from './contract.d.ts';
 import contractJson from './contract.json' with { type: 'json' };
+import { ensureRuntimePaths, sqlitePath } from '../paths.js';
 
 function createDb(databaseUrl: string) {
   const path = databaseUrl.replace(/^file:/, '');
@@ -22,7 +23,9 @@ export class PrismaService implements OnModuleDestroy {
   readonly client: AppDb;
 
   constructor(config: ConfigService) {
-    this.client = createDb(config.getOrThrow<string>('DATABASE_URL'));
+    ensureRuntimePaths();
+    const fromEnv = config.get<string>('DATABASE_URL')?.trim();
+    this.client = createDb(fromEnv || `file:${sqlitePath()}`);
   }
 
   get orm() {

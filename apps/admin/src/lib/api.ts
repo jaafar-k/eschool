@@ -1,4 +1,12 @@
-const API_BASE = import.meta.env.VITE_API_URL || '/api/v1';
+/** Absolute API origin, or `/api/v1` for local Vite proxy. Bare hosts get https://. */
+function resolveApiBase(raw: string | undefined): string {
+  const v = (raw ?? '').trim();
+  if (!v || v.startsWith('/')) return v || '/api/v1';
+  const withScheme = /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  return withScheme.replace(/\/$/, '');
+}
+
+const API_BASE = resolveApiBase(import.meta.env.VITE_API_URL);
 
 export type User = {
   id: string;
