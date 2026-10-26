@@ -7,7 +7,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "nest build",
+    "build": "nest build && node --input-type=module -e \"import fs from 'fs'; fs.mkdirSync('dist/prisma',{recursive:true}); fs.copyFileSync('prisma/bootstrap.db','dist/prisma/bootstrap.db')\"",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",

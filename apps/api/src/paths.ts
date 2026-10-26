@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { fileURLToPath } from 'url';
 
 /** Writable root: /tmp on Vercel (ephemeral), else cwd or DATA_DIR. */
 export function dataRoot(): string {
@@ -24,6 +25,16 @@ export function sqlitePath(): string {
   return path.join(process.cwd(), 'prisma', 'dev.db');
 }
 
+function bootstrapTemplate(): string | undefined {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.join(here, 'prisma', 'bootstrap.db'), // dist/prisma after nest build
+    path.join(process.cwd(), 'prisma', 'bootstrap.db'),
+    path.join(process.cwd(), 'dist', 'prisma', 'bootstrap.db'),
+  ];
+  return candidates.find((p) => fs.existsSync(p));
+}
+
 /** Ensure upload dirs exist; on Vercel copy bootstrap DB once into /tmp. */
 export function ensureRuntimePaths(): void {
   const uploads = uploadsDir();
@@ -35,8 +46,6 @@ export function ensureRuntimePaths(): void {
   fs.mkdirSync(path.dirname(db), { recursive: true });
   if (fs.existsSync(db)) return;
 
-  const template = path.join(process.cwd(), 'prisma', 'bootstrap.db');
-  if (fs.existsSync(template)) {
-    fs.copyFileSync(template, db);
-  }
+  const template = bootstrapTemplate();
+  if (template) fs.copyFileSync(template, db);
 }
