@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="eSchool">
+  <!-- Full-bleed (platforms apply their own mask) -->
+  <rect width="1024" height="1024" fill="#CCEABC"/>
+  <g fill="#5F8F45">
+    <path d="M512 248c-83-48-227-35-312 19a32 32 0 0 0-24 31v387c0 14 13 24 26 19 99-41 211-38 310 10 3 1.5 7 1.5 10 0 99-48 211-51 310-10 13 5 26-5 26-19V298a32 32 0 0 0-24-31c-85-54-229-67-312-19Z"/>
+    <rect x="496" y="280" width="32" height="420" rx="4" fill="#CCEABC"/>
+    <rect x="248" y="392" width="160" height="28" rx="14" fill="#CCEABC"/>
+    <rect x="248" y="480" width="128" height="28" rx="14" fill="#CCEABC"/>
+    <rect x="248" y="568" width="112" height="28" rx="14" fill="#CCEABC"/>
+    <rect x="616" y="392" width="160" height="28" rx="14" fill="#CCEABC"/>
+    <rect x="648" y="480" width="128" height="28" rx="14" fill="#CCEABC"/>
+    <rect x="664" y="568" width="112" height="28" rx="14" fill="#CCEABC"/>
+  </g>
+  <circle cx="800" cy="224" r="56" fill="#3D8B6E"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="eSchool">
+  <rect width="64" height="64" rx="14" fill="#CCEABC"/>
+  <g fill="#5F8F45">
+    <!-- open book (left + right pages) -->
+    <path d="M32 16c-5.2-3-14.2-2.2-19.5 1.2A2 2 0 0 0 11 19v24.2c0 .9.8 1.5 1.6 1.2 6.2-2.6 13.2-2.4 19.4.6.2.1.4.1.5 0 6.2-3 13.2-3.2 19.4-.6.8.3 1.6-.3 1.6-1.2V19a2 2 0 0 0-1.5-1.8C46.2 13.8 37.2 13 32 16Z"/>
+    <path fill="#CCEABC" d="M31 18.2h2v26.2h-2z"/>
+    <!-- page lines -->
+    <rect x="16" y="25" width="10" height="2" rx="1" fill="#CCEABC"/>
+    <rect x="16" y="31" width="8" height="2" rx="1" fill="#CCEABC"/>
+    <rect x="16" y="37" width="7" height="2" rx="1" fill="#CCEABC"/>
+    <rect x="38" y="25" width="10" height="2" rx="1" fill="#CCEABC"/>
+    <rect x="40" y="31" width="8" height="2" rx="1" fill="#CCEABC"/>
+    <rect x="41" y="37" width="7" height="2" rx="1" fill="#CCEABC"/>
+  </g>
+  <circle cx="50" cy="14" r="3.5" fill="#3D8B6E"/>
+</svg>

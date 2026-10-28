@@ -1,11 +1,11 @@
 {
-    "name": "eschool_mobile",
-    "short_name": "eschool_mobile",
+    "name": "eSchool",
+    "short_name": "eSchool",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#CCEABC",
+    "theme_color": "#5F8F45",
+    "description": "eSchool — school app for students, parents, and teachers",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
