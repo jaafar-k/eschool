@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollText } from 'lucide-react';
 import { api } from '../lib/api';
@@ -6,7 +6,7 @@ import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
 import { RoleBadge } from '../components/RoleBadge';
 import { EmptyState, LoadingState } from '../components/EmptyState';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { toast } from '../lib/toast';
 
 type AuditRow = {
@@ -27,70 +27,40 @@ type AuditRow = {
 
 export function AuditLogsPage() {
   const { t } = useTranslation();
-  const [rows, setRows] = useState<AuditRow[]>([]);
 
-  const [loading, setLoading] = useState(true);
-  const [entityType, setEntityType] = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-
-    try {
-      const params = new URLSearchParams();
-      params.set('take', '150');
-      if (entityType) params.set('entityType', entityType);
-      setRows(await api.auditLogs.list(params.toString()));
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('common.error'));
-      setRows([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [entityType, t]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const searchKeys = useCallback(
-    (r: AuditRow) => [
-      r.action,
-      r.entityType,
-      r.entityId,
-      r.summary,
-      r.actor?.firstName,
-      r.actor?.lastName,
-      r.actor?.email,
-    ],
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+      filter,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const res = await api.auditLogs.list({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+        entityType: filter || undefined,
+      });
+      return { items: res.logs, total: res.total };
+    },
     [],
   );
 
-  const getSortValue = useCallback((r: AuditRow, key: string) => {
-    switch (key) {
-      case 'date':
-        return new Date(r.createdAt).getTime();
-      case 'actor':
-        return r.actor
-          ? `${r.actor.lastName} ${r.actor.firstName}`
-          : '';
-      case 'action':
-        return r.action;
-      case 'entity':
-        return r.entityType;
-      default:
-        return '';
-    }
-  }, []);
-
-  const list = useListQuery({
-    items: rows,
-    searchKeys,
-    getSortValue,
+  const list = useServerListQuery<AuditRow>({
+    load,
     defaultSortKey: 'date',
     defaultSortDir: 'desc',
+    onError: (m) => toast.error(m),
   });
 
-  const filtered = Boolean(list.query.trim() || entityType);
+  const filtered = Boolean(list.query.trim() || list.filter);
   const emptyState =
     list.total === 0 ? (
       <EmptyState
@@ -113,8 +83,8 @@ export function AuditLogsPage() {
         query={list.query}
         onQueryChange={list.setQuery}
         searchPlaceholder={t('audit.search')}
-        filter={entityType}
-        onFilterChange={setEntityType}
+        filter={list.filter}
+        onFilterChange={list.setFilter}
         filterLabel={t('audit.entityType')}
         filterOptions={[
           { value: '', label: t('common.all') },
@@ -129,7 +99,7 @@ export function AuditLogsPage() {
         pageSize={list.pageSize}
       />
 
-      {loading ? (
+      {list.loading ? (
         <LoadingState label={t('common.loading')} />
       ) : (
         <div className="es-table-wrap">

@@ -23,8 +23,12 @@ class CommentsPanel extends StatefulWidget {
 }
 
 class _CommentsPanelState extends State<CommentsPanel> {
+  static const _pageSize = 50;
+
   List<Map<String, dynamic>> items = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   final _ctrl = TextEditingController();
   bool sending = false;
@@ -32,7 +36,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(reset: true);
   }
 
   @override
@@ -41,20 +45,43 @@ class _CommentsPanelState extends State<CommentsPanel> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        items = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      final list = await api.get(
-        '/comments?targetType=${widget.targetType}&targetId=${widget.targetId}',
-      ) as List<dynamic>;
-      items = list.cast<Map<String, dynamic>>();
+      final offset = reset ? 0 : items.length;
+      final data = await api.get(
+        '/comments?targetType=${widget.targetType}&targetId=${widget.targetId}&limit=$_pageSize&offset=$offset',
+      ) as Map<String, dynamic>;
+      final page =
+          (data['comments'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      setState(() {
+        items = reset ? page : [...items, ...page];
+        hasMore = data['hasMore'] == true;
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -69,7 +96,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
         'body': body,
       });
       _ctrl.clear();
-      await _load();
+      await _load(reset: true);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -83,7 +110,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
 
   Future<void> _delete(String id) async {
     await api.delete('/comments/$id');
-    await _load();
+    await _load(reset: true);
   }
 
   @override
@@ -113,7 +140,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
           )
         else if (items.isEmpty)
           EmptyHint(l10n.noComments)
-        else
+        else ...[
           ...items.map((c) {
             final author = c['author'] as Map<String, dynamic>?;
             final name = author != null
@@ -155,6 +182,21 @@ class _CommentsPanelState extends State<CommentsPanel> {
               ),
             );
           }),
+          if (hasMore)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+              child: TextButton(
+                onPressed: loadingMore ? null : () => _load(reset: false),
+                child: loadingMore
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.loadMore),
+              ),
+            ),
+        ],
         if (widget.canComment)
           Padding(
             padding: const EdgeInsets.all(AppSpace.page),

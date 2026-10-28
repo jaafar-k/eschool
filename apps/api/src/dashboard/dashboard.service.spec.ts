@@ -1,11 +1,17 @@
 vi.mock('../prisma/query-helpers.js', () => ({
   classIdsForSchool: vi.fn(async () => ['class-1']),
   classIdsOwnedByTeacher: vi.fn(async () => ['class-1']),
+  countMessagesSinceForSchool: vi.fn(async () => 5),
+  countCommentsSinceForSchool: vi.fn(async () => 2),
 }));
 
 import { Role } from '../prisma/enums.js';
 import { DashboardService } from './dashboard.service.js';
 import { AuthUser } from '../common/decorators.js';
+import {
+  countCommentsSinceForSchool,
+  countMessagesSinceForSchool,
+} from '../prisma/query-helpers.js';
 
 function makeChain(terminals: Record<string, unknown> = {}) {
   const chain: Record<string, unknown> = {};
@@ -85,7 +91,12 @@ describe('DashboardService charts aggregates', () => {
   });
 
   it('aggregates attendance trend via groupBy - not row all()', async () => {
-    const day = new Date(Date.UTC(2026, 9, 1));
+    // Stay inside the 14-day trend window relative to "today"
+    const now = new Date();
+    const day = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const dayKey = day.toISOString().slice(0, 10);
     const attendanceRecord = makeChain({
       all: vi.fn(),
       aggregate: vi.fn().mockResolvedValue([
@@ -121,7 +132,7 @@ describe('DashboardService charts aggregates', () => {
     expect(attendanceRecord.all).not.toHaveBeenCalled();
     expect(attendanceRecord.groupBy).toHaveBeenCalledWith('sessionId', 'status');
     expect(attendanceRecord.aggregate).toHaveBeenCalled();
-    const trendDay = result.attendanceTrend.find((d) => d.date === '2026-10-01');
+    const trendDay = result.attendanceTrend.find((d) => d.date === dayKey);
     expect(trendDay).toMatchObject({
       sessions: 1,
       present: 3,
@@ -151,7 +162,6 @@ describe('DashboardService stats attention', () => {
       orm: {
         User: makeChain({
           aggregate: vi.fn().mockResolvedValue({ n: 40 }),
-          all: vi.fn().mockResolvedValue([{ id: 'u1' }]),
         }),
         ClassRoom: makeChain({
           aggregate: vi.fn().mockResolvedValue({ n: 2 }),
@@ -162,15 +172,6 @@ describe('DashboardService stats attention', () => {
             .fn()
             .mockResolvedValueOnce({ n: 3 })
             .mockResolvedValueOnce({ n: 1 }),
-        }),
-        Conversation: makeChain({
-          all: vi.fn().mockResolvedValue([{ id: 'c1' }]),
-        }),
-        Message: makeChain({
-          aggregate: vi.fn().mockResolvedValue({ n: 5 }),
-        }),
-        Comment: makeChain({
-          aggregate: vi.fn().mockResolvedValue({ n: 2 }),
         }),
       },
     };
@@ -187,5 +188,15 @@ describe('DashboardService stats attention', () => {
     });
     expect(result.students).toBe(40);
     expect(result.classes).toBe(2);
+    expect(countMessagesSinceForSchool).toHaveBeenCalledWith(
+      prisma,
+      'school-a',
+      expect.any(Date),
+    );
+    expect(countCommentsSinceForSchool).toHaveBeenCalledWith(
+      prisma,
+      'school-a',
+      expect.any(Date),
+    );
   });
 });

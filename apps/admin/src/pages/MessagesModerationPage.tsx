@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessagesSquare, Eye, EyeOff, Trash2, BookOpen } from 'lucide-react';
 import { api } from '../lib/api';
@@ -10,7 +10,7 @@ import {
 } from '../components/BlockedWordsPanel';
 import { EmptyState, LoadingState } from '../components/EmptyState';
 import { PhoneList, PhoneRow } from '../components/PhoneList';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { roleLabel } from '../components/RoleBadge';
 import { toast } from '../lib/toast';
 
@@ -51,36 +51,46 @@ function personLabel(p?: {
 
 export function MessagesModerationPage() {
   const { t } = useTranslation();
-  const [rows, setRows] = useState<ModMessage[]>([]);
-
-  const [loading, setLoading] = useState(true);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState('all');
   const [showWords, setShowWords] = useState(false);
   const [catalog, setCatalog] = useState<BlockedCatalog | null>(null);
   const [wordsBusy, setWordsBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+      filter,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const res = await api.messages.moderation({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+        visibility: filter && filter !== 'all' ? filter : undefined,
+      });
+      return { items: res.messages, total: res.total };
+    },
+    [],
+  );
 
-    try {
-      const params = new URLSearchParams();
-      if (visibility && visibility !== 'all') {
-        params.set('visibility', visibility);
-      }
-      params.set('take', '150');
-      setRows(await api.messages.moderation(params.toString()));
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('common.error'));
-      setRows([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [visibility, t]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const list = useServerListQuery<ModMessage>({
+    load,
+    defaultSortKey: 'date',
+    defaultSortDir: 'desc',
+    defaultFilter: 'all',
+    reloadToken,
+    onError: (m) => toast.error(m),
+  });
 
   async function loadCatalog() {
     try {
@@ -115,52 +125,13 @@ export function MessagesModerationPage() {
     }
   }
 
-  const searchKeys = useCallback(
-    (m: ModMessage) => [
-      m.body,
-      m.sender?.firstName,
-      m.sender?.lastName,
-      m.sender?.email,
-      m.peer?.firstName,
-      m.peer?.lastName,
-      m.peer?.email,
-      ...(m.blockedHits ?? []),
-    ],
-    [],
-  );
-
-  const getSortValue = useCallback((m: ModMessage, key: string) => {
-    switch (key) {
-      case 'date':
-        return new Date(m.createdAt).getTime();
-      case 'sender':
-        return m.sender
-          ? `${m.sender.lastName} ${m.sender.firstName}`
-          : '';
-      case 'peer':
-        return m.peer ? `${m.peer.lastName} ${m.peer.firstName}` : '';
-      case 'status':
-        return m.hiddenAt ? 1 : 0;
-      default:
-        return '';
-    }
-  }, []);
-
-  const list = useListQuery({
-    items: rows,
-    searchKeys,
-    getSortValue,
-    defaultSortKey: 'date',
-    defaultSortDir: 'desc',
-  });
-
   const hiddenCount = useMemo(
-    () => rows.filter((r) => r.hiddenAt).length,
-    [rows],
+    () => list.pageItems.filter((r) => r.hiddenAt).length,
+    [list.pageItems],
   );
   const flaggedCount = useMemo(
-    () => rows.filter((r) => r.hasBlockedLanguage).length,
-    [rows],
+    () => list.pageItems.filter((r) => r.hasBlockedLanguage).length,
+    [list.pageItems],
   );
 
   async function onHide(id: string, hidden: boolean) {
@@ -168,7 +139,7 @@ export function MessagesModerationPage() {
 
     try {
       await api.messages.setVisibility(id, hidden);
-      await load();
+      reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('common.error'));
     } finally {
@@ -182,7 +153,7 @@ export function MessagesModerationPage() {
 
     try {
       await api.messages.remove(id);
-      await load();
+      reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('common.error'));
     } finally {
@@ -191,7 +162,7 @@ export function MessagesModerationPage() {
   }
 
   const filtered = Boolean(
-    list.query.trim() || (visibility && visibility !== 'all'),
+    list.query.trim() || (list.filter && list.filter !== 'all'),
   );
   const emptyState =
     list.total === 0 ? (
@@ -224,7 +195,7 @@ export function MessagesModerationPage() {
       />
 
       <p className="es-list-meta">
-        <span>{t('messages.statsTotal', { count: rows.length })}</span>
+        <span>{t('messages.statsTotal', { count: list.total })}</span>
         <span aria-hidden>·</span>
         <span>{t('messages.statsHidden', { count: hiddenCount })}</span>
         <span aria-hidden>·</span>
@@ -246,8 +217,8 @@ export function MessagesModerationPage() {
         query={list.query}
         onQueryChange={list.setQuery}
         searchPlaceholder={t('messages.search')}
-        filter={visibility}
-        onFilterChange={setVisibility}
+        filter={list.filter}
+        onFilterChange={list.setFilter}
         filterLabel={t('messages.visibility')}
         filterOptions={[
           { value: 'all', label: t('messages.visibilityAll') },
@@ -261,7 +232,7 @@ export function MessagesModerationPage() {
         pageSize={list.pageSize}
       />
 
-      {loading ? (
+      {list.loading ? (
         <LoadingState label={t('common.loading')} />
       ) : (
         <>

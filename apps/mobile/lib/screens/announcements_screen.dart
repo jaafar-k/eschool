@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
@@ -16,35 +18,100 @@ class AnnouncementsScreen extends StatefulWidget {
 }
 
 class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
+  static const _pageSize = 50;
+
   List<dynamic> announcements = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   String query = '';
+  Timer? _searchDebounce;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scroll.addListener(_onScroll);
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant AnnouncementsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.childId != widget.childId) _load();
+    if (oldWidget.childId != widget.childId) _load(reset: true);
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
+  void _onScroll() {
+    if (!_scroll.hasClients || loadingMore || !hasMore || loading) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 120) {
+      _load(reset: false);
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() => query = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _load(reset: true);
     });
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        announcements = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      final q = widget.childId != null ? '?childId=${widget.childId}' : '';
-      announcements = await api.get('/announcements$q') as List<dynamic>;
+      final offset = reset ? 0 : announcements.length;
+      final parts = <String>[
+        'limit=$_pageSize',
+        'offset=$offset',
+      ];
+      final q = query.trim();
+      if (q.isNotEmpty) {
+        parts.add('q=${Uri.encodeQueryComponent(q)}');
+      }
+      if (widget.childId != null) {
+        parts.add('childId=${Uri.encodeQueryComponent(widget.childId!)}');
+      }
+      final data = await api.get('/announcements?${parts.join('&')}')
+          as Map<String, dynamic>;
+      final page = data['announcements'] as List<dynamic>? ?? [];
+      if (!mounted) return;
+      setState(() {
+        announcements = reset ? page : [...announcements, ...page];
+        hasMore = data['hasMore'] == true;
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -53,23 +120,17 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final primary = Theme.of(context).colorScheme.primary;
     final listPad = floatingListPadding(context, glassNav: false);
-    final filtered = announcements.where((a) {
-      return matchesSearch(query, [
-        a['title'] as String?,
-        a['body'] as String?,
-      ]);
-    }).toList();
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(l10n.announcements)),
       body: FloatingSearchLayer(
         value: query,
-        onChanged: (v) => setState(() => query = v),
+        onChanged: _onQueryChanged,
         glassNav: false,
         child: RefreshIndicator(
           color: brandFg(primary),
-          onRefresh: _load,
+          onRefresh: () => _load(reset: true),
           child: loading
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -95,7 +156,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         ),
                       ],
                     )
-                  : filtered.isEmpty
+                  : announcements.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: listPad,
@@ -107,11 +168,21 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           ],
                         )
                       : ListView.builder(
+                          controller: _scroll,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: listPad,
-                          itemCount: filtered.length,
+                          itemCount:
+                              announcements.length + (loadingMore ? 1 : 0),
                           itemBuilder: (context, i) {
-                            final a = filtered[i];
+                            if (i >= announcements.length) {
+                              return const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              );
+                            }
+                            final a = announcements[i];
                             final created = a['createdAt'] as String?;
                             return DenseListRow(
                               child: Column(

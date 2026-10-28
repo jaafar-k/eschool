@@ -72,7 +72,8 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       error = null;
     });
     try {
-      final list = await api.get('/classes') as List<dynamic>;
+      final list =
+          await api.getAllPages('/classes', itemsKey: 'classes');
       classes = list.cast<Map<String, dynamic>>();
       classId ??= classes.isNotEmpty ? classes.first['id'] as String : null;
       if (classId != null) await _loadRoster();
@@ -96,9 +97,10 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       students = roster.cast<Map<String, dynamic>>();
 
       final day = _isoDate(date);
-      final sessions = await api.get(
-        '/attendance?classId=${Uri.encodeComponent(cid)}&date=${Uri.encodeComponent(day)}',
-      ) as List<dynamic>;
+      final page = await api.get(
+        '/attendance?classId=${Uri.encodeComponent(cid)}&date=${Uri.encodeComponent(day)}&limit=20&offset=0',
+      ) as Map<String, dynamic>;
+      final sessions = page['sessions'] as List<dynamic>? ?? [];
 
       Map<String, String> existing = {};
       for (final raw in sessions) {

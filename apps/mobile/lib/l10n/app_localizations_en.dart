@@ -516,6 +516,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commentHint => 'Add a comment…';
 
   @override
+  String get loadMore => 'Load more';
+
+  @override
   String get editLesson => 'Edit lesson';
 
   @override

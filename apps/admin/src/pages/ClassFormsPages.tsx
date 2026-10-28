@@ -91,7 +91,7 @@ export function ClassSectionCreatePage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    Promise.all([api.classes.groups(), api.users.list()])
+    Promise.all([api.classes.groupsAll(), api.users.listAll({ role: 'TEACHER' })])
       .then(([g, u]) => {
         setGroups(g);
         setUsers(u);
@@ -99,7 +99,7 @@ export function ClassSectionCreatePage() {
       .catch((e) => toast.error(e.message));
   }, []);
 
-  const teachers = users.filter((u) => u.role === 'TEACHER');
+  const teachers = users;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -206,7 +206,7 @@ export function ClassEnrollPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    Promise.all([api.classes.list(), api.users.list()])
+    Promise.all([api.classes.listAll(), api.users.listAll({ role: 'STUDENT' })])
       .then(([c, u]) => {
         setClasses(c);
         setUsers(u);
@@ -215,7 +215,7 @@ export function ClassEnrollPage() {
       .catch((e) => toast.error(e.message));
   }, [presetClassId]);
 
-  const students = users.filter((u) => u.role === 'STUDENT');
+  const students = users;
   const backTo = presetClassId
     ? `/classes/${presetClassId}/roster`
     : '/classes';
@@ -297,9 +297,13 @@ export function ClassLinkParentPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.users
-      .list()
-      .then(setUsers)
+    Promise.all([
+      api.users.listAll({ role: 'PARENT' }),
+      api.users.listAll({ role: 'STUDENT' }),
+    ])
+      .then(([parentsList, studentsList]) =>
+        setUsers([...parentsList, ...studentsList]),
+      )
       .catch((e) => toast.error(e.message));
   }, []);
 

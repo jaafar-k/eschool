@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { or } from '@prisma/orm-sqlite/orm-client';
 import { AttachmentTargetType, Role } from '../prisma/enums.js';
 import { isAdminRole } from '../common/roles.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -23,6 +24,11 @@ import {
   UpdateCourseDto,
   UpdateLessonDto,
 } from './dto.js';
+
+/** Cap unfinished assignment rows assembled for a student/parent course page. */
+const UNFINISHED_ASSEMBLE_CAP = 200;
+/** Preview tiles per course on the list (detail loads the rest via getOne). */
+const UNFINISHED_PREVIEW_PER_COURSE = 5;
 
 type SiblingCourseRow = { id: string; classId: string; label: string };
 
@@ -73,24 +79,59 @@ export class CoursesService {
       q = q.where((c) => c.classId.in(ids.length ? ids : ['__none__']));
     }
 
-    const courses = await q
+    const search = query.q?.trim();
+    if (search) {
+      const like = `%${search}%`;
+      q = q.where((c) =>
+        or(c.name.like(like), c.description.like(like), c.class.name.like(like)),
+      );
+    }
+
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const offset = Math.max(query.offset ?? 0, 0);
+    const desc = query.dir === 'desc';
+    const sort = query.sort ?? 'name';
+
+    let listQ = q
       .include('teacher', (t) => t.select('id', 'firstName', 'lastName'))
       .include('class', (cl) =>
         cl
           .select('id', 'name', 'sectionCode')
           .include('group', (g) => g.select('id', 'name')),
       )
-      .include('chapterLinks', (cl) => cl.count())
-      .orderBy([(c) => c.name.asc(), (c) => c.class.name.asc()])
-      .all();
+      .include('chapterLinks', (cl) => cl.count());
+
+    if (sort === 'class') {
+      listQ = listQ.orderBy([
+        (c) => (desc ? c.class.name.desc() : c.class.name.asc()),
+        (c) => c.name.asc(),
+      ]);
+    } else {
+      listQ = listQ.orderBy([
+        (c) => (desc ? c.name.desc() : c.name.asc()),
+        (c) => c.class.name.asc(),
+      ]);
+    }
+
+    const [countRow, courses] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
 
     const mapped = courses.map(({ chapterLinks, ...rest }) => ({
       ...rest,
       _count: { chapters: chapterLinks },
     }));
+    const total = countRow.n;
 
     if (actor.role !== Role.STUDENT && actor.role !== Role.PARENT) {
-      return mapped;
+      return {
+        courses: mapped,
+        total,
+        hasMore: offset + mapped.length < total,
+        limit,
+        offset,
+      };
     }
 
     const studentId = await this.resolveStudentId(actor, query.childId);
@@ -102,6 +143,7 @@ export class CoursesService {
         new Date().getUTCDate(),
       ),
     );
+    // Page-scoped only - never dump every upcoming assignment school-wide
     const assignments = classIds.length
       ? await this.prisma.orm.Assignment.where((a) => a.classId.in(classIds))
           .where((a) => a.deletedAt.isNull())
@@ -109,20 +151,23 @@ export class CoursesService {
           .include('completions', (c) =>
             c.where({ studentId: studentId! }).select('done'),
           )
+          .orderBy((a) => a.dueAt.asc())
+          .limit(UNFINISHED_ASSEMBLE_CAP)
           .all()
       : [];
 
-    return mapped.map((c) => {
+    const withUnfinished = mapped.map((c) => {
       const unfinished = assignments.filter(
         (a) =>
           a.classId === c.classId &&
           a.subject === c.name &&
           !(fromIntBool(a.completions[0]?.done) ?? false),
       );
+      const preview = unfinished.slice(0, UNFINISHED_PREVIEW_PER_COURSE);
       return {
         ...c,
         unfinishedCount: unfinished.length,
-        unfinishedAssignments: unfinished.map((a) => ({
+        unfinishedAssignments: preview.map((a) => ({
           id: a.id,
           title: a.title,
           type: a.type,
@@ -132,6 +177,14 @@ export class CoursesService {
         })),
       };
     });
+
+    return {
+      courses: withUnfinished,
+      total,
+      hasMore: offset + withUnfinished.length < total,
+      limit,
+      offset,
+    };
   }
 
   async getOne(id: string, actor: AuthUser, childId?: string) {
@@ -267,6 +320,7 @@ export class CoursesService {
           c.where({ studentId: studentId! }).select('done'),
         )
         .orderBy((a) => a.dueAt.asc())
+        .limit(UNFINISHED_ASSEMBLE_CAP)
         .all();
       const unfinished = assignments
         .filter((a) => !(fromIntBool(a.completions[0]?.done) ?? false))

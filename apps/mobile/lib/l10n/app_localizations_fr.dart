@@ -521,6 +521,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get commentHint => 'Ajouter un commentaire…';
 
   @override
+  String get loadMore => 'Charger plus';
+
+  @override
   String get editLesson => 'Modifier la leçon';
 
   @override

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
@@ -31,35 +33,100 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
+  static const _pageSize = 50;
+
   List<dynamic> courses = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   String query = '';
+  Timer? _searchDebounce;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scroll.addListener(_onScroll);
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant CoursesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.childId != widget.childId) _load();
+    if (oldWidget.childId != widget.childId) _load(reset: true);
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
+  void _onScroll() {
+    if (!_scroll.hasClients || loadingMore || !hasMore || loading) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 120) {
+      _load(reset: false);
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() => query = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _load(reset: true);
     });
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        courses = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      final q = widget.childId != null ? '?childId=${widget.childId}' : '';
-      courses = await api.get('/courses$q') as List<dynamic>;
+      final offset = reset ? 0 : courses.length;
+      final parts = <String>[
+        'limit=$_pageSize',
+        'offset=$offset',
+      ];
+      final q = query.trim();
+      if (q.isNotEmpty) {
+        parts.add('q=${Uri.encodeQueryComponent(q)}');
+      }
+      if (widget.childId != null) {
+        parts.add('childId=${Uri.encodeQueryComponent(widget.childId!)}');
+      }
+      final data =
+          await api.get('/courses?${parts.join('&')}') as Map<String, dynamic>;
+      final page = data['courses'] as List<dynamic>? ?? [];
+      if (!mounted) return;
+      setState(() {
+        courses = reset ? page : [...courses, ...page];
+        hasMore = data['hasMore'] == true;
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -75,31 +142,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
           childId: widget.childId,
           role: widget.role,
           userId: widget.userId,
-          onChanged: _load,
+          onChanged: () => _load(reset: true),
         ),
       ),
     );
-    await _load();
+    await _load(reset: true);
   }
 
   List<Map<String, dynamic>> get _filtered {
-    return courses
-        .where((c) {
-          final teacher = c['teacher'];
-          final teacherName = teacher != null
-              ? '${teacher['firstName']} ${teacher['lastName']}'
-              : '';
-          final cls = c['class'] as Map?;
-          return matchesSearch(query, [
-            c['name'] as String?,
-            teacherName,
-            c['description'] as String?,
-            cls?['name'] as String?,
-            cls?['group']?['name'] as String?,
-          ]);
-        })
-        .cast<Map<String, dynamic>>()
-        .toList();
+    return courses.cast<Map<String, dynamic>>().toList();
   }
 
   /// Class/section label for grouping (e.g. "Grade 5 · 5-A").
@@ -156,11 +207,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
 
     return FloatingSearchLayer(
       value: query,
-      onChanged: (v) => setState(() => query = v),
+      onChanged: _onQueryChanged,
       chromeActive: widget.searchActive,
       child: RefreshIndicator(
         color: brandFg(primary),
-        onRefresh: _load,
+        onRefresh: () => _load(reset: true),
         child: loading
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -198,10 +249,23 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         ],
                       )
                     : ListView.builder(
+                        controller: _scroll,
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: listPad,
-                        itemCount: groups.length,
+                        itemCount: groups.length + (loadingMore ? 1 : 0),
                         itemBuilder: (context, gi) {
+                          if (gi >= groups.length) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 16),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              ),
+                            );
+                          }
                           final group = groups[gi];
                           return HomeSectionCard(
                             title: group.label,

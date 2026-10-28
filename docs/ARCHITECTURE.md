@@ -211,6 +211,7 @@ Protected layout (sidebar + outlet). Login accepts `ADMIN` and `ORG_ADMIN`. Org 
 - **i18n:** `eschool_lang` in localStorage; Arabic sets `dir=rtl`
 - **Dark mode:** `eschool_theme` (`system` \| `light` \| `dark`); `html.dark` class
 - **Branding:** `--brand-primary` / `--brand-secondary` from school; sidebar uses primary
+- **List screens:** server-backed paging via `useServerListQuery` (see **§5 List pagination**). Do not fetch a full school list and page it with `useListQuery` alone.
 
 ---
 
@@ -281,9 +282,87 @@ ARB templates: English (source), Arabic, French. Generated `AppLocalizations`.
 
 `ApiClient` in `api.dart`: stores access/refresh in SharedPreferences; Bearer on requests; base URL from `config.dart`. Successful GET JSON responses are cached in SharedPreferences (LRU, size-capped - no `path_provider` dependency for offline mode). Pages still refresh from the network when opened; if the server is unreachable, the last cached body for that path is returned and a light offline banner is shown. Mutations are not queued offline.
 
+**Lists:** pass `limit` + `offset` (or chat `before` cursor) and honor `hasMore` with load-more / infinite scroll. Do not use `getAllPages` for on-screen lists (see **§5 List pagination**).
+
 ---
 
 ## 5. Cross-cutting
+
+### List pagination (required)
+
+School data grows without a fixed upper bound (users, assignments, grades, courses, sessions, messages, audit, moderation). **Every list that can grow with school size must be paginated end-to-end:** API → admin UI controls → mobile UI controls. Shipping API-only caps, admin-only paging of a dump, or mobile `getAllPages` walks is incomplete and rejected in review.
+
+#### When it applies
+
+| Applies | Does not apply (`OK_SMALL`) |
+|---------|-------------------------------|
+| School-wide or role-wide directories (users, classes/groups, courses, assignments, grades directories, announcements, attendance history, schedule sessions, conversations, audit, moderation feeds) | One class roster, one student’s grade sheet, one course curriculum tree, parent `my-children`, semester catalog, org branch list, blocked-words dictionary |
+| Nested collections returned with a list that can explode (e.g. “upcoming assignments for every course”) | Single-resource detail includes that are inherently tiny (e.g. one enrollment’s class) |
+| Admin CSV **exports** may remain full dumps, but must be explicit export endpoints - never the interactive list API | Form pickers may walk pages via a capped helper (`listAll` with max pages) only after the list API itself is paginated |
+
+Date windows (e.g. schedule ≤62 days) **narrow** scope; they do **not** replace a row `limit` / page.
+
+#### API contract (offset style - default)
+
+Mirror `UsersService.findAll` / `HomeworkService.list`:
+
+1. Query DTO: `limit` (`@Min(1) @Max(100)`, default **50**), `offset` (`@Min(0)`, default **0**), plus optional `q` / filters / `sort` / `dir`.
+2. Apply filters **before** `limit`/`offset`; run a scoped `count` (or equivalent) in parallel with the page query.
+3. Response shape:
+
+```json
+{
+  "items": [],
+  "total": 0,
+  "hasMore": false,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+Use a domain key for the array when clearer (`users`, `assignments`, …) but always include `total`, `hasMore`, `limit`, `offset`.
+
+4. Clamp `limit` in the service (`Math.min(Math.max(limit ?? 50, 1), 100)`), never trust the client alone.
+5. **Forbidden:** unbounded `.all()` on school-scoped collections; a bare `.limit(N)` with **no** `offset`/`hasMore` (silent truncation); returning only the first page and pretending it is the full set.
+
+#### API contract (cursor style - feeds / chat)
+
+For newest-first timelines (e.g. `MessagesService.listMessages`): `limit` + opaque cursor (`before` id/timestamp), fetch `limit + 1`, set `hasMore`, return the page in display order. Same client obligation: load-older control wired to `hasMore`.
+
+#### Admin (`apps/admin`)
+
+| Do | Do not |
+|----|--------|
+| Use `useServerListQuery` + `api.*.list({ limit, offset, q, … })` for every growing list screen | Fetch the whole list (or a hard-capped slice) then page with `useListQuery` only |
+| Show total + prev/next (or equivalent) from server `total` / `hasMore` | Hide that more rows exist when the API capped the result |
+| Keep form pickers on paginated search or a **bounded** `listAll` walker over a paginated API | Call unbounded `classes.list()` / `courses.list()` / `grades.listStudents()` as the list screen source of truth |
+
+Reference screens: `UsersPage`, `HomeworkPage` + `hooks/useServerListQuery.ts`.
+
+#### Mobile (`apps/mobile`)
+
+| Do | Do not |
+|----|--------|
+| Request `limit` (and `offset` or `before`) on every growing list | Call list endpoints with no paging params and hope the API cap is “enough” |
+| Infinite scroll / “load more” driven by `hasMore` (see `chat_screen.dart`, `new_message_screen.dart`) | Use `ApiClient.getAllPages` to populate an on-screen list or calendar (walks up to thousands of rows) |
+| Reset offset when search/filter changes | Append pages without checking `hasMore` |
+
+`getAllPages` is reserved for rare offline/export-style needs with a hard `maxPages` - not default list UX.
+
+#### End-to-end checklist (new or changed lists)
+
+A list feature is done only when **all** of the following are true:
+
+1. **API** - DTO + service page (`limit`/`offset` or cursor) + `total`/`hasMore`; service test covers second page / empty page / clamp.
+2. **Admin** - if admins see the list: `useServerListQuery` (or equivalent) with visible paging controls.
+3. **Mobile** - if mobile sees the list: paged fetch + load-more/infinite scroll honoring `hasMore`.
+4. **Docs** - endpoint group / client notes in this file updated; close or add a line in [`GAPS.md`](GAPS.md) if remediating debt.
+
+Reference implementations: `UsersService.findAll`, `HomeworkService.list`, `MessagesService.listMessages` / `contacts`, admin `UsersPage` / `HomeworkPage`, mobile `chat_screen.dart` / `new_message_screen.dart`.
+
+#### Known debt
+
+School-wide directories and scroll feeds are paginated end-to-end (see [`GAPS.md`](GAPS.md) `X1`). Acceptable leftovers: form-picker `listAll`/`getAllPages`, per-class roster dumps, contacts assemble cap, homework `focus` / course unfinished assemble caps, dashboard chart aggregates. Do not copy hard-cap-without-`hasMore` or on-screen `getAllPages` patterns.
 
 ### Auth roles matrix (who uses what)
 
@@ -340,6 +419,7 @@ Authorization, tenant scoping, auth hardening, uploads, and HTTP defaults are de
 | `isAdminRole` | Shared ADMIN / ORG_ADMIN check (`common/roles.ts`) |
 | Helmet + tight CORS | Security headers and allowlisted origins in non-local deploys (§8) |
 | ConfigModule | Env-based secrets and JWT TTL; fail closed without `JWT_SECRET` |
+| Paginated list DTOs | `limit`/`offset` (or cursor) + `total`/`hasMore` on growing collections (§5) |
 
 ### Admin
 
@@ -351,6 +431,7 @@ Authorization, tenant scoping, auth hardening, uploads, and HTTP defaults are de
 | i18next | JSON locales + RTL |
 | Vite `/api` proxy | Same-origin API in dev without CORS friction |
 | localStorage tokens | Current admin session storage - XSS-sensitive; API remains source of truth (§8) |
+| `useServerListQuery` | Server `limit`/`offset`/`total` list screens (Users, Homework) - required for growing lists (§5) |
 
 ### Mobile
 
@@ -364,6 +445,7 @@ Authorization, tenant scoping, auth hardening, uploads, and HTTP defaults are de
 | PageView + floating glass nav | Swipeable tabs with keep-alive |
 | More tab (avatar) | Secondary navigation without crowding tabs |
 | ChangeNotifier controllers | Locale / theme / branding / font / avatar without heavy state libs |
+| Paged list / chat fetches | `limit` + `offset`/`before` + `hasMore` load-more (contacts, chat) - required for growing lists (§5) |
 
 ### Shared package
 
@@ -433,7 +515,7 @@ Standing rules for API and clients. Prefer short, enforceable checks in services
 |------|--------|
 | **Actor school is authoritative** | Persist and filter with `actor.schoolId` from `@CurrentUser()` / JWT-validated user. **Must not** trust client-supplied `schoolId` to choose another tenant. |
 | **Reject foreign `schoolId` on writes** | On admin create/update (e.g. users), if a DTO carries `schoolId` and it differs from `actor.schoolId`, reject (`ForbiddenException`). Always write `actor.schoolId`. |
-| **List endpoints stay scoped** | Admin school/branch listing must be limited to the actor’s school or (for `ORG_ADMIN`) schools in `actor`’s organization - never unscoped `findMany` across the DB. See `SchoolsService.listBranches`. |
+| **List endpoints stay scoped** | Admin school/branch listing must be limited to the actor’s school or (for `ORG_ADMIN`) schools in `actor`’s organization - never unscoped `findMany` across the DB. See `SchoolsService.listBranches`. Growing lists must also be **paginated** (§5 List pagination) - tenant scope alone is not enough. |
 | **ORG_ADMIN stays org-scoped** | Branch create/switch must verify the target school’s `organizationId` matches the actor’s. Active campus is still `User.schoolId`; data queries remain school-scoped after switch. |
 
 ### Query filters must not override viewer scope (IDOR)
@@ -478,9 +560,9 @@ List/detail filters such as `classId`, `classGroupId`, `courseId`, or `childId` 
 
 | Rule | Detail |
 |------|--------|
-| **CORS** | Local may use reflective origins for Flutter/web demos. **Deployed API must allowlist** known admin/mobile origins - avoid `origin: true` + `credentials: true` as a production default (`main.ts`). |
+| **CORS** | Local may use reflective origins for Flutter/web demos. **Deployed API refuses to boot** without `CORS_ORIGIN` allowlist (`requireCorsOriginsForDeploy` in `main.ts`) - never ship `origin: true` + `credentials: true` in prod. |
 | **Security headers** | API (and any static admin host) **should** use Helmet (or equivalent): CSP, `X-Content-Type-Options`, HSTS where TLS is terminated, etc. |
-| **Token storage** | Admin `localStorage` / mobile `SharedPreferences` hold bearer tokens - any XSS steals the session. Prefer httpOnly cookie migration carefully (then CORS must stay strict); until then, treat XSS prevention and CSP as session security. |
+| **Token storage** | Admin access token in `localStorage`; refresh in httpOnly cookie (Origin checked via `CORS_ORIGIN`). Mobile uses body refresh tokens in `SharedPreferences`. XSS can still steal the access token — keep CORS strict and prefer short access TTL. |
 | **User-controlled URLs** | Fields like `logoUrl` **must** allowlist schemes (`https:` / same-origin `/…`); reject arbitrary schemes. |
 
 ### Local / demo hygiene
@@ -497,6 +579,7 @@ List/detail filters such as `classId`, `classGroupId`, `courseId`, or `childId` 
 4. For teachers, require `teacherOwnsClassOrCourse` on class-bound writes.
 5. For multi-id payloads, validate each id against enrollment/ownership.
 6. Add focused service tests for foreign school / foreign class rejection (same style as H1–H6 specs).
+7. If the endpoint returns a **growing collection**: paginate per **§5 List pagination** (API `limit`/`offset` or cursor + `hasMore`/`total`, admin `useServerListQuery`, mobile load-more). No unbounded `.all()`, no silent hard cap, no client-only paging of a full dump.
 
 ---
 

@@ -287,15 +287,23 @@ export class ScheduleService {
       );
     }
 
-    const sessions = await chain
+    const limit = Math.min(Math.max(query.limit ?? 500, 1), 500);
+    const offset = Math.max(query.offset ?? 0, 0);
+
+    const listQ = chain
       .include('class', (c) =>
         c
           .select('id', 'name', 'sectionCode')
           .include('group', (g) => g.select('id', 'name')),
       )
       .include('course', (course) => course.select('id', 'name'))
-      .orderBy((s) => s.startsAt.asc())
-      .all();
+      .orderBy((s) => s.startsAt.asc());
+
+    const [countRow, sessions] = await Promise.all([
+      chain.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
 
     const byDay: Record<string, typeof sessions> = {};
     for (const s of sessions) {
@@ -309,6 +317,10 @@ export class ScheduleService {
       from: start.toISOString(),
       to: end.toISOString(),
       sessions,
+      total,
+      hasMore: offset + sessions.length < total,
+      limit,
+      offset,
       days: Object.entries(byDay).map(([date, items]) => ({
         date,
         sessions: items,

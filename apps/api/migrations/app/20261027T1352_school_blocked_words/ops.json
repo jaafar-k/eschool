@@ -1,0 +1,84 @@
+[
+  {
+    "id": "table.SchoolBlockedWord",
+    "label": "Create table SchoolBlockedWord",
+    "summary": "Creates table SchoolBlockedWord with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "table",
+        "name": "SchoolBlockedWord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"SchoolBlockedWord\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "SchoolBlockedWord"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"SchoolBlockedWord\"",
+        "sql": "CREATE TABLE \"SchoolBlockedWord\" (\n  \"action\" TEXT NOT NULL,\n  \"createdAt\" TEXT NOT NULL DEFAULT (datetime('now')),\n  \"id\" TEXT NOT NULL,\n  \"lang\" TEXT NOT NULL,\n  \"schoolId\" TEXT NOT NULL,\n  \"word\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"schoolId\", \"lang\", \"word\"),\n  FOREIGN KEY (\"schoolId\") REFERENCES \"School\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"SchoolBlockedWord\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "table",
+          "SchoolBlockedWord"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.SchoolBlockedWord.SchoolBlockedWord_schoolId_idx_82b454d7",
+    "label": "Create index SchoolBlockedWord_schoolId_idx_82b454d7 on SchoolBlockedWord",
+    "summary": "Creates index SchoolBlockedWord_schoolId_idx_82b454d7 on SchoolBlockedWord",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "SchoolBlockedWord_schoolId_idx_82b454d7",
+        "table": "SchoolBlockedWord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"SchoolBlockedWord_schoolId_idx_82b454d7\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "SchoolBlockedWord_schoolId_idx_82b454d7"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"SchoolBlockedWord_schoolId_idx_82b454d7\"",
+        "sql": "CREATE INDEX \"SchoolBlockedWord_schoolId_idx_82b454d7\" ON \"SchoolBlockedWord\" (\"schoolId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"SchoolBlockedWord_schoolId_idx_82b454d7\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "SchoolBlockedWord_schoolId_idx_82b454d7"
+        ]
+      }
+    ]
+  }
+]

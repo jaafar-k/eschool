@@ -30,6 +30,13 @@ class ApiClient {
   final Duration getTimeout;
 
   String? accessToken;
+  String? _refreshToken;
+
+  bool get hasRefreshToken =>
+      _refreshToken != null && _refreshToken!.isNotEmpty;
+
+  /// Single-flight so concurrent 401s share one /auth/refresh.
+  Future<bool>? _refreshInFlight;
 
   /// True while the last successful GET came from disk because the network
   /// was unreachable. Screens can listen and show a light offline banner.
@@ -41,6 +48,7 @@ class ApiClient {
   Future<void> loadToken() async {
     final prefs = await SharedPreferences.getInstance();
     accessToken = prefs.getString('accessToken');
+    _refreshToken = prefs.getString('refreshToken');
   }
 
   Future<void> saveTokens(String access, String refresh) async {
@@ -48,18 +56,43 @@ class ApiClient {
     await prefs.setString('accessToken', access);
     await prefs.setString('refreshToken', refresh);
     accessToken = access;
+    _refreshToken = refresh;
   }
 
   Future<void> clearTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('accessToken');
-    await prefs.remove('refreshToken');
+    // Drop in-memory first so callers see logged-out even if prefs I/O fails.
     accessToken = null;
+    _refreshToken = null;
     usingOfflineData.value = false;
     lastGetFromCache = false;
     try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('accessToken');
+      await prefs.remove('refreshToken');
+    } catch (_) {}
+    try {
       await cache.clear();
     } catch (_) {}
+  }
+
+  /// Revoke the server refresh session, then clear local tokens.
+  /// Network failures still clear locally so the user can leave the app.
+  Future<void> logout() async {
+    final refresh = _refreshToken;
+    if (refresh != null && refresh.isNotEmpty) {
+      try {
+        await _http
+            .post(
+              Uri.parse('$kApiBaseUrl/auth/logout'),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({'refreshToken': refresh}),
+            )
+            .timeout(getTimeout);
+      } catch (_) {
+        // Best-effort revoke; local clear still runs below.
+      }
+    }
+    await clearTokens();
   }
 
   Map<String, String> get _headers => {
@@ -70,6 +103,79 @@ class ApiClient {
   Map<String, String> get _authOnlyHeaders => {
         if (accessToken != null) 'Authorization': 'Bearer $accessToken',
       };
+
+  /// Rotate access (+ refresh) via stored refresh token. Returns false if
+  /// refresh is missing/invalid (session cleared) or the refresh call failed.
+  Future<bool> _tryRefresh() async {
+    if (_refreshInFlight != null) return _refreshInFlight!;
+    final pending = () async {
+      final refresh = _refreshToken;
+      if (refresh == null || refresh.isEmpty) {
+        await clearTokens();
+        return false;
+      }
+      http.Response res;
+      try {
+        res = await _http
+            .post(
+              Uri.parse('$kApiBaseUrl/auth/refresh'),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({'refreshToken': refresh}),
+            )
+            .timeout(getTimeout);
+      } catch (_) {
+        // Network blip: keep tokens so a later retry (or offline GET) can succeed.
+        return false;
+      }
+      if (res.statusCode >= 400) {
+        await clearTokens();
+        return false;
+      }
+      try {
+        final body = jsonDecode(res.body);
+        if (body is! Map ||
+            body['accessToken'] is! String ||
+            body['refreshToken'] is! String) {
+          await clearTokens();
+          return false;
+        }
+        await saveTokens(
+          body['accessToken'] as String,
+          body['refreshToken'] as String,
+        );
+        return true;
+      } catch (_) {
+        await clearTokens();
+        return false;
+      }
+    }();
+    _refreshInFlight = pending;
+    try {
+      return await pending;
+    } finally {
+      if (identical(_refreshInFlight, pending)) {
+        _refreshInFlight = null;
+      }
+    }
+  }
+
+  /// Run [send]; on 401 refresh once and retry with the new access token.
+  Future<http.Response> _sendAuthed(
+    Future<http.Response> Function() send, {
+    bool allowRefresh = true,
+  }) async {
+    final res = await send();
+    if (res.statusCode == 401 && allowRefresh) {
+      if (await _tryRefresh()) {
+        return _sendAuthed(send, allowRefresh: false);
+      }
+      // Refresh left tokens intact ⇒ network blip; let GET fall back to cache.
+      if (hasRefreshToken) {
+        throw const SocketException('Token refresh unreachable');
+      }
+    }
+    return res;
+  }
 
   /// Auth headers for media widgets (Image.network / VideoPlayer).
   Map<String, String> get mediaHeaders =>
@@ -154,12 +260,14 @@ class ApiClient {
   Future<dynamic> get(String path) async {
     lastGetFromCache = false;
     try {
-      final res = await _http
-          .get(
-            Uri.parse('$kApiBaseUrl$path'),
-            headers: _headers,
-          )
-          .timeout(getTimeout);
+      final res = await _sendAuthed(
+        () => _http
+            .get(
+              Uri.parse('$kApiBaseUrl$path'),
+              headers: _headers,
+            )
+            .timeout(getTimeout),
+      );
       if (res.statusCode >= 400) {
         final decoded = res.body.isEmpty ? null : jsonDecode(res.body);
         throw ApiException(
@@ -185,15 +293,42 @@ class ApiClient {
     }
   }
 
+  /// Walk offset pages for paginated list endpoints (bounded).
+  Future<List<dynamic>> getAllPages(
+    String path, {
+    required String itemsKey,
+    int pageSize = 100,
+    int maxPages = 50,
+  }) async {
+    final all = <dynamic>[];
+    var offset = 0;
+    final sep = path.contains('?') ? '&' : '?';
+    for (var i = 0; i < maxPages; i++) {
+      final pagePath = '$path${sep}limit=$pageSize&offset=$offset';
+      final data = await get(pagePath);
+      if (data is List) return data;
+      if (data is! Map) {
+        throw ApiException('Unexpected list response');
+      }
+      final items = data[itemsKey] as List<dynamic>? ?? const [];
+      all.addAll(items);
+      if (data['hasMore'] != true) break;
+      offset += pageSize;
+    }
+    return all;
+  }
+
   Future<dynamic> post(String path, Map<String, dynamic> data) async {
     try {
-      final res = await _http
-          .post(
-            Uri.parse('$kApiBaseUrl$path'),
-            headers: _headers,
-            body: jsonEncode(data),
-          )
-          .timeout(getTimeout);
+      final res = await _sendAuthed(
+        () => _http
+            .post(
+              Uri.parse('$kApiBaseUrl$path'),
+              headers: _headers,
+              body: jsonEncode(data),
+            )
+            .timeout(getTimeout),
+      );
       final body = jsonDecode(res.body);
       if (res.statusCode >= 400) {
         throw ApiException(
@@ -214,13 +349,15 @@ class ApiClient {
 
   Future<dynamic> patch(String path, Map<String, dynamic> data) async {
     try {
-      final res = await _http
-          .patch(
-            Uri.parse('$kApiBaseUrl$path'),
-            headers: _headers,
-            body: jsonEncode(data),
-          )
-          .timeout(getTimeout);
+      final res = await _sendAuthed(
+        () => _http
+            .patch(
+              Uri.parse('$kApiBaseUrl$path'),
+              headers: _headers,
+              body: jsonEncode(data),
+            )
+            .timeout(getTimeout),
+      );
       final body = jsonDecode(res.body);
       if (res.statusCode >= 400) {
         throw ApiException(
@@ -241,12 +378,14 @@ class ApiClient {
 
   Future<dynamic> delete(String path) async {
     try {
-      final res = await _http
-          .delete(
-            Uri.parse('$kApiBaseUrl$path'),
-            headers: _headers,
-          )
-          .timeout(getTimeout);
+      final res = await _sendAuthed(
+        () => _http
+            .delete(
+              Uri.parse('$kApiBaseUrl$path'),
+              headers: _headers,
+            )
+            .timeout(getTimeout),
+      );
       if (res.statusCode >= 400) {
         final body = res.body.isEmpty ? null : jsonDecode(res.body);
         throw ApiException(
@@ -274,13 +413,18 @@ class ApiClient {
     Map<String, String> fields = const {},
   }) async {
     try {
-      final req = http.MultipartRequest('POST', Uri.parse('$kApiBaseUrl$path'));
-      req.headers.addAll(_authOnlyHeaders);
-      fields.forEach((k, v) => req.fields[k] = v);
-      req.files.add(await http.MultipartFile.fromPath('file', filePath,
-          filename: filename));
-      final streamed = await _http.send(req).timeout(getTimeout);
-      final res = await http.Response.fromStream(streamed);
+      Future<http.Response> send() async {
+        final req =
+            http.MultipartRequest('POST', Uri.parse('$kApiBaseUrl$path'));
+        req.headers.addAll(_authOnlyHeaders);
+        fields.forEach((k, v) => req.fields[k] = v);
+        req.files.add(await http.MultipartFile.fromPath('file', filePath,
+            filename: filename));
+        final streamed = await _http.send(req).timeout(getTimeout);
+        return http.Response.fromStream(streamed);
+      }
+
+      final res = await _sendAuthed(send);
       final body = jsonDecode(res.body);
       if (res.statusCode >= 400) {
         throw ApiException(
@@ -307,12 +451,14 @@ class ApiClient {
 
   Future<Uint8List> downloadBytes(String path) async {
     try {
-      final res = await _http
-          .get(
-            Uri.parse('$kApiBaseUrl$path'),
-            headers: _authOnlyHeaders,
-          )
-          .timeout(getTimeout);
+      final res = await _sendAuthed(
+        () => _http
+            .get(
+              Uri.parse('$kApiBaseUrl$path'),
+              headers: _authOnlyHeaders,
+            )
+            .timeout(getTimeout),
+      );
       if (res.statusCode >= 400) {
         try {
           final body = jsonDecode(res.body);

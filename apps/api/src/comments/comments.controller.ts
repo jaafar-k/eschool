@@ -65,7 +65,10 @@ export class CommentsController {
 
   @Get()
   list(@Query() query: ListCommentsDto, @CurrentUser() user: AuthUser) {
-    return this.comments.list(query.targetType, query.targetId, user);
+    return this.comments.list(query.targetType, query.targetId, user, {
+      limit: query.limit,
+      offset: query.offset,
+    });
   }
 
   @Post()

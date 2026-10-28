@@ -82,7 +82,8 @@ class _BootScreenState extends State<BootScreen> {
   Future<void> _boot() async {
     await api.loadToken();
     if (!mounted) return;
-    if (api.accessToken == null) {
+    // Access may be expired; refresh token alone can restore via /auth/refresh.
+    if (api.accessToken == null && !api.hasRefreshToken) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
       );

@@ -163,10 +163,11 @@ describe('CoursesService list/getOne scoping', () => {
 
   it('lists only courses on enrolled classes for students', async () => {
     const courseAll = vi.fn().mockResolvedValue([]);
+    const courseAggregate = vi.fn().mockResolvedValue({ n: 0 });
     const assignmentAll = vi.fn().mockResolvedValue([]);
     const prisma = {
       orm: {
-        Course: ormModel({ all: courseAll }),
+        Course: ormModel({ all: courseAll, aggregate: courseAggregate }),
         Assignment: ormModel({ all: assignmentAll }),
       },
     };
@@ -187,9 +188,10 @@ describe('CoursesService list/getOne scoping', () => {
       chapterLinks: 0,
     };
     const courseAll = vi.fn().mockResolvedValue([mine]);
+    const courseAggregate = vi.fn().mockResolvedValue({ n: 1 });
     const prisma = {
       orm: {
-        Course: ormModel({ all: courseAll }),
+        Course: ormModel({ all: courseAll, aggregate: courseAggregate }),
       },
     };
     const service = new CoursesService(prisma as never);
@@ -199,15 +201,21 @@ describe('CoursesService list/getOne scoping', () => {
     // Must not expand to every course in sections the teacher touches.
     expect(classIdsOwnedByTeacher).not.toHaveBeenCalled();
     expect(courseAll).toHaveBeenCalled();
-    expect(result).toEqual([
-      {
-        id: 'course-math',
-        name: 'Math',
-        teacherId: 'teacher-1',
-        classId: 'class-1',
-        _count: { chapters: 0 },
-      },
-    ]);
+    expect(result).toEqual({
+      courses: [
+        {
+          id: 'course-math',
+          name: 'Math',
+          teacherId: 'teacher-1',
+          classId: 'class-1',
+          _count: { chapters: 0 },
+        },
+      ],
+      total: 1,
+      hasMore: false,
+      limit: 50,
+      offset: 0,
+    });
   });
 
   it('requires childId for parents listing courses', async () => {

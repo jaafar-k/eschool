@@ -1,4 +1,13 @@
-import { IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { AttachmentTargetType } from '../prisma/enums.js';
 
 export class ListAttachmentsDto {
@@ -8,6 +17,19 @@ export class ListAttachmentsDto {
   @IsString()
   @MinLength(1)
   targetId!: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 export class UploadAttachmentDto {

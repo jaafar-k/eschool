@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, type User } from './lib/api';
+import { api, clearLegacyTokenStorage, type User } from './lib/api';
 
 type AuthState = {
   user: User | null;
@@ -25,34 +25,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('accessToken');
-    if (!token) {
-      setLoading(false);
-      return;
-    }
+    const onExpired = () => setUser(null);
+    window.addEventListener('eschool:auth-expired', onExpired);
+    return () => window.removeEventListener('eschool:auth-expired', onExpired);
+  }, []);
+
+  useEffect(() => {
+    clearLegacyTokenStorage();
     api
-      .me()
+      .restoreSession()
       .then(setUser)
-      .catch(() => {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-      })
+      .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.login(email, password);
     if (res.user.role !== 'ADMIN' && res.user.role !== 'ORG_ADMIN') {
+      await api.logout();
       throw new Error('Admin access only');
     }
-    localStorage.setItem('accessToken', res.accessToken);
-    localStorage.setItem('refreshToken', res.refreshToken);
     setUser(res.user);
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
+    void api.logout();
     setUser(null);
   }, []);
 

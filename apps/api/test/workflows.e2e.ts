@@ -105,6 +105,99 @@ describe('Core school workflows (e2e)', () => {
       assert.equal(body.schoolId, fx.schoolId);
       assert.equal(body.passwordHash, undefined);
     });
+
+    it('rotates refresh tokens and rejects reuse of the old one', async () => {
+      const loginRes = await api(server.baseUrl, 'POST', '/api/v1/auth/login', {
+        body: { email: fx.student.email, password: fx.student.password },
+      });
+      // Nest default for @Post is 201
+      assert.ok(loginRes.status === 200 || loginRes.status === 201);
+      const loginBody = loginRes.body as {
+        accessToken: string;
+        refreshToken: string;
+      };
+      assert.ok(loginBody.accessToken);
+      assert.ok(loginBody.refreshToken);
+
+      const refreshRes = await api(
+        server.baseUrl,
+        'POST',
+        '/api/v1/auth/refresh',
+        { body: { refreshToken: loginBody.refreshToken } },
+      );
+      assert.ok(refreshRes.status === 200 || refreshRes.status === 201);
+      const rotated = refreshRes.body as {
+        accessToken: string;
+        refreshToken: string;
+        user: { id: string };
+      };
+      assert.ok(rotated.accessToken);
+      assert.ok(rotated.refreshToken);
+      assert.notEqual(rotated.refreshToken, loginBody.refreshToken);
+      assert.equal(rotated.user.id, fx.student.id);
+
+      const reuse = await api(server.baseUrl, 'POST', '/api/v1/auth/refresh', {
+        body: { refreshToken: loginBody.refreshToken },
+      });
+      assert.equal(reuse.status, 401);
+
+      const me = await api(server.baseUrl, 'GET', '/api/v1/auth/me', {
+        token: rotated.accessToken,
+      });
+      assert.equal(me.status, 200);
+      assert.equal((me.body as { id: string }).id, fx.student.id);
+    });
+
+    it('revokes a body refresh token on logout so reuse fails', async () => {
+      const loginRes = await api(server.baseUrl, 'POST', '/api/v1/auth/login', {
+        body: { email: fx.student.email, password: fx.student.password },
+      });
+      assert.ok(loginRes.status === 200 || loginRes.status === 201);
+      const loginBody = loginRes.body as {
+        accessToken: string;
+        refreshToken: string;
+      };
+      assert.ok(loginBody.refreshToken);
+
+      const logoutRes = await api(
+        server.baseUrl,
+        'POST',
+        '/api/v1/auth/logout',
+        { body: { refreshToken: loginBody.refreshToken } },
+      );
+      assert.ok(logoutRes.status === 200 || logoutRes.status === 201);
+      assert.equal((logoutRes.body as { ok: boolean }).ok, true);
+
+      const reuse = await api(server.baseUrl, 'POST', '/api/v1/auth/refresh', {
+        body: { refreshToken: loginBody.refreshToken },
+      });
+      assert.equal(reuse.status, 401);
+    });
+
+    it('revokes refresh tokens when an admin resets the password', async () => {
+      const loginRes = await api(server.baseUrl, 'POST', '/api/v1/auth/login', {
+        body: { email: fx.student.email, password: fx.student.password },
+      });
+      assert.ok(loginRes.status === 200 || loginRes.status === 201);
+      const loginBody = loginRes.body as { refreshToken: string };
+      assert.ok(loginBody.refreshToken);
+
+      const reset = await api(
+        server.baseUrl,
+        'PATCH',
+        `/api/v1/users/${fx.student.id}`,
+        {
+          token: adminToken,
+          body: { password: 'Password1' },
+        },
+      );
+      assert.ok(reset.status === 200 || reset.status === 201);
+
+      const reuse = await api(server.baseUrl, 'POST', '/api/v1/auth/refresh', {
+        body: { refreshToken: loginBody.refreshToken },
+      });
+      assert.equal(reuse.status, 401);
+    });
   });
 
   describe('admin timetable', () => {
@@ -298,9 +391,11 @@ describe('Core school workflows (e2e)', () => {
       });
       assert.equal(list.status, 200);
       assert.ok(
-        (list.body as { id: string; done: boolean }[]).some(
-          (a) => a.id === assignmentId && a.done === false,
-        ),
+        (
+          list.body as {
+            assignments: { id: string; done: boolean }[];
+          }
+        ).assignments.some((a) => a.id === assignmentId && a.done === false),
       );
 
       const submit = await api(
@@ -408,9 +503,9 @@ describe('Core school workflows (e2e)', () => {
       });
       assert.equal(list.status, 200);
       assert.ok(
-        (list.body as { id: string; score: number }[]).some(
-          (g) => g.id === c.id && g.score === 88,
-        ),
+        (
+          list.body as { grades: { id: string; score: number }[] }
+        ).grades.some((g) => g.id === c.id && g.score === 88),
       );
     });
 
@@ -672,7 +767,11 @@ describe('Core school workflows (e2e)', () => {
         query: { childId: fx.student.id },
       });
       assert.equal(list.status, 200);
-      assert.ok(Array.isArray(list.body));
+      assert.ok(
+        Array.isArray(
+          (list.body as { assignments: unknown[] }).assignments,
+        ),
+      );
 
       const grades = await api(server.baseUrl, 'GET', '/api/v1/grades', {
         token: parentToken,
@@ -692,7 +791,8 @@ describe('Core school workflows (e2e)', () => {
         token: teacherToken,
       });
       assert.equal(courses.status, 200);
-      const courseId = (courses.body as { id: string }[])[0]?.id;
+      const courseId = (courses.body as { courses: { id: string }[] }).courses[0]
+        ?.id;
       assert.ok(courseId);
 
       const deniedCourse = await api(
@@ -706,7 +806,9 @@ describe('Core school workflows (e2e)', () => {
       const assignments = await api(server.baseUrl, 'GET', '/api/v1/assignments', {
         token: teacherToken,
       });
-      const assignmentId = (assignments.body as { id: string }[])[0]?.id;
+      const assignmentId = (
+        assignments.body as { assignments: { id: string }[] }
+      ).assignments[0]?.id;
       assert.ok(assignmentId);
 
       const deniedHw = await api(
@@ -722,7 +824,8 @@ describe('Core school workflows (e2e)', () => {
       const courses = await api(server.baseUrl, 'GET', '/api/v1/courses', {
         token: teacherToken,
       });
-      const courseId = (courses.body as { id: string }[])[0]?.id;
+      const courseId = (courses.body as { courses: { id: string }[] }).courses[0]
+        ?.id;
       assert.ok(courseId);
 
       const denied = await api(
@@ -736,7 +839,9 @@ describe('Core school workflows (e2e)', () => {
       const assignments = await api(server.baseUrl, 'GET', '/api/v1/assignments', {
         token: teacherToken,
       });
-      const assignmentId = (assignments.body as { id: string }[])[0]?.id;
+      const assignmentId = (
+        assignments.body as { assignments: { id: string }[] }
+      ).assignments[0]?.id;
       assert.ok(assignmentId);
 
       const deniedHw = await api(
@@ -779,7 +884,7 @@ describe('Core school workflows (e2e)', () => {
         query: { studentId: fx.outsiderStudent.id },
       });
       assert.equal(res.status, 200);
-      const rows = res.body as { studentId: string }[];
+      const rows = (res.body as { grades: { studentId: string }[] }).grades;
       assert.ok(rows.every((g) => g.studentId === fx.student.id));
     });
   });

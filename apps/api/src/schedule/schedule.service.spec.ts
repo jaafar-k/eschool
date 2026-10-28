@@ -21,12 +21,14 @@ function makeChain(terminals: Record<string, unknown> = {}) {
     'select',
     'orderBy',
     'limit',
+    'offset',
     'groupBy',
   ]) {
     chain[m] = vi.fn(self);
   }
   chain.first = vi.fn().mockResolvedValue(null);
   chain.all = vi.fn().mockResolvedValue([]);
+  chain.aggregate = vi.fn().mockResolvedValue({ n: 0 });
   chain.create = vi.fn().mockResolvedValue({});
   chain.update = vi.fn().mockResolvedValue({});
   chain.updateAndCount = vi.fn().mockResolvedValue(0);

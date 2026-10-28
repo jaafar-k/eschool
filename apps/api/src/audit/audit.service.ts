@@ -39,7 +39,11 @@ export class AuditService {
   }
 
   async list(query: AuditQueryDto, actor: AuthUser) {
-    const take = query.take ?? 100;
+    const limit = Math.min(
+      Math.max(query.limit ?? query.take ?? 50, 1),
+      100,
+    );
+    const offset = Math.max(query.offset ?? 0, 0);
     let q = this.prisma.orm.AuditLog.where({ schoolId: actor.schoolId });
 
     if (query.action) q = q.where({ action: query.action });
@@ -76,12 +80,22 @@ export class AuditService {
       );
     }
 
-    return q
+    const listQ = q
       .include('actor', (a) =>
         a.select('id', 'firstName', 'lastName', 'email', 'role'),
       )
-      .orderBy((r) => r.createdAt.desc())
-      .limit(take)
-      .all();
+      .orderBy((r) => r.createdAt.desc());
+    const [countRow, logs] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
+    return {
+      logs,
+      total,
+      hasMore: offset + logs.length < total,
+      limit,
+      offset,
+    };
   }
 }

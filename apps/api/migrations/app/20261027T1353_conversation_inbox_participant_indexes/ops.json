@@ -1,0 +1,84 @@
+[
+  {
+    "id": "index.Conversation.Conversation_schoolId_participantAId_idx_592526da",
+    "label": "Create index Conversation_schoolId_participantAId_idx_592526da on Conversation",
+    "summary": "Creates index Conversation_schoolId_participantAId_idx_592526da on Conversation",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Conversation_schoolId_participantAId_idx_592526da",
+        "table": "Conversation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Conversation_schoolId_participantAId_idx_592526da\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_schoolId_participantAId_idx_592526da"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Conversation_schoolId_participantAId_idx_592526da\"",
+        "sql": "CREATE INDEX \"Conversation_schoolId_participantAId_idx_592526da\" ON \"Conversation\" (\"schoolId\", \"participantAId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Conversation_schoolId_participantAId_idx_592526da\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_schoolId_participantAId_idx_592526da"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Conversation.Conversation_schoolId_participantBId_idx_6f3de269",
+    "label": "Create index Conversation_schoolId_participantBId_idx_6f3de269 on Conversation",
+    "summary": "Creates index Conversation_schoolId_participantBId_idx_6f3de269 on Conversation",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "schema": "main",
+        "objectType": "index",
+        "name": "Conversation_schoolId_participantBId_idx_6f3de269",
+        "table": "Conversation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Conversation_schoolId_participantBId_idx_6f3de269\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_schoolId_participantBId_idx_6f3de269"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Conversation_schoolId_participantBId_idx_6f3de269\"",
+        "sql": "CREATE INDEX \"Conversation_schoolId_participantBId_idx_6f3de269\" ON \"Conversation\" (\"schoolId\", \"participantBId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Conversation_schoolId_participantBId_idx_6f3de269\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ? AND \"name\" = ?)",
+        "params": [
+          "index",
+          "Conversation_schoolId_participantBId_idx_6f3de269"
+        ]
+      }
+    ]
+  }
+]

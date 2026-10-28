@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import {
   AssignmentType,
   AttachmentTargetType,
@@ -304,10 +304,20 @@ export class HomeworkService {
     const maxAttempts = (assignment.maxRetries ?? 0) + 1;
     const retriesRemaining = Math.max(0, maxAttempts - attemptCount);
 
+    // Hide answer key while retries remain so students cannot probe then perfect.
     const revealCorrect =
       isAdminRole(actor.role) ||
       actor.role === Role.TEACHER ||
-      (!!studentId && done && gradedAt != null);
+      (!!studentId && done && gradedAt != null && retriesRemaining === 0);
+
+    if (!revealCorrect) {
+      quizAnswers = quizAnswers.map(({ questionId, optionId }) => ({
+        questionId,
+        optionId,
+        isCorrect: null,
+        pointsAwarded: null,
+      }));
+    }
 
     const stepIds = assignment.steps.map((s) => s.id);
     const stepAttachments = stepIds.length
@@ -657,6 +667,7 @@ export class HomeworkService {
       },
     );
 
+    const retriesRemaining = Math.max(0, maxAttempts - nextAttempt);
     return {
       completion: {
         ...completion,
@@ -665,8 +676,15 @@ export class HomeworkService {
       score: total,
       maxScore,
       attemptCount: nextAttempt,
-      retriesRemaining: Math.max(0, maxAttempts - nextAttempt),
-      answers: answerRows,
+      retriesRemaining,
+      // Per-answer correctness only after the final attempt (no probe-then-perfect).
+      answers:
+        retriesRemaining > 0
+          ? answerRows.map(({ questionId, optionId }) => ({
+              questionId,
+              optionId,
+            }))
+          : answerRows,
     };
   }
 
@@ -906,6 +924,17 @@ export class HomeworkService {
       );
     }
 
+    const search = query.q?.trim();
+    if (search) {
+      const like = `%${search}%`;
+      q = q.where((a) => or(a.title.like(like), a.subject.like(like)));
+    }
+
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const offset = Math.max(query.offset ?? 0, 0);
+    const desc = query.dir === 'desc';
+    const sort = query.sort ?? 'due';
+
     let listQ = q
       .include('class', (cl) =>
         cl
@@ -923,12 +952,27 @@ export class HomeworkService {
       );
     }
 
-    const assignments = await listQ
-      .orderBy((a) => a.dueAt.asc())
-      .limit(200)
-      .all();
+    if (sort === 'title') {
+      listQ = listQ.orderBy((a) => (desc ? a.title.desc() : a.title.asc()));
+    } else if (sort === 'subject') {
+      listQ = listQ.orderBy((a) =>
+        desc ? a.subject.desc() : a.subject.asc(),
+      );
+    } else if (sort === 'type') {
+      listQ = listQ.orderBy([
+        (a) => (desc ? a.type.desc() : a.type.asc()),
+        (a) => a.dueAt.asc(),
+      ]);
+    } else {
+      listQ = listQ.orderBy((a) => (desc ? a.dueAt.desc() : a.dueAt.asc()));
+    }
 
-    return assignments.map((a) => {
+    const [countRow, rows] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+
+    const assignments = rows.map((a) => {
       const { completions, ...rest } = a as typeof a & {
         completions?: { done: number }[];
       };
@@ -937,6 +981,14 @@ export class HomeworkService {
         done: fromIntBool(completions?.[0]?.done) ?? false,
       };
     });
+    const total = countRow.n;
+    return {
+      assignments,
+      total,
+      hasMore: offset + assignments.length < total,
+      limit,
+      offset,
+    };
   }
 
   async focus(query: FocusQueryDto, actor: AuthUser) {
@@ -993,6 +1045,8 @@ export class HomeworkService {
       return q;
     };
 
+    // Same 200 cap as list() - focus buckets must not dump the school
+    const focusLimit = 200;
     const [tomorrowHw, tomorrowTests, weekHw, weekTests] = await Promise.all([
       withIncludes(
         applyClassFilter(
@@ -1004,6 +1058,7 @@ export class HomeworkService {
           .where((a) => a.dueAt.lt(tomorrow.end)),
       )
         .orderBy((a) => a.dueAt.asc())
+        .limit(focusLimit)
         .all(),
       withIncludes(
         applyClassFilter(
@@ -1013,6 +1068,7 @@ export class HomeworkService {
           .where((a) => a.dueAt.lt(tomorrow.end)),
       )
         .orderBy((a) => a.dueAt.asc())
+        .limit(focusLimit)
         .all(),
       withIncludes(
         applyClassFilter(
@@ -1024,6 +1080,7 @@ export class HomeworkService {
           .where((a) => a.dueAt.lt(week.end)),
       )
         .orderBy((a) => a.dueAt.asc())
+        .limit(focusLimit)
         .all(),
       withIncludes(
         applyClassFilter(
@@ -1033,6 +1090,7 @@ export class HomeworkService {
           .where((a) => a.dueAt.lt(week.end)),
       )
         .orderBy((a) => a.dueAt.asc())
+        .limit(focusLimit)
         .all(),
     ]);
 

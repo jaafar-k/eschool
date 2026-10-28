@@ -60,6 +60,7 @@ Verified present; **not** open work:
 
 | ID | Gap | Status | Notes / target |
 |----|-----|--------|----------------|
+| X1 | **Server-side list pagination (end-to-end)** | DONE | Standard locked in [`ARCHITECTURE.md`](ARCHITECTURE.md) §5. School-wide directories + feeds paginated API↔admin↔mobile. **Acceptable leftovers (not blockers):** `getAllPages`/`listAll` for form pickers only; per-class roster / assignment-students dumps (class-scoped); contacts assemble cap 500; homework `focus` bucket caps; unfinished-assignment assemble cap on course list; dashboard chart ID materialization. |
 | T2 | **Attachments in admin** | PARTIAL | Admin uploads for homework only; no lesson/step/submission attach in admin; no in-app preview (download only). Mobile already covers multi-target + preview. |
 
 *Cross-cutting deletes:* most entities already support delete/deactivate. Remaining delete gaps fold into chapter/lesson delete.
@@ -97,7 +98,7 @@ Verified present; **not** open work:
 
 - **Default = today’s behavior.** `gradingMode` defaults to `NONE` so existing HOMEWORK/TEST stay ungraded done/file homework.
 - **Phase B (shipped):** `MANUAL` mode - student optional `submissionText` + files; teacher/admin `PATCH …/grade` with score/feedback.
-- **Phase A (shipped):** `AUTO` quiz - MC + TRUE_FALSE questions; teacher CRUD; student submit auto-grades; correct answers revealed after submit.
+- **Phase A (shipped):** `AUTO` quiz - MC + TRUE_FALSE questions; teacher CRUD; student submit auto-grades; correct answers revealed only when retries are exhausted (not after every attempt).
 - **Gradebook:** still separate - no auto `GradeEntry` sync yet.
 - **Not required:** question banks, proctoring, forced grading on every assignment.
 
@@ -113,6 +114,7 @@ Verified present; **not** open work:
 
 ## Recently closed
 
+- **2026-10-27 - X1 List pagination (mobile homework):** Homework list/calendar incremental paging + server `q`; grades/messages conversation `q`; attendance/messages/grades search wired; attachments always API-paged.
 - **2026-10-02 - T4 CSV + T5 Audit:** Admin CSV export/import for users, enrollments, grades; `AuditLog` + `/audit` page; write/CSV actions logged school-scoped.
 - **2026-10-02 - A2 Messaging moderation:** Admin `/messages` overview; `Message.hiddenAt`/`hiddenById`; `GET /messages/moderation`, `PATCH …/:id/visibility`, `DELETE …/:id`; shared EN/FR/AR blocklist on send; participants no longer see hidden messages.
 - **2026-10-02 - M7 Phase A Auto quizzes:** MC + TRUE_FALSE questions; `POST …/quiz/submit` auto-score; mobile teacher authoring + student take; student home opens assignment tiles.

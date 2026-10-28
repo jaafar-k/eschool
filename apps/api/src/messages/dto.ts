@@ -35,6 +35,50 @@ export class ListMessagesQueryDto {
   before?: string;
 }
 
+/** Paginated eligible messaging contacts (never unbounded). */
+export class ListContactsQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+
+  /** Case-insensitive name / email filter. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
+/** Paginated conversation inbox. */
+export class ListConversationsQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+
+  /** Case-insensitive peer name / email filter. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
 export class MessageModerationQueryDto {
   /** Search body / sender / peer name / email */
   @IsOptional()
@@ -54,6 +98,20 @@ export class MessageModerationQueryDto {
   @IsString()
   to?: string;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+
+  /** @deprecated Prefer `limit`. */
   @IsOptional()
   @Type(() => Number)
   @IsInt()

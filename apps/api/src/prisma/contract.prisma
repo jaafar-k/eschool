@@ -504,6 +504,9 @@ model Conversation {
 
   @@unique([participantAId, participantBId])
   @@index([schoolId])
+  // Inbox filters schoolId + (participantAId OR participantBId)
+  @@index([schoolId, participantAId])
+  @@index([schoolId, participantBId])
 }
 
 model Message {

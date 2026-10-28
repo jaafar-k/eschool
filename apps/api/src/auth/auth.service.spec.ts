@@ -96,7 +96,7 @@ describe('AuthService login', () => {
 
   it('issues tokens for a valid login', async () => {
     const hash = await bcrypt.hash('Password1', 4);
-    const user = {
+    const userWithHash = {
       id: 'u1',
       email: 'user@example.com',
       passwordHash: hash,
@@ -106,8 +106,13 @@ describe('AuthService login', () => {
       firstName: 'Stu',
       lastName: 'Dent',
     };
+    const { passwordHash: _, ...safeUser } = userWithHash;
     const User = makeChain({
-      first: vi.fn().mockResolvedValue(user),
+      // login needs hash; issueTokens re-fetches without it
+      first: vi
+        .fn()
+        .mockResolvedValueOnce(userWithHash)
+        .mockResolvedValueOnce(safeUser),
     });
     const RefreshToken = makeChain({
       create: vi.fn().mockResolvedValue({}),
@@ -129,6 +134,7 @@ describe('AuthService login', () => {
     expect(result.refreshToken).toEqual(expect.any(String));
     expect(result.refreshToken.length).toBeGreaterThan(32);
     expect(result.user).not.toHaveProperty('passwordHash');
+    expect(User.select).toHaveBeenCalled();
     expect(RefreshToken.create).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'u1' }),
     );
@@ -161,10 +167,9 @@ describe('AuthService refresh', () => {
   });
 
   it('rotates a valid refresh token', async () => {
-    const user = {
+    const safeUser = {
       id: 'u1',
       email: 'user@example.com',
-      passwordHash: 'hash',
       deletedAt: null,
       role: 'STUDENT',
       schoolId: 'school-a',
@@ -172,7 +177,7 @@ describe('AuthService refresh', () => {
       lastName: 'Dent',
     };
     const User = makeChain({
-      first: vi.fn().mockResolvedValue(user),
+      first: vi.fn().mockResolvedValue(safeUser),
     });
     const RefreshToken = makeChain({
       first: vi.fn().mockResolvedValue({
@@ -180,7 +185,7 @@ describe('AuthService refresh', () => {
         token: 'old-token',
         userId: 'u1',
         expiresAt: new Date(Date.now() + 60_000),
-        user,
+        user: { id: 'u1', deletedAt: null },
       }),
       delete: vi.fn().mockResolvedValue({}),
       create: vi.fn().mockResolvedValue({}),
@@ -196,7 +201,22 @@ describe('AuthService refresh', () => {
     const result = await service.refresh('old-token');
 
     expect(RefreshToken.delete).toHaveBeenCalled();
+    expect(RefreshToken.include).toHaveBeenCalledWith('user', expect.any(Function));
+    expect(User.select).toHaveBeenCalled();
     expect(result.accessToken).toBe('access.jwt');
     expect(result.refreshToken).not.toBe('old-token');
+    expect(result.user).not.toHaveProperty('passwordHash');
+  });
+
+  it('revokes a refresh token by value', async () => {
+    const RefreshToken = makeChain({
+      delete: vi.fn().mockResolvedValue({}),
+    });
+    const service = makeService({ orm: { RefreshToken } });
+
+    await service.revokeRefreshToken('body-token');
+
+    expect(RefreshToken.where).toHaveBeenCalledWith({ token: 'body-token' });
+    expect(RefreshToken.delete).toHaveBeenCalled();
   });
 });

@@ -794,8 +794,12 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                           ...opts.map((o) {
                             final selected =
                                 _selectedOptions[q['id'] as String] == o['id'];
-                            final showCorrect = locked && o['isCorrect'] == true;
+                            // isCorrect omitted while retries remain — do not treat null as wrong.
+                            final keyRevealed = o.containsKey('isCorrect');
+                            final showCorrect =
+                                locked && keyRevealed && o['isCorrect'] == true;
                             final showWrong = locked &&
+                                keyRevealed &&
                                 selected &&
                                 o['isCorrect'] != true;
                             final canSelect = isStudentLike && !locked;
@@ -884,7 +888,9 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                               ),
                             );
                           }),
-                          if (locked && ans != null)
+                          if (locked &&
+                              ans != null &&
+                              ans['isCorrect'] != null)
                             Text(
                               ans['isCorrect'] == true
                                   ? l10n.correctAnswer
@@ -994,8 +1000,6 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
               ...steps.asMap().entries.map((e) {
                 final i = e.key;
                 final step = e.value;
-                final atts = ((step['attachments'] as List?) ?? [])
-                    .cast<Map<String, dynamic>>();
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.sm),
                   child: Column(
@@ -1051,13 +1055,12 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                       Padding(
                         padding: const EdgeInsetsDirectional.only(start: 12),
                         child: AttachmentsPanel(
-                          key: ValueKey('step-${step['id']}-${atts.length}'),
+                          key: ValueKey('step-${step['id']}'),
                           targetType: 'STEP',
                           targetId: step['id'] as String,
                           canUpload: widget.canEdit,
                           canDelete: widget.canEdit,
                           compact: true,
-                          initialItems: atts,
                           onUploaded: _load,
                         ),
                       ),

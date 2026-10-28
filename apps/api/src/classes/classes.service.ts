@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and } from '@prisma/orm-sqlite/orm-client';
+import { and, or } from '@prisma/orm-sqlite/orm-client';
 import { Role } from '../prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
@@ -12,11 +12,13 @@ import {
   CreateClassDto,
   CreateClassGroupDto,
   EnrollDto,
+  ListClassesQueryDto,
+  ListClassGroupsQueryDto,
   ParentLinkDto,
   UpdateClassDto,
   UpdateClassGroupDto,
 } from './dto.js';
-import { AuthUser, sanitizeUser } from '../common/decorators.js';
+import { AuthUser, userSafeFields } from '../common/decorators.js';
 import { teacherOwnsClassRoom, assertSchoolTeacher } from '../common/teacher-access.js';
 import { classIdsForSchool } from '../prisma/query-helpers.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -36,33 +38,99 @@ export class ClassesService {
     private audit: AuditService,
   ) {}
 
-  async findAll(actor: AuthUser) {
+  async findAll(query: ListClassesQueryDto, actor: AuthUser) {
     let q = this.prisma.orm.ClassRoom.where({ schoolId: actor.schoolId }).where(
       (r) => r.deletedAt.isNull(),
     );
     if (actor.role === Role.TEACHER) {
       q = q.where(teacherOwnsClassRoom(actor.id));
     }
-    const rows = await q
+    const search = query.q?.trim();
+    if (search) {
+      const like = `%${search}%`;
+      q = q.where((r) =>
+        or(
+          r.name.like(like),
+          r.sectionCode.like(like),
+          r.gradeLevel.like(like),
+          r.group.name.like(like),
+        ),
+      );
+    }
+
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const offset = Math.max(query.offset ?? 0, 0);
+    const desc = query.dir === 'desc';
+    const sort = query.sort ?? 'group';
+
+    let listQ = q
       .include('group', (g) => g.select('id', 'name', 'gradeLevel'))
       .include('teacher', (t) =>
         t.select('id', 'firstName', 'lastName', 'email'),
       )
-      .include('enrollments', (e) => e.count())
-      .orderBy([(r) => r.group.sortOrder.asc(), (r) => r.name.asc()])
-      .all();
-    return rows.map(({ enrollments, ...rest }) => ({
+      .include('enrollments', (e) => e.count());
+
+    if (sort === 'section') {
+      listQ = listQ.orderBy([
+        (r) => (desc ? r.name.desc() : r.name.asc()),
+        (r) => r.group.sortOrder.asc(),
+      ]);
+    } else if (sort === 'grade') {
+      listQ = listQ.orderBy([
+        (r) => (desc ? r.gradeLevel.desc() : r.gradeLevel.asc()),
+        (r) => r.name.asc(),
+      ]);
+    } else {
+      listQ = listQ.orderBy([
+        (r) =>
+          desc ? r.group.sortOrder.desc() : r.group.sortOrder.asc(),
+        (r) => (desc ? r.group.name.desc() : r.group.name.asc()),
+        (r) => r.name.asc(),
+      ]);
+    }
+
+    const [countRow, rows] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+
+    const classes = rows.map(({ enrollments, ...rest }) => ({
       ...rest,
       _count: { enrollments },
     }));
+    const total = countRow.n;
+    return {
+      classes,
+      total,
+      hasMore: offset + classes.length < total,
+      limit,
+      offset,
+    };
   }
 
   /** Main classes with nested sections (teacher-scoped). */
-  async findGroups(actor: AuthUser) {
-    const groups = await this.prisma.orm.ClassGroup.where({
+  async findGroups(query: ListClassGroupsQueryDto, actor: AuthUser) {
+    let q = this.prisma.orm.ClassGroup.where({
       schoolId: actor.schoolId,
-    })
-      .where((g) => g.deletedAt.isNull())
+    }).where((g) => g.deletedAt.isNull());
+
+    if (actor.role === Role.TEACHER) {
+      // Only groups that have at least one owned section (stable under pagination)
+      q = q.where((g) => g.sections.some(teacherOwnsClassRoom(actor.id)));
+    }
+
+    const search = query.q?.trim();
+    if (search) {
+      const like = `%${search}%`;
+      q = q.where((g) =>
+        or(g.name.like(like), g.gradeLevel.like(like)),
+      );
+    }
+
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const offset = Math.max(query.offset ?? 0, 0);
+
+    const listQ = q
       .include('sections', (sec) => {
         let s = sec.where((r) => r.deletedAt.isNull());
         if (actor.role === Role.TEACHER) {
@@ -75,8 +143,12 @@ export class ClassesService {
           .include('enrollments', (e) => e.count())
           .orderBy((r) => r.name.asc());
       })
-      .orderBy([(g) => g.sortOrder.asc(), (g) => g.name.asc()])
-      .all();
+      .orderBy([(g) => g.sortOrder.asc(), (g) => g.name.asc()]);
+
+    const [countRow, groups] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
 
     const mapped = groups.map((g) => ({
       ...g,
@@ -85,11 +157,14 @@ export class ClassesService {
         _count: { enrollments },
       })),
     }));
-
-    if (actor.role === Role.TEACHER) {
-      return mapped.filter((g) => g.sections.length > 0);
-    }
-    return mapped;
+    const total = countRow.n;
+    return {
+      groups: mapped,
+      total,
+      hasMore: offset + mapped.length < total,
+      limit,
+      offset,
+    };
   }
 
   async createGroup(dto: CreateClassGroupDto, actor: AuthUser) {
@@ -691,10 +766,10 @@ export class ClassesService {
     const links = await this.prisma.orm.ParentLink.where({
       parentId: actor.id,
     })
-      .include('child')
+      .include('child', (c) => c.select(...userSafeFields))
       .all();
     return links
       .filter((l) => l.child && !l.child.deletedAt)
-      .map((l) => sanitizeUser(l.child!));
+      .map((l) => l.child!);
   }
 }

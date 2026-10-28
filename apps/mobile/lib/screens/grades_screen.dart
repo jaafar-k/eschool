@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
@@ -16,56 +18,111 @@ class GradesScreen extends StatefulWidget {
 }
 
 class _GradesScreenState extends State<GradesScreen> {
+  static const _pageSize = 50;
+
   List<dynamic> grades = [];
   List<dynamic> semesters = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   String query = '';
+  Timer? _searchDebounce;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scroll.addListener(_onScroll);
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(covariant GradesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.childId != widget.childId) _load();
+    if (oldWidget.childId != widget.childId) _load(reset: true);
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
+  void _onScroll() {
+    if (!_scroll.hasClients || loadingMore || !hasMore || loading) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 120) {
+      _load(reset: false);
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() => query = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _load(reset: true);
     });
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        grades = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      final q = widget.childId != null ? '?childId=${widget.childId}' : '';
-      final results = await Future.wait([
-        api.get('/grades$q'),
-        api.get('/semesters'),
-      ]);
-      grades = results[0] as List<dynamic>;
-      semesters = results[1] as List<dynamic>;
+      final offset = reset ? 0 : grades.length;
+      final parts = <String>['limit=$_pageSize', 'offset=$offset'];
+      final q = query.trim();
+      if (q.isNotEmpty) {
+        parts.add('q=${Uri.encodeQueryComponent(q)}');
+      }
+      if (widget.childId != null) {
+        parts.add('childId=${Uri.encodeQueryComponent(widget.childId!)}');
+      }
+      final futures = <Future>[
+        api.get('/grades?${parts.join('&')}'),
+      ];
+      if (reset) futures.add(api.get('/semesters'));
+      final results = await Future.wait(futures);
+      final data = results[0] as Map<String, dynamic>;
+      final page = data['grades'] as List<dynamic>? ?? [];
+      if (!mounted) return;
+      setState(() {
+        grades = reset ? page : [...grades, ...page];
+        hasMore = data['hasMore'] == true;
+        if (reset && results.length > 1) {
+          semesters = results[1] as List<dynamic>;
+        }
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
   List<_GradeGroup> _groups(AppLocalizations l10n) {
-    final filtered = grades.where((g) {
-      return matchesSearch(query, [
-        g['subject'] as String?,
-        g['letter'] as String?,
-        '${g['score'] ?? ''}',
-        g['semester']?['name'] as String?,
-      ]);
-    }).toList();
-
     final byId = <String?, List<dynamic>>{};
-    for (final g in filtered) {
+    for (final g in grades) {
       final sid = g['semesterId'] as String? ?? g['semester']?['id'] as String?;
       byId.putIfAbsent(sid, () => []).add(g);
     }
@@ -109,11 +166,11 @@ class _GradesScreenState extends State<GradesScreen> {
       appBar: AppBar(title: Text(l10n.grades)),
       body: FloatingSearchLayer(
         value: query,
-        onChanged: (v) => setState(() => query = v),
+        onChanged: _onQueryChanged,
         glassNav: false,
         child: RefreshIndicator(
           color: brandFg(primary),
-          onRefresh: _load,
+          onRefresh: () => _load(reset: true),
           child: loading
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -151,6 +208,7 @@ class _GradesScreenState extends State<GradesScreen> {
                           ],
                         )
                       : ListView(
+                          controller: _scroll,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: listPad,
                           children: [
@@ -196,6 +254,13 @@ class _GradesScreenState extends State<GradesScreen> {
                                 );
                               }),
                             ],
+                            if (loadingMore)
+                              const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              ),
                           ],
                         ),
         ),

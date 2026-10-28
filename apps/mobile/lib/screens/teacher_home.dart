@@ -88,7 +88,7 @@ class _TeacherHomeState extends State<TeacherHome> {
       error = null;
     });
     try {
-      courses = ((await api.get('/courses') as List?) ?? const [])
+      courses = (await api.getAllPages('/courses', itemsKey: 'courses'))
           .cast<Map<String, dynamic>>();
       await Future.wait([_loadFocus(), _loadTomorrowSchedule()]);
     } catch (e) {
@@ -120,7 +120,7 @@ class _TeacherHomeState extends State<TeacherHome> {
   }
 
   Future<void> _logout() async {
-    await api.clearTokens();
+    await api.logout();
     await brandingController.reset();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(

@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { AssignmentType, AttendanceStatus, Role } from '../prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { asIntBool } from '../prisma/dates.js';
-import { classIdsForSchool } from '../prisma/query-helpers.js';
+import {
+  classIdsForSchool,
+  countCommentsSinceForSchool,
+  countMessagesSinceForSchool,
+} from '../prisma/query-helpers.js';
 import { AuthUser } from '../common/decorators.js';
 
 function utcDay(d: Date): Date {
@@ -41,8 +45,8 @@ export class DashboardService {
       homeworkTomorrowAgg,
       testsThisWeekAgg,
       sessionsToday,
-      schoolConversations,
-      schoolAuthors,
+      messagesToday,
+      commentsToday,
     ] = await Promise.all([
       this.prisma.orm.User.where({ schoolId, role: Role.STUDENT })
         .where((u) => u.deletedAt.isNull())
@@ -71,11 +75,9 @@ export class DashboardService {
         .where((s) => s.classId.in(scoped))
         .select('classId')
         .all(),
-      this.prisma.orm.Conversation.where({ schoolId }).select('id').all(),
-      this.prisma.orm.User.where({ schoolId })
-        .where((u) => u.deletedAt.isNull())
-        .select('id')
-        .all(),
+      // JOIN counts - avoid materializing every conversation/user id
+      countMessagesSinceForSchool(this.prisma, schoolId, today),
+      countCommentsSinceForSchool(this.prisma, schoolId, today),
     ]);
 
     const classesWithAttendance = new Set(sessionsToday.map((s) => s.classId));
@@ -83,24 +85,6 @@ export class DashboardService {
       0,
       classIds.filter((id) => !classesWithAttendance.has(id)).length,
     );
-
-    const conversationIds = schoolConversations.map((c) => c.id);
-    const authorIds = schoolAuthors.map((u) => u.id);
-    const conversationScoped = conversationIds.length
-      ? conversationIds
-      : ['__none__'];
-    const authorScoped = authorIds.length ? authorIds : ['__none__'];
-
-    const [messagesTodayAgg, commentsTodayAgg] = await Promise.all([
-      this.prisma.orm.Message.where((m) =>
-        m.conversationId.in(conversationScoped),
-      )
-        .where((m) => m.createdAt.gte(today))
-        .aggregate((a) => ({ n: a.count() })),
-      this.prisma.orm.Comment.where((c) => c.authorId.in(authorScoped))
-        .where((c) => c.createdAt.gte(today))
-        .aggregate((a) => ({ n: a.count() })),
-    ]);
 
     return {
       students: studentsAgg.n,
@@ -112,8 +96,8 @@ export class DashboardService {
         classesMissingAttendance,
         homeworkDueTomorrow: homeworkTomorrowAgg.n,
         testsThisWeek: testsThisWeekAgg.n,
-        messagesToday: messagesTodayAgg.n,
-        commentsToday: commentsTodayAgg.n,
+        messagesToday,
+        commentsToday,
       },
     };
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
@@ -28,28 +30,89 @@ class MessagesListScreen extends StatefulWidget {
 }
 
 class _MessagesListScreenState extends State<MessagesListScreen> {
+  static const _pageSize = 50;
+
   List<dynamic> conversations = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   String query = '';
+  Timer? _searchDebounce;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scroll.addListener(_onScroll);
+    _load(reset: true);
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients || loadingMore || !hasMore || loading) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 120) {
+      _load(reset: false);
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() => query = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _load(reset: true);
     });
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        conversations = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      conversations = await api.get('/messages/conversations') as List<dynamic>;
+      final offset = reset ? 0 : conversations.length;
+      final parts = <String>['limit=$_pageSize', 'offset=$offset'];
+      final q = query.trim();
+      if (q.isNotEmpty) {
+        parts.add('q=${Uri.encodeQueryComponent(q)}');
+      }
+      final data = await api.get(
+        '/messages/conversations?${parts.join('&')}',
+      ) as Map<String, dynamic>;
+      final page = data['conversations'] as List<dynamic>? ?? [];
+      if (!mounted) return;
+      setState(() {
+        conversations = reset ? page : [...conversations, ...page];
+        hasMore = data['hasMore'] == true;
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -67,7 +130,7 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
         ),
       ),
     );
-    if (mounted) _load();
+    if (mounted) _load(reset: true);
   }
 
   Future<void> _newMessage() async {
@@ -79,16 +142,7 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
   }
 
   Widget _refreshableList(AppLocalizations l10n, Color primary) {
-    final filtered = conversations.where((c) {
-      final peer = c['peer'] as Map<String, dynamic>? ?? {};
-      final name =
-          '${peer['firstName'] ?? ''} ${peer['lastName'] ?? ''}'.trim();
-      final last = c['lastMessage'] as Map<String, dynamic>?;
-      return matchesSearch(query, [
-        name,
-        last?['body'] as String?,
-      ]);
-    }).toList();
+    final filtered = conversations;
 
     final listPad = floatingListPadding(
       context,
@@ -99,7 +153,7 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
 
     return RefreshIndicator(
       color: brandFg(primary),
-      onRefresh: _load,
+      onRefresh: () => _load(reset: true),
       child: loading
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -137,10 +191,17 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
                       ],
                     )
                   : ListView.builder(
+                      controller: _scroll,
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: listPad,
-                      itemCount: filtered.length,
+                      itemCount: filtered.length + (loadingMore ? 1 : 0),
                       itemBuilder: (context, i) {
+                        if (i >= filtered.length) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
                         final c = filtered[i] as Map<String, dynamic>;
                         final peer = c['peer'] as Map<String, dynamic>? ?? {};
                         final name =
@@ -234,7 +295,7 @@ class _MessagesListScreenState extends State<MessagesListScreen> {
 
     final body = FloatingSearchLayer(
       value: query,
-      onChanged: (v) => setState(() => query = v),
+      onChanged: _onQueryChanged,
       glassNav: widget.embedded,
       chromeActive: widget.searchActive,
       actionButton: GlassActionButton(

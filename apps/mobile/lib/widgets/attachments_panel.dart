@@ -20,7 +20,6 @@ class AttachmentsPanel extends StatefulWidget {
     this.canDelete = false,
     this.onUploaded,
     this.compact = false,
-    this.initialItems,
     this.hideWhenEmpty = false,
     this.showTopDivider = false,
   });
@@ -34,8 +33,6 @@ class AttachmentsPanel extends StatefulWidget {
   final VoidCallback? onUploaded;
   /// Nested under a step - smaller chrome, no section title.
   final bool compact;
-  /// Prefer server list when null; use when parent already loaded attachments.
-  final List<Map<String, dynamic>>? initialItems;
   /// Hide the whole panel when there are no items (e.g. student read-only view).
   final bool hideWhenEmpty;
   /// Render a top divider only while the panel is visible.
@@ -46,20 +43,19 @@ class AttachmentsPanel extends StatefulWidget {
 }
 
 class _AttachmentsPanelState extends State<AttachmentsPanel> {
+  static const _pageSize = 50;
+
   List<Map<String, dynamic>> items = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   bool uploading = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialItems != null) {
-      items = List<Map<String, dynamic>>.from(widget.initialItems!);
-      loading = false;
-    } else {
-      _load();
-    }
+    _load(reset: true);
   }
 
   @override
@@ -67,35 +63,56 @@ class _AttachmentsPanelState extends State<AttachmentsPanel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.targetId != widget.targetId ||
         oldWidget.assignmentId != widget.assignmentId) {
-      _load();
-    } else if (widget.initialItems != null &&
-        widget.initialItems != oldWidget.initialItems) {
-      items = List<Map<String, dynamic>>.from(widget.initialItems!);
+      _load(reset: true);
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({required bool reset}) async {
     final id = widget.targetId;
     if (id == null || id.isEmpty) {
       setState(() {
         items = [];
         loading = false;
+        hasMore = false;
       });
       return;
     }
-    setState(() {
-      loading = true;
-      error = null;
-    });
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        items = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      final list = await api.get(
-        '/attachments?targetType=${widget.targetType}&targetId=$id',
-      ) as List<dynamic>;
-      items = list.cast<Map<String, dynamic>>();
+      final offset = reset ? 0 : items.length;
+      final data = await api.get(
+        '/attachments?targetType=${widget.targetType}&targetId=$id&limit=$_pageSize&offset=$offset',
+      ) as Map<String, dynamic>;
+      final page = (data['attachments'] as List<dynamic>? ?? [])
+          .cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      setState(() {
+        items = reset ? page : [...items, ...page];
+        hasMore = data['hasMore'] == true;
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -123,7 +140,7 @@ class _AttachmentsPanelState extends State<AttachmentsPanel> {
         items = [...items, created];
         setState(() {});
       } else {
-        await _load();
+        await _load(reset: true);
       }
     } catch (e) {
       if (mounted) {
@@ -178,7 +195,7 @@ class _AttachmentsPanelState extends State<AttachmentsPanel> {
 
   Future<void> _delete(String id) async {
     await api.delete('/attachments/$id');
-    await _load();
+    await _load(reset: true);
   }
 
   @override
@@ -247,7 +264,7 @@ class _AttachmentsPanelState extends State<AttachmentsPanel> {
           )
         else if (items.isEmpty && !widget.compact)
           EmptyHint(l10n.noAttachments)
-        else
+        else ...[
           ...items.map((att) {
             final mime = att['mimeType'] as String?;
             final kind = mediaKindFor(mime);
@@ -287,6 +304,21 @@ class _AttachmentsPanelState extends State<AttachmentsPanel> {
               ),
             );
           }),
+          if (hasMore)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
+              child: TextButton(
+                onPressed: loadingMore ? null : () => _load(reset: false),
+                child: loadingMore
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.loadMore),
+              ),
+            ),
+        ],
       ],
     );
   }

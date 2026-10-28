@@ -12,6 +12,7 @@ function makeChain(terminals: Record<string, unknown> = {}) {
     'select',
     'orderBy',
     'limit',
+    'offset',
     'groupBy',
   ]) {
     chain[m] = vi.fn(self);
@@ -140,3 +141,135 @@ describe('MessagesService listMessages pagination', () => {
     expect(result.limit).toBe(2);
   });
 });
+
+describe('MessagesService contacts pagination', () => {
+  const student: AuthUser = {
+    id: 'stu-1',
+    email: 's@example.com',
+    role: Role.STUDENT,
+    schoolId: 'school-a',
+    firstName: 'Stu',
+    lastName: 'Dent',
+  };
+
+  function classmate(i: number) {
+    return {
+      studentId: `peer-${i}`,
+      classId: 'class-1',
+      student: {
+        id: `peer-${i}`,
+        firstName: `Peer`,
+        lastName: `${String(i).padStart(2, '0')}`,
+        email: `peer${i}@example.com`,
+        role: Role.STUDENT,
+        deletedAt: null,
+      },
+    };
+  }
+
+  it('pages contacts and sets hasMore', async () => {
+    const myEnrollments = makeChain({
+      all: vi.fn().mockResolvedValue([{ classId: 'class-1' }]),
+    });
+    const classes = makeChain({
+      all: vi.fn().mockResolvedValue([
+        {
+          id: 'class-1',
+          teacher: {
+            id: 'tea-1',
+            firstName: 'Tea',
+            lastName: 'Cher',
+            email: 't@example.com',
+            role: Role.TEACHER,
+            deletedAt: null,
+          },
+          courses: [],
+        },
+      ]),
+    });
+    // First Enrollment.where is my enrollments; second is classmates
+    let enrollmentCalls = 0;
+    const Enrollment = {
+      where: vi.fn(() => {
+        enrollmentCalls += 1;
+        return enrollmentCalls === 1
+          ? myEnrollments
+          : makeChain({
+              all: vi
+                .fn()
+                .mockResolvedValue(
+                  Array.from({ length: 60 }, (_, i) => classmate(i)),
+                ),
+            });
+      }),
+    };
+    const ClassRoom = { where: vi.fn(() => classes) };
+    const prisma = { orm: { Enrollment, ClassRoom } };
+    const blocked = {
+      flatDictionary: vi.fn().mockResolvedValue([]),
+      catalogForSchool: vi.fn(),
+      addWord: vi.fn(),
+      removeWord: vi.fn(),
+    };
+    const service = new MessagesService(prisma as never, blocked as never);
+
+    const first = await service.contacts(student, { limit: 50, offset: 0 });
+    expect(first.contacts).toHaveLength(50);
+    expect(first.hasMore).toBe(true);
+    expect(first.limit).toBe(50);
+
+    const second = await service.contacts(student, { limit: 50, offset: 50 });
+    // 60 classmates + 1 teacher = 61 total → second page has 11
+    expect(second.contacts).toHaveLength(11);
+    expect(second.hasMore).toBe(false);
+  });
+
+  it('filters by q before paging', async () => {
+    const myEnrollments = makeChain({
+      all: vi.fn().mockResolvedValue([{ classId: 'class-1' }]),
+    });
+    const classes = makeChain({
+      all: vi.fn().mockResolvedValue([
+        { id: 'class-1', teacher: null, courses: [] },
+      ]),
+    });
+    let enrollmentCalls = 0;
+    const Enrollment = {
+      where: vi.fn(() => {
+        enrollmentCalls += 1;
+        return enrollmentCalls === 1
+          ? myEnrollments
+          : makeChain({
+              all: vi.fn().mockResolvedValue([
+                classmate(1),
+                {
+                  ...classmate(2),
+                  student: {
+                    ...classmate(2).student,
+                    firstName: 'Ada',
+                    lastName: 'Lovelace',
+                    email: 'ada@example.com',
+                  },
+                },
+              ]),
+            });
+      }),
+    };
+    const prisma = {
+      orm: { Enrollment, ClassRoom: { where: vi.fn(() => classes) } },
+    };
+    const blocked = {
+      flatDictionary: vi.fn().mockResolvedValue([]),
+      catalogForSchool: vi.fn(),
+      addWord: vi.fn(),
+      removeWord: vi.fn(),
+    };
+    const service = new MessagesService(prisma as never, blocked as never);
+
+    const result = await service.contacts(student, { q: 'ada', limit: 50 });
+    expect(result.contacts).toHaveLength(1);
+    expect(result.contacts[0]?.firstName).toBe('Ada');
+    expect(result.hasMore).toBe(false);
+  });
+});
+

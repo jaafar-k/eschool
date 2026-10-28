@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,7 +25,7 @@ import {
 } from '../components/BulkActions';
 import { EmptyState } from '../components/EmptyState';
 import { PhoneList, PhoneRow, PhoneSelectAll } from '../components/PhoneList';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { toast } from '../lib/toast';
 
@@ -42,50 +42,45 @@ type ClassRow = {
 
 export function ClassesPage() {
   const { t } = useTranslation();
-  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
 
-  async function load() {
-    setClasses(await api.classes.list());
-  }
-
-  useEffect(() => {
-    load().catch((e) => toast.error(e.message));
-  }, []);
-
-  const searchKeys = useCallback(
-    (c: ClassRow) => [
-      c.name,
-      c.gradeLevel,
-      c.sectionCode,
-      c.group?.name,
-      c.teacher ? `${c.teacher.firstName} ${c.teacher.lastName}` : '',
-    ],
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+      sortKey,
+      sortDir,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const sort =
+        sortKey === 'section' || sortKey === 'grade' || sortKey === 'group'
+          ? sortKey
+          : 'group';
+      const res = await api.classes.list({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+        sort,
+        dir: sortDir,
+      });
+      return { items: res.classes, total: res.total };
+    },
     [],
   );
-  const getSortValue = useCallback((c: ClassRow, key: string) => {
-    switch (key) {
-      case 'group':
-        return c.group?.name ?? '';
-      case 'section':
-        return c.name;
-      case 'grade':
-        return c.gradeLevel ?? '';
-      case 'teacher':
-        return c.teacher
-          ? `${c.teacher.firstName} ${c.teacher.lastName}`
-          : '';
-      case 'students':
-        return c._count?.enrollments ?? 0;
-      default:
-        return '';
-    }
-  }, []);
 
-  const list = useListQuery({
-    items: classes,
-    searchKeys,
-    getSortValue,
+  const list = useServerListQuery<ClassRow>({
+    load,
     defaultSortKey: 'group',
+    reloadToken,
+    onError: (m) => toast.error(m),
   });
 
   const pageIds = useMemo(
@@ -99,7 +94,7 @@ export function ClassesPage() {
     try {
       await api.classes.remove(id);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -116,7 +111,7 @@ export function ClassesPage() {
     try {
       await api.classes.bulkRemove(sel.selectedIds);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -179,19 +174,19 @@ export function ClassesPage() {
                   .join(' · '),
               );
             }
-            await load();
+            reload();
           } catch (e) {
             toast.error(e instanceof Error ? e.message : t('common.error'));
           }
         },
       },
     ],
-    [t],
+    [t, reload],
   );
 
   const filtered = Boolean(list.query.trim());
   const emptyState =
-    list.total === 0 ? (
+    !list.loading && list.total === 0 ? (
       <EmptyState
         compact
         icon={School}
@@ -338,20 +333,8 @@ export function ClassesPage() {
                 dir={list.sortDir}
                 onSort={list.toggleSort}
               />
-              <SortableTh
-                label={t('classes.teacher')}
-                sortKey="teacher"
-                activeKey={list.sortKey}
-                dir={list.sortDir}
-                onSort={list.toggleSort}
-              />
-              <SortableTh
-                label={t('classes.students')}
-                sortKey="students"
-                activeKey={list.sortKey}
-                dir={list.sortDir}
-                onSort={list.toggleSort}
-              />
+              <th className="px-4 py-3">{t('classes.teacher')}</th>
+              <th className="px-4 py-3">{t('classes.students')}</th>
               <th className="px-4 py-3">{t('common.actions')}</th>
             </tr>
           </thead>
@@ -416,7 +399,7 @@ export function ClassesPage() {
                 </td>
               </tr>
             ))}
-            {list.total === 0 && (
+            {!list.loading && list.total === 0 && (
               <tr>
                 <td colSpan={7} className="p-0">
                   {emptyState}

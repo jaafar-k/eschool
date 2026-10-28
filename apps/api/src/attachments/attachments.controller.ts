@@ -28,7 +28,10 @@ export class AttachmentsController {
 
   @Get()
   list(@Query() query: ListAttachmentsDto, @CurrentUser() user: AuthUser) {
-    return this.attachments.list(query.targetType, query.targetId, user);
+    return this.attachments.list(query.targetType, query.targetId, user, {
+      limit: query.limit,
+      offset: query.offset,
+    });
   }
 
   @Post()

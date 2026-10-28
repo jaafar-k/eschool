@@ -155,3 +155,72 @@ describe('UsersService create school scoping (H3)', () => {
     expect(User.create).toHaveBeenCalled();
   });
 });
+
+describe('UsersService update password revokes sessions', () => {
+  const admin: AuthUser = {
+    id: 'admin-1',
+    email: 'admin@a.example.com',
+    role: Role.ADMIN,
+    schoolId: 'school-a',
+    firstName: 'Ada',
+    lastName: 'Min',
+  };
+
+  const existing = {
+    id: 'u1',
+    email: 'student@example.com',
+    firstName: 'Stu',
+    lastName: 'Dent',
+    role: Role.STUDENT,
+    phone: null,
+    schoolId: 'school-a',
+    deletedAt: null,
+  };
+
+  const audit = { log: vi.fn() };
+
+  beforeEach(() => {
+    audit.log.mockReset();
+  });
+
+  it('deletes RefreshToken rows when password is set', async () => {
+    const updated = { ...existing, passwordHash: 'new-hash' };
+    const User = mockModel({ first: existing, update: updated });
+    const RefreshToken = mockModel({});
+    const prisma = {
+      orm: { User, RefreshToken },
+      transaction: vi.fn(
+        async (fn: (tx: {
+          orm: { User: typeof User; RefreshToken: typeof RefreshToken };
+        }) => unknown) => fn({ orm: { User, RefreshToken } }),
+      ),
+    };
+    const service = new UsersService(prisma as never, audit as never);
+
+    await service.update('u1', { password: 'NewPass1' }, admin);
+
+    expect(RefreshToken.where).toHaveBeenCalledWith({ userId: 'u1' });
+    expect(RefreshToken.delete).toHaveBeenCalled();
+    expect(User.update).toHaveBeenCalled();
+  });
+
+  it('does not revoke sessions when password is omitted', async () => {
+    const updated = { ...existing, firstName: 'Updated' };
+    const User = mockModel({ first: existing, update: updated });
+    const RefreshToken = mockModel({});
+    const prisma = {
+      orm: { User, RefreshToken },
+      transaction: vi.fn(
+        async (fn: (tx: {
+          orm: { User: typeof User; RefreshToken: typeof RefreshToken };
+        }) => unknown) => fn({ orm: { User, RefreshToken } }),
+      ),
+    };
+    const service = new UsersService(prisma as never, audit as never);
+
+    await service.update('u1', { firstName: 'Updated' }, admin);
+
+    expect(RefreshToken.delete).not.toHaveBeenCalled();
+    expect(User.update).toHaveBeenCalled();
+  });
+});

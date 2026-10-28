@@ -40,6 +40,12 @@ export class PrismaService implements OnModuleDestroy {
     return this.client.raw;
   }
 
+  /** Run a SQL-builder / raw plan that returns rows. */
+  async queryPlan<T = Record<string, unknown>>(plan: unknown): Promise<T[]> {
+    const rows = await this.client.runtime().query(plan as never);
+    return rows as unknown as T[];
+  }
+
   transaction: AppDb['transaction'] = ((...args: Parameters<AppDb['transaction']>) =>
     this.client.transaction(...args)) as AppDb['transaction'];
 

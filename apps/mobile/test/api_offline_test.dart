@@ -124,6 +124,78 @@ void main() {
     expect(api.lastGetFromCache, isFalse);
   });
 
+  test('get refreshes access token on 401 then retries', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('accessToken', 'expired');
+    await prefs.setString('refreshToken', 'refresh-old');
+
+    var meHits = 0;
+    var refreshHits = 0;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/auth/refresh')) {
+        refreshHits++;
+        expect(jsonDecode(request.body)['refreshToken'], 'refresh-old');
+        return http.Response(
+          jsonEncode({
+            'accessToken': 'access-new',
+            'refreshToken': 'refresh-new',
+            'user': {'id': 'u1'},
+          }),
+          200,
+        );
+      }
+      meHits++;
+      final auth = request.headers['Authorization'];
+      if (auth == 'Bearer expired') {
+        return http.Response(jsonEncode({'message': 'Unauthorized'}), 401);
+      }
+      expect(auth, 'Bearer access-new');
+      return http.Response(jsonEncode({'id': 'u1', 'email': 'a@b.c'}), 200);
+    });
+    final api = ApiClient(httpClient: client, cache: cache);
+    await api.loadToken();
+
+    final me = await api.get('/auth/me');
+    expect(me['id'], 'u1');
+    expect(meHits, 2);
+    expect(refreshHits, 1);
+    expect(api.accessToken, 'access-new');
+    expect(prefs.getString('accessToken'), 'access-new');
+    expect(prefs.getString('refreshToken'), 'refresh-new');
+  });
+
+  test('get clears session when refresh fails', () async {
+    SharedPreferences.setMockInitialValues({
+      'accessToken': 'expired',
+      'refreshToken': 'bad-refresh',
+    });
+    // Fresh prefs instance so setMockInitialValues is honored after prior tests.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('accessToken', 'expired');
+    await prefs.setString('refreshToken', 'bad-refresh');
+
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/auth/refresh')) {
+        return http.Response(
+          jsonEncode({'message': 'Invalid refresh token'}),
+          401,
+        );
+      }
+      return http.Response(jsonEncode({'message': 'Unauthorized'}), 401);
+    });
+    final api = ApiClient(httpClient: client, cache: cache);
+    await api.loadToken();
+    expect(api.accessToken, 'expired');
+    expect(api.hasRefreshToken, isTrue);
+
+    await expectLater(api.get('/auth/me'), throwsA(isA<ApiException>()));
+    expect(api.accessToken, isNull);
+    expect(api.hasRefreshToken, isFalse);
+    expect(prefs.getString('accessToken'), isNull);
+    expect(prefs.getString('refreshToken'), isNull);
+  });
+
   test('mutations fail fast offline without reading cache', () async {
     final client = MockClient((request) async {
       throw const SocketException('Connection refused');

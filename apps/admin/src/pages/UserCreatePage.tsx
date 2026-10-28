@@ -15,7 +15,7 @@ export function UserCreatePage() {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     email: '',
-    password: 'Password1',
+    password: '',
     firstName: '',
     lastName: '',
     role: 'STUDENT' as (typeof APP_ROLES)[number],

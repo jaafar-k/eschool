@@ -6,6 +6,7 @@ import {
   NestExpressApplication,
 } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
+import { requireCorsOriginsForDeploy } from './common/cors-origin.js';
 import { ensureRuntimePaths, sqlitePath } from './paths.js';
 
 async function bootstrap() {
@@ -14,19 +15,15 @@ async function bootstrap() {
   if (!process.env.DATABASE_URL?.trim()) {
     process.env.DATABASE_URL = `file:${sqlitePath()}`;
   }
+  // Deployed: require allowlist (also gates cookie CSRF). Local: open CORS ok.
+  const corsOrigin = requireCorsOriginsForDeploy();
   const app = await NestFactory.create<NestExpressApplication>(
     AppModule,
     new ExpressAdapter(),
   );
   app.setGlobalPrefix('api/v1');
-  // Prefer explicit origins in production; open CORS only for local/dev.
-  // Bare hosts (no scheme) are treated as https://… so Vercel env is harder to mis-set.
-  const corsOrigin = process.env.CORS_ORIGIN?.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((o) => (/^https?:\/\//i.test(o) ? o : `https://${o}`));
   app.enableCors({
-    origin: corsOrigin?.length ? corsOrigin : true,
+    origin: corsOrigin.length ? corsOrigin : true,
     credentials: true,
   });
   app.useGlobalPipes(

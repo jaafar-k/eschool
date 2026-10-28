@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { AuthUser, sanitizeUser } from '../common/decorators.js';
+import { AuthUser, userSafeFields } from '../common/decorators.js';
 import { requireJwtSecret } from './jwt-secret.js';
 
 type JwtPayload = { sub: string; email: string; role: string };
@@ -22,8 +22,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload): Promise<AuthUser> {
-    const user = await this.prisma.orm.User.first({ id: payload.sub });
+    const user = await this.prisma.orm.User.where({ id: payload.sub })
+      .select(...userSafeFields)
+      .first();
     if (!user || user.deletedAt) return null as unknown as AuthUser;
-    return sanitizeUser(user) as AuthUser;
+    return user as AuthUser;
   }
 }

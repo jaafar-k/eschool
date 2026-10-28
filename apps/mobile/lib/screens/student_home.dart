@@ -137,7 +137,7 @@ class _StudentParentHomeState extends State<StudentParentHome> {
   }
 
   Future<void> _logout() async {
-    await api.clearTokens();
+    await api.logout();
     await brandingController.reset();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(

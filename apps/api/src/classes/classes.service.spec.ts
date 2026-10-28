@@ -38,16 +38,22 @@ describe('ClassesService myChildren', () => {
           id: 'child-1',
           email: 'c@example.com',
           role: Role.STUDENT,
-          passwordHash: 'secret',
           firstName: 'Kid',
           lastName: 'One',
           schoolId: 'school-a',
+          deletedAt: null,
         },
       },
     ]);
+    const select = vi.fn().mockReturnValue({ all });
+    const include = vi.fn().mockImplementation((_rel, builder) => {
+      builder({ select });
+      return { all };
+    });
+    const where = vi.fn().mockReturnValue({ include });
     const prisma = {
       orm: {
-        ParentLink: ormModel({ all }),
+        ParentLink: { where },
       },
     };
     const service = new ClassesService(prisma as never, { log: vi.fn() } as never);
@@ -62,7 +68,9 @@ describe('ClassesService myChildren', () => {
 
     const children = await service.myChildren(parent);
 
-    expect(all).toHaveBeenCalled();
+    expect(where).toHaveBeenCalledWith({ parentId: 'parent-1' });
+    expect(include).toHaveBeenCalledWith('child', expect.any(Function));
+    expect(select).toHaveBeenCalled();
     expect(children).toHaveLength(1);
     expect(children[0]).toMatchObject({ id: 'child-1', email: 'c@example.com' });
     expect(children[0]).not.toHaveProperty('passwordHash');

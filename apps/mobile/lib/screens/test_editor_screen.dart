@@ -115,7 +115,7 @@ class _TestEditorScreenState extends State<TestEditorScreen> {
   Future<void> _bootstrap() async {
     if (_courses.isEmpty) {
       try {
-        final list = ((await api.get('/courses') as List?) ?? const [])
+        final list = (await api.getAllPages('/courses', itemsKey: 'courses'))
             .cast<Map<String, dynamic>>();
         if (!mounted) return;
         setState(() {

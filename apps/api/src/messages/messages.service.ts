@@ -16,6 +16,10 @@ import {
   MessageModerationQueryDto,
   SendMessageDto,
 } from './dto.js';
+import {
+  messageIdsForSchool,
+  type SchoolModerationVisibility,
+} from '../prisma/query-helpers.js';
 
 const userPublicFields = [
   'id',
@@ -24,6 +28,9 @@ const userPublicFields = [
   'email',
   'role',
 ] as const;
+
+/** Hard cap while assembling eligibility - response still paginates below this. */
+const CONTACTS_ASSEMBLE_CAP = 500;
 
 type ContactUser = {
   id: string;
@@ -61,15 +68,38 @@ export class MessagesService {
     });
   }
 
-  /** Eligible 1:1 recipients for the current user (school-scoped). */
-  async contacts(actor: AuthUser): Promise<ContactUser[]> {
-    if (actor.role === Role.STUDENT) {
-      return this.contactsForStudent(actor);
+  /** Eligible 1:1 recipients for the current user (school-scoped, paginated). */
+  async contacts(
+    actor: AuthUser,
+    opts?: { limit?: number; offset?: number; q?: string },
+  ) {
+    if (actor.role !== Role.STUDENT && actor.role !== Role.TEACHER) {
+      throw new ForbiddenException('Messaging is for students and teachers');
     }
-    if (actor.role === Role.TEACHER) {
-      return this.contactsForTeacher(actor);
-    }
-    throw new ForbiddenException('Messaging is for students and teachers');
+
+    const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 100);
+    const offset = Math.max(opts?.offset ?? 0, 0);
+    const all =
+      actor.role === Role.STUDENT
+        ? await this.contactsForStudent(actor)
+        : await this.contactsForTeacher(actor);
+
+    const q = opts?.q?.trim().toLowerCase();
+    const filtered = q
+      ? all.filter((c) => {
+          const name = `${c.firstName} ${c.lastName}`.toLowerCase();
+          return name.includes(q) || c.email.toLowerCase().includes(q);
+        })
+      : all;
+
+    const page = filtered.slice(offset, offset + limit + 1);
+    const hasMore = page.length > limit;
+    return {
+      contacts: hasMore ? page.slice(0, limit) : page,
+      hasMore,
+      limit,
+      offset,
+    };
   }
 
   private async contactsForStudent(actor: AuthUser): Promise<ContactUser[]> {
@@ -106,6 +136,7 @@ export class MessagesService {
     )
       .where((e) => e.studentId.neq(actor.id))
       .include('student', (s) => s.select(...userPublicFields, 'deletedAt'))
+      .limit(CONTACTS_ASSEMBLE_CAP)
       .all();
 
     const byId = new Map<string, ContactUser>();
@@ -157,24 +188,28 @@ export class MessagesService {
           ),
         ),
       )
-      .include('enrollments', (e) =>
-        e.include('student', (s) =>
-          s.select(...userPublicFields, 'deletedAt'),
-        ),
-      )
+      .select('id')
+      .all();
+    const classIds = classes.map((c) => c.id);
+    if (!classIds.length) return [];
+
+    // Separate enrollment query with hard cap - avoid unbounded include
+    const enrollments = await this.prisma.orm.Enrollment.where((e) =>
+      e.classId.in(classIds),
+    )
+      .include('student', (s) => s.select(...userPublicFields, 'deletedAt'))
+      .limit(CONTACTS_ASSEMBLE_CAP)
       .all();
 
     const byId = new Map<string, ContactUser>();
 
-    for (const cls of classes) {
-      for (const e of cls.enrollments) {
-        if (!e.student || e.student.deletedAt) continue;
-        const { deletedAt: _d, ...publicUser } = e.student;
-        byId.set(e.student.id, {
-          ...(publicUser as ContactUser),
-          reason: 'student',
-        });
-      }
+    for (const e of enrollments) {
+      if (!e.student || e.student.deletedAt) continue;
+      const { deletedAt: _d, ...publicUser } = e.student;
+      byId.set(e.student.id, {
+        ...(publicUser as ContactUser),
+        reason: 'student',
+      });
     }
 
     return [...byId.values()].sort((a, b) =>
@@ -292,17 +327,58 @@ export class MessagesService {
     return false;
   }
 
-  async listConversations(actor: AuthUser) {
+  async listConversations(
+    actor: AuthUser,
+    opts?: { limit?: number; offset?: number; q?: string },
+  ) {
     if (actor.role !== Role.STUDENT && actor.role !== Role.TEACHER) {
       throw new ForbiddenException('Messaging is for students and teachers');
     }
 
-    const conversations = await this.prisma.orm.Conversation.where({
+    const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 100);
+    const offset = Math.max(opts?.offset ?? 0, 0);
+    const empty = {
+      conversations: [] as never[],
+      total: 0,
+      hasMore: false,
+      limit,
+      offset,
+    };
+
+    let base = this.prisma.orm.Conversation.where({
       schoolId: actor.schoolId,
-    })
-      .where((c) =>
-        or(c.participantAId.eq(actor.id), c.participantBId.eq(actor.id)),
-      )
+    }).where((c) =>
+      or(c.participantAId.eq(actor.id), c.participantBId.eq(actor.id)),
+    );
+
+    const needle = opts?.q?.trim();
+    if (needle) {
+      const like = `%${needle}%`;
+      const matchingUsers = await this.prisma.orm.User.where({
+        schoolId: actor.schoolId,
+      })
+        .where((u) =>
+          or(
+            u.firstName.like(like),
+            u.lastName.like(like),
+            u.email.like(like),
+          ),
+        )
+        .select('id')
+        .all();
+      const peerIds = matchingUsers
+        .map((u) => u.id)
+        .filter((id) => id !== actor.id);
+      if (!peerIds.length) return empty;
+      base = base.where((c) =>
+        or(
+          and(c.participantAId.eq(actor.id), c.participantBId.in(peerIds)),
+          and(c.participantBId.eq(actor.id), c.participantAId.in(peerIds)),
+        ),
+      );
+    }
+
+    const listQ = base
       .include('participantA', (u) => u.select(...userPublicFields))
       .include('participantB', (u) => u.select(...userPublicFields))
       .include('messages', (m) =>
@@ -312,11 +388,14 @@ export class MessagesService {
           .limit(1)
           .select('id', 'body', 'senderId', 'createdAt', 'readAt'),
       )
-      .orderBy((c) => c.updatedAt.desc())
-      .limit(100)
-      .all();
+      .orderBy((c) => c.updatedAt.desc());
 
-    return conversations.map((c) => {
+    const [countRow, rows] = await Promise.all([
+      base.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
+    const conversations = rows.map((c) => {
       const peer =
         c.participantAId === actor.id ? c.participantB : c.participantA;
       const lastMessage = c.messages[0] ?? null;
@@ -328,6 +407,13 @@ export class MessagesService {
         createdAt: c.createdAt,
       };
     });
+    return {
+      conversations,
+      total,
+      hasMore: offset + conversations.length < total,
+      limit,
+      offset,
+    };
   }
 
   async listMessages(
@@ -461,80 +547,76 @@ export class MessagesService {
   async moderationList(query: MessageModerationQueryDto, actor: AuthUser) {
     if (!isAdminRole(actor.role)) throw new ForbiddenException();
 
-    const take = query.take ?? 100;
-    const visibility = (query.visibility || 'all').toLowerCase();
+    const limit = Math.min(
+      Math.max(query.limit ?? query.take ?? 50, 1),
+      100,
+    );
+    const offset = Math.max(query.offset ?? 0, 0);
+    const empty = {
+      messages: [] as never[],
+      total: 0,
+      hasMore: false,
+      limit,
+      offset,
+    };
+    const visibility = (query.visibility || 'all').toLowerCase() as
+      | SchoolModerationVisibility
+      | string;
     const q = query.q?.trim();
 
-    // Resolve school conversation IDs first - to-one conversation fields are Orderable-only
-    const schoolConversations = await this.prisma.orm.Conversation.where({
-      schoolId: actor.schoolId,
-    })
-      .select('id')
-      .all();
-    const conversationIds = schoolConversations.map((c) => c.id);
-    if (conversationIds.length === 0) return [];
-
-    let chain = this.prisma.orm.Message.where((m) =>
-      m.conversationId.in(conversationIds),
-    );
-
-    if (visibility === 'hidden') {
-      chain = chain.where((m) => m.hiddenAt.isNotNull());
-    } else if (visibility === 'visible') {
-      chain = chain.where((m) => m.hiddenAt.isNull());
-    }
-
-    if (query.from) {
-      const from = new Date(query.from);
-      chain = chain.where((m) => m.createdAt.gte(from));
-    }
-    if (query.to) {
-      const to = new Date(query.to);
-      chain = chain.where((m) => m.createdAt.lte(to));
-    }
+    let senderIds: string[] | undefined;
+    let conversationIds: string[] | undefined;
+    let bodyLike: string | undefined;
 
     if (q) {
-      const pattern = likeContains(q);
+      bodyLike = likeContains(q);
       const matchingUsers = await this.prisma.orm.User.where({
         schoolId: actor.schoolId,
       })
         .where((u) =>
           or(
-            u.firstName.like(pattern),
-            u.lastName.like(pattern),
-            u.email.like(pattern),
+            u.firstName.like(bodyLike!),
+            u.lastName.like(bodyLike!),
+            u.email.like(bodyLike!),
           ),
         )
         .select('id')
         .all();
-      const userIds = matchingUsers.map((u) => u.id);
-      const matchingConvs =
-        userIds.length === 0
-          ? []
-          : await this.prisma.orm.Conversation.where({
-              schoolId: actor.schoolId,
-            })
-              .where((c) =>
-                or(
-                  c.participantAId.in(userIds),
-                  c.participantBId.in(userIds),
-                ),
-              )
-              .select('id')
-              .all();
-      const matchConvIds = matchingConvs.map((c) => c.id);
-      chain = chain.where((m) =>
-        or(
-          m.body.like(pattern),
-          ...(userIds.length ? [m.senderId.in(userIds)] : []),
-          ...(matchConvIds.length
-            ? [m.conversationId.in(matchConvIds)]
-            : []),
-        ),
-      );
+      senderIds = matchingUsers.map((u) => u.id);
+      if (senderIds.length) {
+        const matchingConvs = await this.prisma.orm.Conversation.where({
+          schoolId: actor.schoolId,
+        })
+          .where((c) =>
+            or(
+              c.participantAId.in(senderIds!),
+              c.participantBId.in(senderIds!),
+            ),
+          )
+          .select('id')
+          .all();
+        conversationIds = matchingConvs.map((c) => c.id);
+      }
     }
 
-    const rows = await chain
+    // JOIN Conversation for school scope - no full-school conversation ID dump
+    const { ids, total } = await messageIdsForSchool(this.prisma, {
+      schoolId: actor.schoolId,
+      take: limit,
+      offset,
+      visibility:
+        visibility === 'hidden' || visibility === 'visible'
+          ? visibility
+          : 'all',
+      from: query.from ? new Date(query.from) : undefined,
+      to: query.to ? new Date(query.to) : undefined,
+      bodyLike,
+      senderIds,
+      conversationIds,
+    });
+    if (ids.length === 0) return { ...empty, total };
+
+    const rows = await this.prisma.orm.Message.where((m) => m.id.in(ids))
       .include('sender', (u) => u.select(...userPublicFields))
       .include('hiddenBy', (u) => u.select('id', 'firstName', 'lastName'))
       .include('conversation', (c) =>
@@ -543,35 +625,44 @@ export class MessagesService {
           .include('participantA', (u) => u.select(...userPublicFields))
           .include('participantB', (u) => u.select(...userPublicFields)),
       )
-      .orderBy((m) => m.createdAt.desc())
-      .limit(take)
       .all();
 
+    const byId = new Map(rows.map((r) => [r.id, r]));
     const dict = await this.blockedWords.flatDictionary(actor.schoolId);
 
-    return rows.map((row) => {
-      const conv = row.conversation;
-      const peer =
-        conv && conv.participantA && conv.participantB
-          ? row.senderId === conv.participantA.id
-            ? conv.participantB
-            : conv.participantA
-          : null;
-      const blockedHits = findBlockedWords(row.body, dict);
-      return {
-        id: row.id,
-        body: row.body,
-        createdAt: row.createdAt,
-        readAt: row.readAt,
-        hiddenAt: row.hiddenAt,
-        sender: row.sender,
-        peer,
-        conversationId: conv?.id ?? row.conversationId,
-        hiddenBy: row.hiddenBy,
-        blockedHits,
-        hasBlockedLanguage: blockedHits.length > 0,
-      };
-    });
+    const messages = ids
+      .map((id) => byId.get(id))
+      .filter((row): row is NonNullable<typeof row> => !!row)
+      .map((row) => {
+        const conv = row.conversation;
+        const peer =
+          conv && conv.participantA && conv.participantB
+            ? row.senderId === conv.participantA.id
+              ? conv.participantB
+              : conv.participantA
+            : null;
+        const blockedHits = findBlockedWords(row.body, dict);
+        return {
+          id: row.id,
+          body: row.body,
+          createdAt: row.createdAt,
+          readAt: row.readAt,
+          hiddenAt: row.hiddenAt,
+          sender: row.sender,
+          peer,
+          conversationId: conv?.id ?? row.conversationId,
+          hiddenBy: row.hiddenBy,
+          blockedHits,
+          hasBlockedLanguage: blockedHits.length > 0,
+        };
+      });
+    return {
+      messages,
+      total,
+      hasMore: offset + messages.length < total,
+      limit,
+      offset,
+    };
   }
 
   blockedWordsCatalog(actor: AuthUser) {

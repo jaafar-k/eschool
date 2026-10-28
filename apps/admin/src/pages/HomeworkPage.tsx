@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -9,7 +9,7 @@ import {
   X,
   Trash2,
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { api, getAccessToken } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
 import {
@@ -18,7 +18,7 @@ import {
   RowCheckbox,
   SelectAllTh,
 } from '../components/BulkActions';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { Select } from '../components/Select';
 import { toast } from '../lib/toast';
@@ -43,7 +43,8 @@ type Attachment = {
 
 export function HomeworkPage() {
   const { t } = useTranslation();
-  const [items, setItems] = useState<Assignment[]>([]);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
     title: '',
@@ -55,48 +56,44 @@ export function HomeworkPage() {
   });
   const [attachFor, setAttachFor] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [attachmentsHasMore, setAttachmentsHasMore] = useState(false);
+  const attachPageSize = 50;
 
-  async function load(typeFilter = '') {
-    const params = typeFilter ? `type=${typeFilter}` : '';
-    setItems(await api.assignments.list(params));
-  }
-
-  useEffect(() => {
-    load().catch((e) => toast.error(e.message));
-  }, []);
-
-  const searchKeys = useCallback(
-    (a: Assignment) => [a.title, a.subject, a.type, a.class?.name],
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+      filter,
+      sortKey,
+      sortDir,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const res = await api.assignments.list({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+        type: filter || undefined,
+        sort: sortKey || 'due',
+        dir: sortDir,
+      });
+      return { items: res.assignments, total: res.total };
+    },
     [],
   );
-  const filterFn = useCallback(
-    (a: Assignment, f: string) => a.type === f,
-    [],
-  );
-  const getSortValue = useCallback((a: Assignment, key: string) => {
-    switch (key) {
-      case 'type':
-        return a.type;
-      case 'title':
-        return a.title;
-      case 'subject':
-        return a.subject;
-      case 'class':
-        return a.class?.name ?? '';
-      case 'due':
-        return new Date(a.dueAt).getTime();
-      default:
-        return '';
-    }
-  }, []);
 
-  const list = useListQuery({
-    items,
-    searchKeys,
-    filterFn,
-    getSortValue,
+  const list = useServerListQuery<Assignment>({
+    load,
     defaultSortKey: 'due',
     defaultSortDir: 'asc',
+    reloadToken,
+    onError: (m) => toast.error(m),
   });
 
   const pageIds = useMemo(
@@ -132,7 +129,7 @@ export function HomeworkPage() {
         expectedMinutes: minutes ? Number(minutes) : null,
       });
       setEditingId(null);
-      await load(list.filter);
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -143,7 +140,7 @@ export function HomeworkPage() {
     try {
       await api.assignments.remove(id);
       sel.clear();
-      await load(list.filter);
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -160,7 +157,23 @@ export function HomeworkPage() {
     try {
       await api.assignments.bulkRemove(sel.selectedIds);
       sel.clear();
-      await load(list.filter);
+      reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed');
+    }
+  }
+
+  async function loadAttachments(id: string, reset = true) {
+    try {
+      const offset = reset ? 0 : attachments.length;
+      const res = await api.attachments.list('ASSIGNMENT', id, {
+        limit: attachPageSize,
+        offset,
+      });
+      setAttachments((prev) =>
+        reset ? res.attachments : [...prev, ...res.attachments],
+      );
+      setAttachmentsHasMore(res.hasMore);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -168,11 +181,9 @@ export function HomeworkPage() {
 
   async function openAttachments(id: string) {
     setAttachFor(id);
-    try {
-      setAttachments(await api.attachments.list('ASSIGNMENT', id));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed');
-    }
+    setAttachments([]);
+    setAttachmentsHasMore(false);
+    await loadAttachments(id, true);
   }
 
   async function onUpload(file: File | null) {
@@ -182,7 +193,7 @@ export function HomeworkPage() {
         targetType: 'ASSIGNMENT',
         targetId: attachFor,
       });
-      setAttachments(await api.attachments.list('ASSIGNMENT', attachFor));
+      await loadAttachments(attachFor, true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -192,7 +203,7 @@ export function HomeworkPage() {
     try {
       await api.attachments.remove(id);
       if (attachFor) {
-        setAttachments(await api.attachments.list('ASSIGNMENT', attachFor));
+        await loadAttachments(attachFor, true);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
@@ -213,10 +224,7 @@ export function HomeworkPage() {
         onQueryChange={list.setQuery}
         searchPlaceholder={t('common.search')}
         filter={list.filter}
-        onFilterChange={(v) => {
-          list.setFilter(v);
-          load(v).catch((e) => toast.error(e.message));
-        }}
+        onFilterChange={list.setFilter}
         filterLabel={t('homework.type')}
         filterOptions={[
           { value: '', label: t('common.all') },
@@ -263,13 +271,7 @@ export function HomeworkPage() {
                 dir={list.sortDir}
                 onSort={list.toggleSort}
               />
-              <SortableTh
-                label={t('classes.classCol')}
-                sortKey="class"
-                activeKey={list.sortKey}
-                dir={list.sortDir}
-                onSort={list.toggleSort}
-              />
+              <th className="px-4 py-3">{t('classes.classCol')}</th>
               <SortableTh
                 label={t('homework.due')}
                 sortKey="due"
@@ -471,13 +473,14 @@ export function HomeworkPage() {
                   href={api.attachments.downloadUrl(att.id)}
                   onClick={async (e) => {
                     e.preventDefault();
-                    const token = localStorage.getItem('accessToken');
+                    const token = getAccessToken();
                     const res = await fetch(
                       api.attachments.downloadUrl(att.id),
                       {
                         headers: token
                           ? { Authorization: `Bearer ${token}` }
                           : {},
+                        credentials: 'include',
                       },
                     );
                     const blob = await res.blob();
@@ -502,6 +505,15 @@ export function HomeworkPage() {
               </li>
             ))}
           </ul>
+          {attachmentsHasMore && attachFor ? (
+            <button
+              type="button"
+              className="es-btn es-btn--ghost text-sm"
+              onClick={() => void loadAttachments(attachFor, false)}
+            >
+              {t('common.loadMore', { defaultValue: 'Load more' })}
+            </button>
+          ) : null}
         </div>
       )}
     </div>

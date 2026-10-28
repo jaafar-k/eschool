@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../api.dart';
@@ -18,28 +20,91 @@ class TeacherClassesScreen extends StatefulWidget {
 }
 
 class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
+  static const _pageSize = 50;
+
   List<dynamic> groups = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   String query = '';
+  Timer? _searchDebounce;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scroll.addListener(_onScroll);
+    _load(reset: true);
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients || loadingMore || !hasMore || loading) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 120) {
+      _load(reset: false);
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() => query = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _load(reset: true);
     });
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        groups = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      groups = await api.get('/classes/groups') as List<dynamic>;
+      final offset = reset ? 0 : groups.length;
+      final parts = <String>[
+        'limit=$_pageSize',
+        'offset=$offset',
+      ];
+      final q = query.trim();
+      if (q.isNotEmpty) {
+        parts.add('q=${Uri.encodeQueryComponent(q)}');
+      }
+      final data = await api.get('/classes/groups?${parts.join('&')}')
+          as Map<String, dynamic>;
+      final page = data['groups'] as List<dynamic>? ?? [];
+      if (!mounted) return;
+      setState(() {
+        groups = reset ? page : [...groups, ...page];
+        hasMore = data['hasMore'] == true;
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -54,14 +119,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
         out.add(section);
       }
     }
-    return out.where((c) {
-      return matchesSearch(query, [
-        c['name'] as String?,
-        c['_groupName'] as String?,
-        c['gradeLevel'] as String?,
-        c['sectionCode'] as String?,
-      ]);
-    }).toList();
+    return out;
   }
 
   @override
@@ -69,15 +127,16 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
     final l10n = AppLocalizations.of(context)!;
     final primary = Theme.of(context).colorScheme.primary;
     final listPad = floatingListPadding(context, glassNav: false);
-    final items = loading || error != null ? <Map<String, dynamic>>[] : _flatSections;
+    final items =
+        loading || error != null ? <Map<String, dynamic>>[] : _flatSections;
 
     return FloatingSearchLayer(
       value: query,
-      onChanged: (v) => setState(() => query = v),
+      onChanged: _onQueryChanged,
       glassNav: false,
       child: RefreshIndicator(
         color: brandFg(primary),
-        onRefresh: _load,
+        onRefresh: () => _load(reset: true),
         child: loading
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -115,10 +174,25 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
                         ],
                       )
                     : ListView.builder(
+                        controller: _scroll,
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: listPad,
-                        itemCount: items.length,
+                        itemCount: items.length + (loadingMore ? 1 : 0),
                         itemBuilder: (context, i) {
+                          if (i >= items.length) {
+                            return const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
                           final c = items[i];
                           final count =
                               (c['_count']?['enrollments'] as int?) ?? 0;

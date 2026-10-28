@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Megaphone } from 'lucide-react';
 import { api } from '../lib/api';
@@ -11,7 +11,7 @@ import {
   RowCheckbox,
   SelectAllTh,
 } from '../components/BulkActions';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { toast } from '../lib/toast';
 
@@ -26,44 +26,38 @@ type Announcement = {
 
 export function AnnouncementsPage() {
   const { t } = useTranslation();
-  const [items, setItems] = useState<Announcement[]>([]);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
 
-  async function load() {
-    setItems((await api.announcements.list()) as Announcement[]);
-  }
-
-  useEffect(() => {
-    load().catch((e) => toast.error(e.message));
-  }, []);
-
-  const searchKeys = useCallback(
-    (a: Announcement) => [
-      a.title,
-      a.body,
-      a.class?.name,
-      a.author ? `${a.author.firstName} ${a.author.lastName}` : '',
-    ],
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const res = await api.announcements.list({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+      });
+      return { items: res.announcements, total: res.total };
+    },
     [],
   );
-  const getSortValue = useCallback((a: Announcement, key: string) => {
-    switch (key) {
-      case 'title':
-        return a.title;
-      case 'class':
-        return a.class?.name ?? '';
-      case 'date':
-        return new Date(a.createdAt).getTime();
-      default:
-        return '';
-    }
-  }, []);
 
-  const list = useListQuery({
-    items,
-    searchKeys,
-    getSortValue,
+  const list = useServerListQuery<Announcement>({
+    load,
     defaultSortKey: 'date',
     defaultSortDir: 'desc',
+    reloadToken,
+    onError: (m) => toast.error(m),
   });
 
   const pageIds = useMemo(
@@ -77,7 +71,7 @@ export function AnnouncementsPage() {
     try {
       await api.announcements.remove(id);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -94,7 +88,7 @@ export function AnnouncementsPage() {
     try {
       await api.announcements.bulkRemove(sel.selectedIds);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -183,7 +177,7 @@ export function AnnouncementsPage() {
                 </td>
               </tr>
             ))}
-            {list.total === 0 && (
+            {!list.loading && list.total === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center es-muted">
                   {t('common.noResults')}

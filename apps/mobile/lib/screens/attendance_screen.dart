@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
@@ -24,15 +26,30 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
+  static const _pageSize = 50;
+
   List<dynamic> attendance = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   String query = '';
+  Timer? _searchDebounce;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scroll.addListener(_onScroll);
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
   }
 
   @override
@@ -40,22 +57,70 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.childId != widget.childId ||
         oldWidget.isStaff != widget.isStaff) {
-      _load();
+      _load(reset: true);
     }
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
+  void _onScroll() {
+    if (!_scroll.hasClients || loadingMore || !hasMore || loading) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 120) {
+      _load(reset: false);
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() => query = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _load(reset: true);
     });
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        attendance = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      final q = widget.childId != null ? '?childId=${widget.childId}' : '';
-      attendance = await api.get('/attendance$q') as List<dynamic>;
+      final offset = reset ? 0 : attendance.length;
+      final parts = <String>['limit=$_pageSize', 'offset=$offset'];
+      final q = query.trim();
+      if (q.isNotEmpty) {
+        parts.add('q=${Uri.encodeQueryComponent(q)}');
+      }
+      if (widget.childId != null) {
+        parts.add('childId=${Uri.encodeQueryComponent(widget.childId!)}');
+      }
+      final data =
+          await api.get('/attendance?${parts.join('&')}') as Map<String, dynamic>;
+      final key = widget.isStaff ? 'sessions' : 'records';
+      final page = data[key] as List<dynamic>? ?? [];
+      if (!mounted) return;
+      setState(() {
+        attendance = reset ? page : [...attendance, ...page];
+        hasMore = data['hasMore'] == true;
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -91,7 +156,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         ),
       ),
     );
-    if (saved == true) await _load();
+    if (saved == true) await _load(reset: true);
   }
 
   String _classLabel(Map<String, dynamic>? cls) {
@@ -127,28 +192,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       hasActionFab: widget.isStaff,
     );
 
-    final filtered = widget.isStaff
-        ? attendance.where((s) {
-            final cls = s['class'] as Map?;
-            final date = s['date'] as String?;
-            return matchesSearch(query, [
-              cls?['name'] as String?,
-              cls?['group']?['name'] as String?,
-              date,
-            ]);
-          }).toList()
-        : attendance.where((r) {
-            final status = r['status'] as String? ?? '';
-            final date = r['session']?['date'] as String?;
-            return matchesSearch(query, [status, date]);
-          }).toList();
+    final filtered = attendance;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: Text(l10n.attendance)),
       body: FloatingSearchLayer(
         value: query,
-        onChanged: (v) => setState(() => query = v),
+        onChanged: _onQueryChanged,
         glassNav: true,
         actionButton: widget.isStaff
             ? GlassActionButton(
@@ -159,7 +210,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             : null,
         child: RefreshIndicator(
           color: brandFg(primary),
-          onRefresh: _load,
+          onRefresh: () => _load(reset: true),
           child: loading
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -197,10 +248,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           ],
                         )
                       : ListView.builder(
+                          controller: _scroll,
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: listPad,
-                          itemCount: filtered.length,
+                          itemCount: filtered.length + (loadingMore ? 1 : 0),
                           itemBuilder: (context, i) {
+                            if (i >= filtered.length) {
+                              return const Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              );
+                            }
                             if (widget.isStaff) {
                               return _sessionRow(
                                 l10n,

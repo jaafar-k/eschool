@@ -118,6 +118,23 @@ export class AttendanceService {
   }
 
   async query(query: AttendanceQueryDto, actor: AuthUser) {
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const offset = Math.max(query.offset ?? 0, 0);
+    const emptyRecords = {
+      records: [] as never[],
+      total: 0,
+      hasMore: false,
+      limit,
+      offset,
+    };
+    const emptySessions = {
+      sessions: [] as never[],
+      total: 0,
+      hasMore: false,
+      limit,
+      offset,
+    };
+
     let studentId: string | undefined;
     if (actor.role === Role.STUDENT) studentId = actor.id;
     if (actor.role === Role.PARENT) {
@@ -139,38 +156,75 @@ export class AttendanceService {
       const schoolSet = new Set(schoolClassIds);
       let allowedClassIds = enrolledIds.filter((id) => schoolSet.has(id));
       if (query.classId) {
-        if (!allowedClassIds.includes(query.classId)) return [];
+        if (!allowedClassIds.includes(query.classId)) return emptyRecords;
         allowedClassIds = [query.classId];
       }
-      if (allowedClassIds.length === 0) return [];
+      if (allowedClassIds.length === 0) return emptyRecords;
+
+      const needle = query.q?.trim();
+      if (needle) {
+        const like = `%${needle}%`;
+        const matching = await this.prisma.orm.ClassRoom.where((c) =>
+          c.id.in(allowedClassIds),
+        )
+          .where((c) => c.name.like(like))
+          .select('id')
+          .all();
+        allowedClassIds = matching.map((c) => c.id);
+        if (allowedClassIds.length === 0) return emptyRecords;
+      }
 
       // Resolve session IDs first - to-one session fields are Orderable-only
       let sessionsQ = this.prisma.orm.AttendanceSession.where((s) =>
         s.deletedAt.isNull(),
       ).where((s) => s.classId.in(allowedClassIds));
       if (date) sessionsQ = sessionsQ.where({ date });
-      const sessions = await sessionsQ
-        .select('id', 'date')
-        .orderBy((s) => s.date.desc())
-        .limit(50)
-        .all();
+      const [countRow, sessions] = await Promise.all([
+        sessionsQ.aggregate((a) => ({ n: a.count() })),
+        sessionsQ
+          .select('id', 'date')
+          .orderBy((s) => s.date.desc())
+          .limit(limit)
+          .offset(offset)
+          .all(),
+      ]);
+      const total = countRow.n;
       const sessionIds = sessions.map((s) => s.id);
-      if (sessionIds.length === 0) return [];
-      return this.prisma.orm.AttendanceRecord.where({ studentId })
+      if (sessionIds.length === 0) {
+        return { records: [], total, hasMore: false, limit, offset };
+      }
+      const rows = await this.prisma.orm.AttendanceRecord.where({ studentId })
         .where((r) => r.sessionId.in(sessionIds))
         .include('session', (s) => s.include('class'))
-        .all()
-        .then((rows) => {
-          // Preserve date-desc order from sessions query
-          const order = new Map(sessionIds.map((id, i) => [id, i]));
-          return rows.sort(
-            (a, b) => (order.get(a.sessionId) ?? 0) - (order.get(b.sessionId) ?? 0),
-          );
-        });
+        .all();
+      const order = new Map(sessionIds.map((id, i) => [id, i]));
+      const records = rows.sort(
+        (a, b) => (order.get(a.sessionId) ?? 0) - (order.get(b.sessionId) ?? 0),
+      );
+      return {
+        records,
+        total,
+        hasMore: offset + records.length < total,
+        limit,
+        offset,
+      };
     }
 
-    const activeClassIds = await classIdsForSchool(this.prisma, actor.schoolId);
-    if (activeClassIds.length === 0) return [];
+    let activeClassIds = await classIdsForSchool(this.prisma, actor.schoolId);
+    if (activeClassIds.length === 0) return emptySessions;
+
+    const needle = query.q?.trim();
+    if (needle) {
+      const like = `%${needle}%`;
+      const matching = await this.prisma.orm.ClassRoom.where((c) =>
+        c.id.in(activeClassIds),
+      )
+        .where((c) => c.name.like(like))
+        .select('id')
+        .all();
+      activeClassIds = matching.map((c) => c.id);
+      if (activeClassIds.length === 0) return emptySessions;
+    }
 
     let q = this.prisma.orm.AttendanceSession.where((s) =>
       s.deletedAt.isNull(),
@@ -184,14 +238,24 @@ export class AttendanceService {
       q = q.where((s) => s.classId.in(owned.length ? owned : ['__none__']));
     }
 
-    return q
+    const listQ = q
       .include('class')
       .include('records', (r) =>
         r.include('student', (s) => s.select('id', 'firstName', 'lastName')),
       )
-      .orderBy((s) => s.date.desc())
-      .limit(30)
-      .all();
+      .orderBy((s) => s.date.desc());
+    const [countRow, sessions] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
+    return {
+      sessions,
+      total,
+      hasMore: offset + sessions.length < total,
+      limit,
+      offset,
+    };
   }
 
   async remove(id: string, actor: AuthUser) {

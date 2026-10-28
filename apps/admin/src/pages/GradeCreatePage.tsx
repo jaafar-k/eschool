@@ -45,14 +45,14 @@ export function GradeCreatePage() {
 
   useEffect(() => {
     Promise.all([
-      api.classes.list(),
-      api.users.list(),
+      api.classes.listAll(),
+      api.users.listAll({ role: 'STUDENT' }),
       api.semesters.list(),
-      api.courses.list(),
+      api.courses.listAll(),
     ])
       .then(([c, u, s, coursesList]) => {
         setClasses(c);
-        setStudents(u.filter((x) => x.role === 'STUDENT'));
+        setStudents(u);
         setSemesters(s);
         setCourses(
           coursesList.map((x) => ({

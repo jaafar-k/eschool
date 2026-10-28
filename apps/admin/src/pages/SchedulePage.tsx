@@ -104,11 +104,15 @@ export function SchedulePage() {
   );
 
   useEffect(() => {
-    Promise.all([api.classes.list(), api.courses.list(), api.users.list()])
+    Promise.all([
+      api.classes.listAll(),
+      api.courses.listAll(),
+      api.users.listAll({ role: 'TEACHER' }),
+    ])
       .then(([c, co, users]) => {
         setClasses(c);
         setCourses(co);
-        setTeachers(users.filter((u) => u.role === 'TEACHER'));
+        setTeachers(users);
       })
       .catch((e) => toast.error(e instanceof Error ? e.message : t('common.error')));
   }, [t]);
@@ -237,7 +241,9 @@ export function SchedulePage() {
       if (seq !== loadSeq.current) return;
       setSessions(s.sessions);
       setHolidays(h);
-
+      if (s.hasMore) {
+        toast.info(t('schedule.truncatedNotice'));
+      }
     } catch (e) {
       if (seq === loadSeq.current) {
         toast.error(e instanceof Error ? e.message : t('common.error'));

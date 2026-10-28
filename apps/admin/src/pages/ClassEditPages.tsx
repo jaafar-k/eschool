@@ -23,7 +23,7 @@ export function ClassSectionEditPage() {
 
   useEffect(() => {
     if (!id) return;
-    Promise.all([api.classes.get(id), api.classes.groups(), api.users.list()])
+    Promise.all([api.classes.get(id), api.classes.groupsAll(), api.users.listAll({ role: 'TEACHER' })])
       .then(([cls, g, u]) => {
         setName(cls.name);
         setGradeLevel(cls.gradeLevel ?? '');
@@ -37,7 +37,7 @@ export function ClassSectionEditPage() {
       .finally(() => setLoading(false));
   }, [id, t]);
 
-  const teachers = users.filter((u) => u.role === 'TEACHER');
+  const teachers = users;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -181,7 +181,7 @@ export function ClassGroupEditPage() {
   useEffect(() => {
     if (!id) return;
     api.classes
-      .groups()
+      .groupsAll()
       .then((groups) => {
         const g = groups.find((x) => x.id === id);
         if (!g) throw new Error(t('common.error'));

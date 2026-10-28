@@ -1,0 +1,34 @@
+---
+description: End-to-end server-side pagination for growing lists (API + admin + mobile)
+globs: apps/api/**/*,apps/admin/**/*,apps/mobile/**/*
+alwaysApply: false
+---
+
+# List pagination (required)
+
+Full standard: `docs/ARCHITECTURE.md` §5 **List pagination**. Growing school lists must be paginated **end-to-end** - not API-only, not client-only.
+
+## API
+
+- Query DTO: `limit` (1–100, default 50), `offset` (≥0), optional `q` / filters / sort.
+- Service: filter → count + `limit`/`offset` page → `{ items|domainKey, total, hasMore, limit, offset }`.
+- Chat/feeds may use cursor (`before`) + `limit+1` → `hasMore` instead of offset.
+- **Forbidden:** unbounded `.all()` on school-scoped collections; bare `.limit(N)` with no offset/hasMore (silent truncation).
+- Date windows do not replace a row limit. Nested “for each parent row” collections that can explode must also be capped or paged.
+- Reference: `UsersService.findAll`, `HomeworkService.list`, `MessagesService.listMessages`.
+
+## Admin
+
+- Growing list screens: `useServerListQuery` + `api.*.list({ limit, offset, … })` with visible paging from server `total`/`hasMore`.
+- **Forbidden:** fetch full/capped dump then page only with `useListQuery`.
+- Reference: `UsersPage`, `HomeworkPage`.
+
+## Mobile
+
+- Pass `limit` + `offset` or `before`; drive infinite scroll / load-more from `hasMore`.
+- **Forbidden:** `getAllPages` for on-screen lists/calendars; calling list APIs with no paging params.
+- Reference: `chat_screen.dart`, `new_message_screen.dart`.
+
+## Done means all clients that show the list
+
+If both admin and mobile consume the endpoint, ship API + admin controls + mobile controls in the same change (or track explicit follow-ups in `docs/GAPS.md`). Do not copy older hard-capped or unbounded list patterns.

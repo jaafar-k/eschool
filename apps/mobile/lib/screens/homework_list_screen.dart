@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../l10n/app_localizations.dart';
@@ -33,10 +35,14 @@ class HomeworkListScreen extends StatefulWidget {
 }
 
 class _HomeworkListScreenState extends State<HomeworkListScreen> {
+  static const _pageSize = 50;
+
   List<Map<String, dynamic>> items = [];
   List<dynamic> courses = [];
   List<dynamic> classGroups = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   String status = 'all';
   String? courseId;
@@ -44,6 +50,9 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
   String? classFilter;
   DateTime? fromDate;
   String query = '';
+  Timer? _searchDebounce;
+  final _scroll = ScrollController();
+  bool _filtersLoaded = false;
 
   bool get isTeacher =>
       widget.role == 'TEACHER' || widget.role == 'ADMIN';
@@ -55,7 +64,16 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
   void initState() {
     super.initState();
     if (courseLocked) courseId = widget.lockedCourseId;
-    _load();
+    _scroll.addListener(_onScroll);
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
   }
 
   @override
@@ -63,20 +81,67 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.childId != widget.childId ||
         oldWidget.mineOnly != widget.mineOnly) {
-      _load();
+      _filtersLoaded = false;
+      _load(reset: true);
     }
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
+  void _onScroll() {
+    if (!_scroll.hasClients || loadingMore || !hasMore || loading) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 120) {
+      _load(reset: false);
+    }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() => query = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _load(reset: true);
     });
+  }
+
+  Future<void> _ensureFilters() async {
+    if (_filtersLoaded || courseLocked) return;
+    if (isTeacher) {
+      classGroups =
+          await api.getAllPages('/classes/groups', itemsKey: 'groups');
+      courses = [];
+    } else {
+      final coursePath = widget.childId != null
+          ? '/courses?childId=${Uri.encodeQueryComponent(widget.childId!)}'
+          : '/courses';
+      courses = await api.getAllPages(coursePath, itemsKey: 'courses');
+      classGroups = [];
+    }
+    _filtersLoaded = true;
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        items = [];
+        hasMore = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
-      final parts = <String>[];
+      final offset = reset ? 0 : items.length;
+      final parts = <String>[
+        'limit=$_pageSize',
+        'offset=$offset',
+      ];
       // Course page: all due dates; elsewhere students see upcoming only.
       if (!isTeacher && !courseLocked) parts.add('upcoming=true');
-      if (widget.childId != null) parts.add('childId=${widget.childId}');
+      if (widget.childId != null) {
+        parts.add('childId=${Uri.encodeQueryComponent(widget.childId!)}');
+      }
       if (!isTeacher && status != 'all') parts.add('status=$status');
       final effectiveCourseId = courseLocked ? widget.lockedCourseId : courseId;
       if (effectiveCourseId != null && effectiveCourseId.isNotEmpty) {
@@ -94,36 +159,38 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
         parts.add('from=${d.toIso8601String()}');
       }
       if (widget.mineOnly) parts.add('mine=true');
-      final qs = parts.isEmpty ? '' : '?${parts.join('&')}';
-      final childQ =
-          widget.childId != null ? '?childId=${widget.childId}' : '';
-
-      if (isTeacher && !courseLocked) {
-        final results = await Future.wait([
-          api.get('/assignments$qs'),
-          api.get('/classes/groups'),
-        ]);
-        items = (results[0] as List).cast<Map<String, dynamic>>();
-        classGroups = results[1] as List<dynamic>;
-        courses = [];
-      } else if (!isTeacher && !courseLocked) {
-        final results = await Future.wait([
-          api.get('/assignments$qs'),
-          api.get('/courses$childQ'),
-        ]);
-        items = (results[0] as List).cast<Map<String, dynamic>>();
-        courses = results[1] as List<dynamic>;
-        classGroups = [];
-      } else {
-        items = (await api.get('/assignments$qs') as List)
-            .cast<Map<String, dynamic>>();
-        courses = [];
-        classGroups = [];
+      final q = query.trim();
+      if (q.isNotEmpty) {
+        parts.add('q=${Uri.encodeQueryComponent(q)}');
       }
+
+      final futures = <Future>[
+        api.get('/assignments?${parts.join('&')}'),
+      ];
+      if (reset && !courseLocked && !_filtersLoaded) {
+        futures.add(_ensureFilters());
+      }
+      final results = await Future.wait(futures);
+      final data = results[0] as Map<String, dynamic>;
+      final page = (data['assignments'] as List<dynamic>? ?? [])
+          .cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      setState(() {
+        items = reset ? page : [...items, ...page];
+        hasMore = data['hasMore'] == true;
+      });
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -163,19 +230,6 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
     return items;
   }
 
-  List<Map<String, dynamic>> get _filtered {
-    return items.where((item) {
-      final cls = item['class'] as Map?;
-      final groupName = cls?['group']?['name'] as String?;
-      return matchesSearch(query, [
-        item['title'] as String?,
-        item['subject'] as String?,
-        cls?['name'] as String?,
-        groupName,
-      ]);
-    }).toList();
-  }
-
   String _classLabel(Map<String, dynamic> item) {
     final cls = item['class'] as Map?;
     if (cls == null) return '';
@@ -190,7 +244,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
     final body = <String, dynamic>{'done': done};
     if (widget.childId != null) body['studentId'] = widget.childId;
     await api.patch('/assignments/${item['id']}/completion', body);
-    await _load();
+    await _load(reset: true);
   }
 
   Future<void> _open(Map<String, dynamic> item) async {
@@ -202,21 +256,20 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
           userId: widget.userId,
           childId: widget.childId,
           canEdit: isTeacher,
-          onChanged: _load,
+          onChanged: () => _load(reset: true),
         ),
       ),
     );
-    await _load();
+    await _load(reset: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final primary = Theme.of(context).colorScheme.primary;
-    final filtered = _filtered;
     final body = FloatingSearchLayer(
       value: query,
-      onChanged: (v) => setState(() => query = v),
+      onChanged: _onQueryChanged,
       glassNav: false,
       child: Column(
         children: [
@@ -240,7 +293,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                         selected: status == 'all',
                         onSelected: (_) {
                           setState(() => status = 'all');
-                          _load();
+                          _load(reset: true);
                         },
                         visualDensity: VisualDensity.compact,
                       ),
@@ -249,7 +302,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                         selected: status == 'undone',
                         onSelected: (_) {
                           setState(() => status = 'undone');
-                          _load();
+                          _load(reset: true);
                         },
                         visualDensity: VisualDensity.compact,
                       ),
@@ -258,7 +311,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                         selected: status == 'done',
                         onSelected: (_) {
                           setState(() => status = 'done');
-                          _load();
+                          _load(reset: true);
                         },
                         visualDensity: VisualDensity.compact,
                       ),
@@ -282,7 +335,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                                 items: _classFilterItems(l10n),
                                 onChanged: (v) {
                                   setState(() => classFilter = v);
-                                  _load();
+                                  _load(reset: true);
                                 },
                               )
                             : DropdownButtonFormField<String?>(
@@ -313,7 +366,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                                 ],
                                 onChanged: (v) {
                                   setState(() => courseId = v);
-                                  _load();
+                                  _load(reset: true);
                                 },
                               ),
                       ),
@@ -344,7 +397,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                         );
                         if (picked != null) {
                           setState(() => fromDate = picked);
-                          await _load();
+                          await _load(reset: true);
                         }
                       },
                     ),
@@ -354,7 +407,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                         icon: const Icon(Icons.clear, size: 18),
                         onPressed: () {
                           setState(() => fromDate = null);
-                          _load();
+                          _load(reset: true);
                         },
                       ),
                   ],
@@ -366,7 +419,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
           Expanded(
             child: RefreshIndicator(
               color: brandFg(primary),
-              onRefresh: _load,
+              onRefresh: () => _load(reset: true),
               child: loading
                   ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
@@ -388,7 +441,7 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                             ),
                           ],
                         )
-                      : filtered.isEmpty
+                      : items.isEmpty
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: floatingListPadding(
@@ -403,14 +456,23 @@ class _HomeworkListScreenState extends State<HomeworkListScreen> {
                               ],
                             )
                           : ListView.builder(
+                              controller: _scroll,
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: floatingListPadding(
                                 context,
                                 glassNav: false,
                               ),
-                              itemCount: filtered.length,
+                              itemCount: items.length + (loadingMore ? 1 : 0),
                               itemBuilder: (context, i) {
-                                final item = filtered[i];
+                                if (i >= items.length) {
+                                  return const Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  );
+                                }
+                                final item = items[i];
                                 final done = item['done'] == true;
                                 final subject =
                                     item['subject'] as String? ?? '';

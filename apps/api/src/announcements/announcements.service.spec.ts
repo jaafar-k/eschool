@@ -35,6 +35,7 @@ function mockModel(terminal: {
   }
   api.first = vi.fn().mockResolvedValue(terminal.first ?? null);
   api.all = vi.fn().mockResolvedValue(terminal.all ?? []);
+  api.aggregate = vi.fn().mockResolvedValue({ n: 0 });
   api.create = vi.fn().mockResolvedValue(terminal.create ?? {});
   api.update = vi.fn().mockResolvedValue(terminal.update ?? {});
   api.updateAndCount = vi

@@ -100,17 +100,30 @@ export class AttachmentsService {
     targetType: AttachmentTargetType,
     targetId: string,
     actor: AuthUser,
+    opts?: { limit?: number; offset?: number },
   ) {
+    const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 100);
+    const offset = Math.max(opts?.offset ?? 0, 0);
     await this.assertCanView(targetType, targetId, actor);
-    return this.prisma.orm.Attachment.where({
+    const q = this.prisma.orm.Attachment.where({
       targetType,
       targetId,
-    })
-      .where((a) => a.deletedAt.isNull())
+    }).where((a) => a.deletedAt.isNull());
+    const listQ = q
       .include('uploader', (u) => u.select(...authorFields))
-      .orderBy((a) => a.createdAt.asc())
-      .limit(200)
-      .all();
+      .orderBy((a) => a.createdAt.asc());
+    const [countRow, attachments] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
+    return {
+      attachments,
+      total,
+      hasMore: offset + attachments.length < total,
+      limit,
+      offset,
+    };
   }
 
   /** Reject dangerous / spoofed uploads before writing to disk. */

@@ -97,7 +97,7 @@ export function CourseCreatePage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    Promise.all([api.classes.list(), api.users.list()])
+    Promise.all([api.classes.listAll(), api.users.listAll({ role: 'TEACHER' })])
       .then(([c, u]) => {
         setClasses(c);
         setUsers(u);
@@ -105,7 +105,7 @@ export function CourseCreatePage() {
       .catch((e) => toast.error(e instanceof Error ? e.message : t('common.error')));
   }, [t]);
 
-  const teachers = users.filter((u) => u.role === 'TEACHER');
+  const teachers = users;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -181,7 +181,11 @@ export function CourseEditPage() {
 
   useEffect(() => {
     if (!id) return;
-    Promise.all([api.courses.get(id), api.classes.list(), api.users.list()])
+    Promise.all([
+      api.courses.get(id),
+      api.classes.listAll(),
+      api.users.listAll({ role: 'TEACHER' }),
+    ])
       .then(([course, c, u]) => {
         setName(course.name);
         setDescription(course.description ?? '');
@@ -194,7 +198,7 @@ export function CourseEditPage() {
       .finally(() => setLoading(false));
   }, [id, t]);
 
-  const teachers = users.filter((u) => u.role === 'TEACHER');
+  const teachers = users;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();

@@ -157,8 +157,8 @@ export function LoginPage() {
   const { user, login, loading } = useAuth();
   const { school } = useBranding();
   const { t } = useTranslation();
-  const [email, setEmail] = useState('admin@eschool.test');
-  const [password, setPassword] = useState('Password1');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 

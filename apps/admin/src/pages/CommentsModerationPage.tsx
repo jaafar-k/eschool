@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageSquareWarning, Eye, EyeOff, Trash2, BookOpen } from 'lucide-react';
 import { api } from '../lib/api';
@@ -11,7 +11,7 @@ import {
 } from '../components/BlockedWordsPanel';
 import { EmptyState, LoadingState } from '../components/EmptyState';
 import { PhoneList, PhoneRow } from '../components/PhoneList';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { toast } from '../lib/toast';
 
 type ModComment = {
@@ -36,39 +36,48 @@ type ModComment = {
 
 export function CommentsModerationPage() {
   const { t } = useTranslation();
-  const [rows, setRows] = useState<ModComment[]>([]);
-
-  const [loading, setLoading] = useState(true);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState('all');
   const [targetType, setTargetType] = useState('');
   const [showWords, setShowWords] = useState(false);
   const [catalog, setCatalog] = useState<BlockedCatalog | null>(null);
   const [wordsBusy, setWordsBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+      filter,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const res = await api.comments.moderation({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+        visibility: filter && filter !== 'all' ? filter : undefined,
+        targetType: targetType || undefined,
+      });
+      return { items: res.comments, total: res.total };
+    },
+    [targetType],
+  );
 
-    try {
-      const params = new URLSearchParams();
-      if (visibility && visibility !== 'all') {
-        params.set('visibility', visibility);
-      }
-      if (targetType) params.set('targetType', targetType);
-      params.set('take', '150');
-      const q = params.toString();
-      setRows(await api.comments.moderation(q));
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('common.error'));
-      setRows([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [visibility, targetType, t]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const list = useServerListQuery<ModComment>({
+    load,
+    defaultSortKey: 'date',
+    defaultSortDir: 'desc',
+    defaultFilter: 'all',
+    reloadToken,
+    onError: (m) => toast.error(m),
+  });
 
   async function loadCatalog() {
     try {
@@ -103,51 +112,13 @@ export function CommentsModerationPage() {
     }
   }
 
-  const searchKeys = useCallback(
-    (c: ModComment) => [
-      c.body,
-      c.targetType,
-      c.targetLabel,
-      c.author?.firstName,
-      c.author?.lastName,
-      c.author?.email,
-      ...(c.blockedHits ?? []),
-    ],
-    [],
-  );
-
-  const getSortValue = useCallback((c: ModComment, key: string) => {
-    switch (key) {
-      case 'date':
-        return new Date(c.createdAt).getTime();
-      case 'author':
-        return c.author
-          ? `${c.author.lastName} ${c.author.firstName}`
-          : '';
-      case 'target':
-        return c.targetLabel || c.targetType;
-      case 'status':
-        return c.hiddenAt ? 1 : 0;
-      default:
-        return '';
-    }
-  }, []);
-
-  const list = useListQuery({
-    items: rows,
-    searchKeys,
-    getSortValue,
-    defaultSortKey: 'date',
-    defaultSortDir: 'desc',
-  });
-
   const hiddenCount = useMemo(
-    () => rows.filter((r) => r.hiddenAt).length,
-    [rows],
+    () => list.pageItems.filter((r) => r.hiddenAt).length,
+    [list.pageItems],
   );
   const flaggedCount = useMemo(
-    () => rows.filter((r) => r.hasBlockedLanguage).length,
-    [rows],
+    () => list.pageItems.filter((r) => r.hasBlockedLanguage).length,
+    [list.pageItems],
   );
 
   async function onHide(id: string, hidden: boolean) {
@@ -155,7 +126,7 @@ export function CommentsModerationPage() {
 
     try {
       await api.comments.setVisibility(id, hidden);
-      await load();
+      reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('common.error'));
     } finally {
@@ -169,12 +140,17 @@ export function CommentsModerationPage() {
 
     try {
       await api.comments.remove(id);
-      await load();
+      reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('common.error'));
     } finally {
       setBusyId(null);
     }
+  }
+
+  function onTargetTypeChange(v: string) {
+    setTargetType(v);
+    reload();
   }
 
   function targetTypeLabel(type: string) {
@@ -192,7 +168,7 @@ export function CommentsModerationPage() {
 
   const filtered = Boolean(
     list.query.trim() ||
-      (visibility && visibility !== 'all') ||
+      (list.filter && list.filter !== 'all') ||
       targetType,
   );
   const emptyState =
@@ -226,7 +202,7 @@ export function CommentsModerationPage() {
       />
 
       <p className="es-list-meta">
-        <span>{t('comments.statsTotal', { count: rows.length })}</span>
+        <span>{t('comments.statsTotal', { count: list.total })}</span>
         <span aria-hidden>·</span>
         <span>{t('comments.statsHidden', { count: hiddenCount })}</span>
         <span aria-hidden>·</span>
@@ -248,8 +224,8 @@ export function CommentsModerationPage() {
         query={list.query}
         onQueryChange={list.setQuery}
         searchPlaceholder={t('comments.search')}
-        filter={visibility}
-        onFilterChange={setVisibility}
+        filter={list.filter}
+        onFilterChange={list.setFilter}
         filterLabel={t('comments.visibility')}
         filterOptions={[
           { value: 'all', label: t('comments.visibilityAll') },
@@ -257,7 +233,7 @@ export function CommentsModerationPage() {
           { value: 'hidden', label: t('comments.visibilityHidden') },
         ]}
         secondaryFilter={targetType}
-        onSecondaryFilterChange={setTargetType}
+        onSecondaryFilterChange={onTargetTypeChange}
         secondaryFilterLabel={t('comments.targetType')}
         secondaryFilterOptions={[
           { value: '', label: t('common.all') },
@@ -272,7 +248,7 @@ export function CommentsModerationPage() {
         pageSize={list.pageSize}
       />
 
-      {loading ? (
+      {list.loading ? (
         <LoadingState label={t('common.loading')} />
       ) : (
         <>

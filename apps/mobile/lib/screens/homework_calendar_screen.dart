@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../api.dart';
@@ -34,13 +36,20 @@ class HomeworkCalendarScreen extends StatefulWidget {
 }
 
 class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
+  static const _pageSize = 100;
+
   DateTime selected = DateTime.now();
   HwRange range = HwRange.day;
   List<Map<String, dynamic>> items = [];
   List<dynamic> classGroups = [];
   bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = false;
   String? error;
   String query = '';
+  Timer? _searchDebounce;
+  bool _groupsLoaded = false;
+  bool _truncationSnackShown = false;
   /// Teacher: null = all, `g:ID` = main class, `s:ID` = section.
   String? classFilter;
   /// Students/parents: only show unfinished assignments when true.
@@ -57,7 +66,13 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 
   @override
@@ -65,8 +80,17 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.childId != widget.childId ||
         oldWidget.mineOnly != widget.mineOnly) {
-      _load();
+      _groupsLoaded = false;
+      _load(reset: true);
     }
+  }
+
+  void _onQueryChanged(String value) {
+    setState(() => query = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _load(reset: true);
+    });
   }
 
   DateTime get _localDay =>
@@ -100,18 +124,37 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     return '$y-$m-$day';
   }
 
-  Future<void> _load() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
+  Future<void> _ensureGroups() async {
+    if (_groupsLoaded || !isTeacher) return;
+    classGroups =
+        await api.getAllPages('/classes/groups', itemsKey: 'groups');
+    _groupsLoaded = true;
+  }
+
+  Future<void> _load({required bool reset}) async {
+    if (reset) {
+      setState(() {
+        loading = true;
+        error = null;
+        items = [];
+        hasMore = false;
+        _truncationSnackShown = false;
+      });
+    } else {
+      if (loadingMore || !hasMore) return;
+      setState(() => loadingMore = true);
+    }
+
     try {
+      final offset = reset ? 0 : items.length;
       final (from, to) = _bounds;
       final fromUtc = DateTime.utc(from.year, from.month, from.day);
       final toUtc = DateTime.utc(to.year, to.month, to.day);
       final parts = <String>[
         'from=${fromUtc.toIso8601String()}',
         'to=${toUtc.toIso8601String()}',
+        'limit=$_pageSize',
+        'offset=$offset',
       ];
       if (widget.childId != null) parts.add('childId=${widget.childId}');
       if (widget.mineOnly) parts.add('mine=true');
@@ -123,24 +166,46 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
           parts.add('classId=${classFilter!.substring(2)}');
         }
       }
+      final q = query.trim();
+      if (q.isNotEmpty) {
+        parts.add('q=${Uri.encodeQueryComponent(q)}');
+      }
 
-      if (isTeacher) {
-        final results = await Future.wait([
-          api.get('/assignments?${parts.join('&')}'),
-          api.get('/classes/groups'),
-        ]);
-        items = (results[0] as List).cast<Map<String, dynamic>>();
-        classGroups = results[1] as List<dynamic>;
-      } else {
-        final list =
-            await api.get('/assignments?${parts.join('&')}') as List<dynamic>;
-        items = list.cast<Map<String, dynamic>>();
-        classGroups = [];
+      final futures = <Future>[
+        api.get('/assignments?${parts.join('&')}'),
+      ];
+      if (reset && isTeacher && !_groupsLoaded) {
+        futures.add(_ensureGroups());
+      }
+      final results = await Future.wait(futures);
+      final data = results[0] as Map<String, dynamic>;
+      final page = (data['assignments'] as List<dynamic>? ?? [])
+          .cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      final more = data['hasMore'] == true;
+      setState(() {
+        items = reset ? page : [...items, ...page];
+        hasMore = more;
+      });
+      if (reset && more && !_truncationSnackShown && mounted) {
+        _truncationSnackShown = true;
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.loadMore)),
+        );
       }
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      if (!mounted) return;
+      if (reset) {
+        error = e.toString().replaceFirst('Exception: ', '');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() {
+          loading = false;
+          loadingMore = false;
+        });
+      }
     }
   }
 
@@ -159,7 +224,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
           ),
       };
     });
-    _load();
+    _load(reset: true);
   }
 
   Future<void> _pickDate() async {
@@ -171,7 +236,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     );
     if (picked != null) {
       setState(() => selected = picked);
-      await _load();
+      await _load(reset: true);
     }
   }
 
@@ -296,7 +361,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
         unfinishedOnly = draftUnfinished;
         classFilter = draftClass;
       });
-      await _load();
+      await _load(reset: true);
     }
   }
 
@@ -336,16 +401,26 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     return out;
   }
 
-  List<Map<String, dynamic>> get _visible {
-    return items.where((item) {
-      final cls = item['class'] as Map?;
-      return matchesSearch(query, [
-        item['title'] as String?,
-        item['subject'] as String?,
-        cls?['name'] as String?,
-        cls?['group']?['name'] as String?,
-      ]);
-    }).toList();
+  List<Map<String, dynamic>> get _visible => items;
+
+  Widget _loadMoreControl(AppLocalizations l10n) {
+    if (!hasMore) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.page,
+        vertical: AppSpace.md,
+      ),
+      child: TextButton(
+        onPressed: loadingMore ? null : () => _load(reset: false),
+        child: loadingMore
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(l10n.loadMore),
+      ),
+    );
   }
 
   String _sectionKey(Map<String, dynamic> item) {
@@ -409,7 +484,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
     final body = <String, dynamic>{'done': done};
     if (widget.childId != null) body['studentId'] = widget.childId;
     await api.patch('/assignments/${item['id']}/completion', body);
-    await _load();
+    await _load(reset: true);
   }
 
   Future<void> _open(Map<String, dynamic> item) async {
@@ -421,11 +496,11 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
           userId: widget.userId,
           childId: widget.childId,
           canEdit: isTeacher,
-          onChanged: _load,
+          onChanged: () => _load(reset: true),
         ),
       ),
     );
-    await _load();
+    await _load(reset: true);
   }
 
   String get _headerTitle {
@@ -463,7 +538,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
 
     return FloatingSearchLayer(
       value: query,
-      onChanged: (v) => setState(() => query = v),
+      onChanged: _onQueryChanged,
       // Always clear shell nav (pushed homework pages keep the glass bar).
       glassNav: true,
       actionButton: widget.onAdd == null
@@ -546,7 +621,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
           Expanded(
             child: RefreshIndicator(
               color: brandFg(primary),
-              onRefresh: _load,
+              onRefresh: () => _load(reset: true),
               child: loading
                   ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
@@ -626,6 +701,7 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
           tests,
           groupByDay: range != HwRange.day,
         ),
+        _loadMoreControl(l10n),
       ],
     );
   }
@@ -706,6 +782,8 @@ class _HomeworkCalendarScreenState extends State<HomeworkCalendarScreen> {
         children.addAll(_sectionBlocks(l10n, dayItems));
       }
     }
+
+    children.add(_loadMoreControl(l10n));
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),

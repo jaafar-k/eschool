@@ -5,11 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import { or } from '@prisma/orm-sqlite/orm-client';
 import { Role } from '../prisma/enums.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, type AppDb } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
 import { CreateUserDto, UpdateUserDto } from './dto.js';
-import { AuthUser, sanitizeUser } from '../common/decorators.js';
+import { AuthUser, sanitizeUser, userSafeFields } from '../common/decorators.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   emptyImportResult,
@@ -19,12 +20,32 @@ import {
   type CsvImportResult,
 } from '../common/csv.js';
 
+export type ListUsersOpts = {
+  limit?: number;
+  offset?: number;
+  q?: string;
+  role?: Role;
+  sort?: 'name' | 'email' | 'role';
+  dir?: 'asc' | 'desc';
+};
+
 /** Roles allowed via CSV import - never escalate to admin via file. */
 const IMPORTABLE_ROLES = new Set<Role>([
   Role.STUDENT,
   Role.TEACHER,
   Role.PARENT,
 ]);
+
+function sqlQuote(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+/** Raw affected-count plan from a full SQL string (tx exposes execute, not raw). */
+function rawAffectedCount(raw: AppDb['raw'], sql: string) {
+  const strings = [sql] as unknown as TemplateStringsArray;
+  (strings as { raw: readonly string[] }).raw = [sql];
+  return raw.sql(strings).affectedCount().build();
+}
 
 @Injectable()
 export class UsersService {
@@ -41,23 +62,53 @@ export class UsersService {
     }
   }
 
-  async findAll(actor: AuthUser) {
-    const users = await this.prisma.orm.User.where({ schoolId: actor.schoolId })
-      .where((u) => u.deletedAt.isNull())
-      .select(
-        'id',
-        'email',
-        'phone',
-        'firstName',
-        'lastName',
-        'role',
-        'schoolId',
-        'deletedAt',
-        'createdAt',
-      )
-      .orderBy([(u) => u.role.asc(), (u) => u.lastName.asc()])
-      .all();
-    return users;
+  async findAll(actor: AuthUser, opts: ListUsersOpts = {}) {
+    const limit = Math.min(Math.max(opts.limit ?? 50, 1), 100);
+    const offset = Math.max(opts.offset ?? 0, 0);
+    const desc = opts.dir === 'desc';
+    const sort = opts.sort ?? 'name';
+
+    let base = this.prisma.orm.User.where({ schoolId: actor.schoolId }).where(
+      (u) => u.deletedAt.isNull(),
+    );
+    if (opts.role) {
+      base = base.where({ role: opts.role });
+    }
+    const q = opts.q?.trim();
+    if (q) {
+      const like = `%${q}%`;
+      base = base.where((u) =>
+        or(u.firstName.like(like), u.lastName.like(like), u.email.like(like)),
+      );
+    }
+
+    let listQ = base.select(...userSafeFields);
+    if (sort === 'email') {
+      listQ = listQ.orderBy((u) => (desc ? u.email.desc() : u.email.asc()));
+    } else if (sort === 'role') {
+      listQ = listQ.orderBy([
+        (u) => (desc ? u.role.desc() : u.role.asc()),
+        (u) => u.lastName.asc(),
+      ]);
+    } else {
+      listQ = listQ.orderBy([
+        (u) => (desc ? u.lastName.desc() : u.lastName.asc()),
+        (u) => u.firstName.asc(),
+      ]);
+    }
+
+    const [countRow, users] = await Promise.all([
+      base.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
+    return {
+      users,
+      total,
+      hasMore: offset + users.length < total,
+      limit,
+      offset,
+    };
   }
 
   async findOne(id: string, actor: AuthUser) {
@@ -66,17 +117,7 @@ export class UsersService {
       schoolId: actor.schoolId,
     })
       .where((u) => u.deletedAt.isNull())
-      .select(
-        'id',
-        'email',
-        'phone',
-        'firstName',
-        'lastName',
-        'role',
-        'schoolId',
-        'deletedAt',
-        'createdAt',
-      )
+      .select(...userSafeFields)
       .first();
     if (!user) throw new NotFoundException('User not found');
     return user;
@@ -167,11 +208,16 @@ export class UsersService {
       }
       data.email = email;
     }
+    const passwordChanged = Boolean(dto.password);
     const user = await this.prisma.transaction(async (tx) => {
       if (softDeleteRename) {
         await tx.orm.User.where({ id: softDeleteRename.id }).update({
           email: softDeleteRename.email,
         });
+      }
+      // Password change invalidates every device session for this user.
+      if (passwordChanged) {
+        await tx.orm.RefreshToken.where({ userId: id }).delete();
       }
       return tx.orm.User.where({ id }).update(data);
     });
@@ -201,10 +247,12 @@ export class UsersService {
     const now = new Date();
     await this.prisma.transaction(async (tx) => {
       await tx.orm.RefreshToken.where({ userId: id }).delete();
-      await tx.orm.User.where({ id }).update({
-        deletedAt: now,
-        email: `deleted.${id}.${user.email}`,
-      });
+      await tx.execute(
+        rawAffectedCount(
+          this.prisma.raw,
+          `UPDATE User SET deletedAt = ${sqlQuote(now.toISOString())}, email = ${sqlQuote(`deleted.${id}.${user.email}`)} WHERE id = ${sqlQuote(id)} AND deletedAt IS NULL`,
+        ),
+      );
     });
     await this.audit.log({
       schoolId: actor.schoolId,
@@ -225,17 +273,20 @@ export class UsersService {
     const users = await this.prisma.orm.User.where((u) => u.id.in(unique))
       .where({ schoolId: actor.schoolId })
       .where((u) => u.deletedAt.isNull())
+      .select('id', 'email')
       .all();
     if (!users.length) throw new NotFoundException('No users found');
+    const userIds = users.map((u) => u.id);
     const now = new Date();
+    // 2 statements total - revoke sessions + soft-delete/free emails (no N-row loop)
     await this.prisma.transaction(async (tx) => {
-      for (const u of users) {
-        await tx.orm.RefreshToken.where({ userId: u.id }).delete();
-        await tx.orm.User.where({ id: u.id }).update({
-          deletedAt: now,
-          email: `deleted.${u.id}.${u.email}`,
-        });
-      }
+      await tx.orm.RefreshToken.where((t) => t.userId.in(userIds)).delete();
+      await tx.execute(
+        rawAffectedCount(
+          this.prisma.raw,
+          `UPDATE User SET deletedAt = ${sqlQuote(now.toISOString())}, email = 'deleted.' || id || '.' || email WHERE id IN (${userIds.map(sqlQuote).join(',')}) AND deletedAt IS NULL`,
+        ),
+      );
     });
     await this.audit.log({
       schoolId: actor.schoolId,
@@ -477,12 +528,58 @@ export class UsersService {
 
     try {
       await this.prisma.transaction(async (tx) => {
-        for (const r of softDeleteRenames) {
-          await tx.orm.User.where({ id: r.id }).update({ email: r.email });
+        // Set-based renames / updates - avoid N single-row awaits in the write tx
+        if (softDeleteRenames.length) {
+          const cases = softDeleteRenames
+            .map((r) => `WHEN ${sqlQuote(r.id)} THEN ${sqlQuote(r.email)}`)
+            .join(' ');
+          const ids = softDeleteRenames.map((r) => sqlQuote(r.id)).join(',');
+          await tx.execute(
+            rawAffectedCount(
+              this.prisma.raw,
+              `UPDATE User SET email = CASE id ${cases} END WHERE id IN (${ids})`,
+            ),
+          );
         }
-        for (const u of toUpdate) {
-          const { id, ...data } = u;
-          await tx.orm.User.where({ id }).update(data);
+        if (toUpdate.length) {
+          const ids = toUpdate.map((u) => sqlQuote(u.id)).join(',');
+          const firstName = toUpdate
+            .map((u) => `WHEN ${sqlQuote(u.id)} THEN ${sqlQuote(u.firstName)}`)
+            .join(' ');
+          const lastName = toUpdate
+            .map((u) => `WHEN ${sqlQuote(u.id)} THEN ${sqlQuote(u.lastName)}`)
+            .join(' ');
+          const role = toUpdate
+            .map((u) => `WHEN ${sqlQuote(u.id)} THEN ${sqlQuote(u.role)}`)
+            .join(' ');
+          const phone = toUpdate
+            .map((u) =>
+              u.phone == null
+                ? `WHEN ${sqlQuote(u.id)} THEN NULL`
+                : `WHEN ${sqlQuote(u.id)} THEN ${sqlQuote(u.phone)}`,
+            )
+            .join(' ');
+          const password = toUpdate
+            .map((u) =>
+              u.passwordHash
+                ? `WHEN ${sqlQuote(u.id)} THEN ${sqlQuote(u.passwordHash)}`
+                : `WHEN ${sqlQuote(u.id)} THEN passwordHash`,
+            )
+            .join(' ');
+          await tx.execute(
+            rawAffectedCount(
+              this.prisma.raw,
+              `UPDATE User SET firstName = CASE id ${firstName} END, lastName = CASE id ${lastName} END, role = CASE id ${role} END, phone = CASE id ${phone} END, passwordHash = CASE id ${password} END WHERE id IN (${ids})`,
+            ),
+          );
+          const passwordChangedIds = toUpdate
+            .filter((u) => u.passwordHash)
+            .map((u) => u.id);
+          if (passwordChangedIds.length) {
+            await tx.orm.RefreshToken.where((t) =>
+              t.userId.in(passwordChangedIds),
+            ).delete();
+          }
         }
         if (toCreate.length) {
           await tx.orm.User.createAll(toCreate);

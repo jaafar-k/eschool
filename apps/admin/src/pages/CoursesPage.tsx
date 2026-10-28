@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BookOpen } from 'lucide-react';
@@ -12,7 +12,7 @@ import {
   RowCheckbox,
   SelectAllTh,
 } from '../components/BulkActions';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { toast } from '../lib/toast';
 
@@ -34,50 +34,43 @@ type CourseRow = {
 
 export function CoursesPage() {
   const { t } = useTranslation();
-  const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
 
-  async function load() {
-    setCourses(await api.courses.list());
-  }
-
-  useEffect(() => {
-    load().catch((e) => toast.error(e instanceof Error ? e.message : 'Failed'));
-  }, []);
-
-  const searchKeys = useCallback(
-    (c: CourseRow) => [
-      c.name,
-      c.description,
-      c.class?.name,
-      c.class?.group?.name,
-      c.teacher ? `${c.teacher.firstName} ${c.teacher.lastName}` : '',
-    ],
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+      sortKey,
+      sortDir,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const sort =
+        sortKey === 'class' || sortKey === 'name' ? sortKey : 'name';
+      const res = await api.courses.list({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+        sort,
+        dir: sortDir,
+      });
+      return { items: res.courses, total: res.total };
+    },
     [],
   );
-  const getSortValue = useCallback((c: CourseRow, key: string) => {
-    switch (key) {
-      case 'name':
-        return c.name;
-      case 'class':
-        return c.class
-          ? `${c.class.group?.name ?? ''} ${c.class.name}`
-          : '';
-      case 'teacher':
-        return c.teacher
-          ? `${c.teacher.firstName} ${c.teacher.lastName}`
-          : '';
-      case 'chapters':
-        return c._count?.chapters ?? 0;
-      default:
-        return '';
-    }
-  }, []);
 
-  const list = useListQuery({
-    items: courses,
-    searchKeys,
-    getSortValue,
+  const list = useServerListQuery<CourseRow>({
+    load,
     defaultSortKey: 'name',
+    reloadToken,
+    onError: (m) => toast.error(m),
   });
 
   const pageIds = useMemo(
@@ -91,7 +84,7 @@ export function CoursesPage() {
     try {
       await api.courses.remove(id);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -108,7 +101,7 @@ export function CoursesPage() {
     try {
       await api.courses.bulkRemove(sel.selectedIds);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -168,20 +161,8 @@ export function CoursesPage() {
                 dir={list.sortDir}
                 onSort={list.toggleSort}
               />
-              <SortableTh
-                label={t('courses.teacher')}
-                sortKey="teacher"
-                activeKey={list.sortKey}
-                dir={list.sortDir}
-                onSort={list.toggleSort}
-              />
-              <SortableTh
-                label={t('courses.chapters')}
-                sortKey="chapters"
-                activeKey={list.sortKey}
-                dir={list.sortDir}
-                onSort={list.toggleSort}
-              />
+              <th className="px-4 py-3">{t('courses.teacher')}</th>
+              <th className="px-4 py-3">{t('courses.chapters')}</th>
               <th className="px-4 py-3">{t('common.actions')}</th>
             </tr>
           </thead>
@@ -217,7 +198,7 @@ export function CoursesPage() {
                 </td>
               </tr>
             ))}
-            {list.total === 0 && (
+            {!list.loading && list.total === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center es-muted">
                   {t('common.noResults')}

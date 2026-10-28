@@ -22,6 +22,7 @@ import { GradesService } from './grades.service.js';
 import {
   CreateGradeDto,
   GradeQueryDto,
+  ListGradeStudentsQueryDto,
   StudentSheetQueryDto,
   UpdateGradeDto,
 } from './dto.js';
@@ -76,8 +77,11 @@ export class GradesController {
 
   @Get('students')
   @Roles(Role.ADMIN, Role.TEACHER)
-  listStudents(@CurrentUser() user: AuthUser) {
-    return this.grades.listStudents(user);
+  listStudents(
+    @Query() query: ListGradeStudentsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.grades.listStudents(query, user);
   }
 
   @Get('students/:studentId/sheet')

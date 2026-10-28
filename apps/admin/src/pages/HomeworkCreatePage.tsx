@@ -33,7 +33,7 @@ export function HomeworkCreatePage() {
 
   useEffect(() => {
     api.classes
-      .list()
+      .listAll()
       .then(setClasses)
       .catch((e) => toast.error(e.message));
   }, []);

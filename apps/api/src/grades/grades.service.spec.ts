@@ -12,6 +12,7 @@ function ormModel(terminals: Record<string, unknown> = {}) {
   const chain: Record<string, unknown> = {
     first: vi.fn().mockResolvedValue(null),
     all: vi.fn().mockResolvedValue([]),
+    aggregate: vi.fn().mockResolvedValue({ n: 0 }),
     create: vi.fn().mockResolvedValue({}),
     update: vi.fn().mockResolvedValue({}),
     ...terminals,

@@ -307,6 +307,7 @@
     "nextWeek": "Next week",
     "thisWeek": "This week",
     "noSessions": "No sessions this day",
+    "truncatedNotice": "Schedule results are truncated. Filter by class to see everything.",
     "today": "Today",
     "kind": "Type",
     "lesson": "Lesson",

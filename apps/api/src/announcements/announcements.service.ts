@@ -88,6 +88,8 @@ export class AnnouncementsService {
   }
 
   async list(query: AnnouncementQueryDto, actor: AuthUser) {
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const offset = Math.max(query.offset ?? 0, 0);
     const classIds = await this.classIdsForViewer(actor, query.childId);
     // Intersect query.classId with the viewer's allowed set (never replace it)
     let scopedClassIds = classIds;
@@ -97,15 +99,30 @@ export class AnnouncementsService {
       }
       scopedClassIds = [query.classId];
     }
-    return this.prisma.orm.Announcement.where((a) => a.deletedAt.isNull())
-      .where((a) =>
-        a.classId.in(scopedClassIds.length ? scopedClassIds : ['__none__']),
-      )
+    let base = this.prisma.orm.Announcement.where((a) => a.deletedAt.isNull()).where(
+      (a) => a.classId.in(scopedClassIds.length ? scopedClassIds : ['__none__']),
+    );
+    const q = query.q?.trim();
+    if (q) {
+      const like = `%${q}%`;
+      base = base.where((a) => or(a.title.like(like), a.body.like(like)));
+    }
+    const listQ = base
       .include('author', (a) => a.select('id', 'firstName', 'lastName'))
       .include('class')
-      .orderBy((a) => a.createdAt.desc())
-      .limit(50)
-      .all();
+      .orderBy((a) => a.createdAt.desc());
+    const [countRow, announcements] = await Promise.all([
+      base.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
+    return {
+      announcements,
+      total,
+      hasMore: offset + announcements.length < total,
+      limit,
+      offset,
+    };
   }
 
   async getOne(id: string, actor: AuthUser, childId?: string) {

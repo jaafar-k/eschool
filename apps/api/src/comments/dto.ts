@@ -19,6 +19,19 @@ export class ListCommentsDto {
   @IsString()
   @MinLength(1)
   targetId!: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 export class CreateCommentDto {
@@ -63,6 +76,20 @@ export class ModerationQueryDto {
   @IsString()
   to?: string;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+
+  /** @deprecated Prefer `limit`. */
   @IsOptional()
   @Type(() => Number)
   @IsInt()

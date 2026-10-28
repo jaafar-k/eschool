@@ -516,6 +516,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get commentHint => 'أضف تعليقاً…';
 
   @override
+  String get loadMore => 'تحميل المزيد';
+
+  @override
   String get editLesson => 'تعديل الدرس';
 
   @override

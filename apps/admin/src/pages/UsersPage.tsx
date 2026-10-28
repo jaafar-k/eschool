@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Plus, Users } from 'lucide-react';
@@ -16,46 +16,49 @@ import {
 } from '../components/BulkActions';
 import { EmptyState } from '../components/EmptyState';
 import { PhoneList, PhoneRow, PhoneSelectAll } from '../components/PhoneList';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { toast } from '../lib/toast';
 
 export function UsersPage() {
   const { t } = useTranslation();
-  const [users, setUsers] = useState<User[]>([]);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
 
-  async function load() {
-    setUsers(await api.users.list());
-  }
-
-  useEffect(() => {
-    load().catch((e) => toast.error(e instanceof Error ? e.message : 'Failed'));
-  }, []);
-
-  const searchKeys = useCallback(
-    (u: User) => [u.firstName, u.lastName, u.email, u.role],
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+      filter,
+      sortKey,
+      sortDir,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const res = await api.users.list({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+        role: filter || undefined,
+        sort: sortKey || 'name',
+        dir: sortDir,
+      });
+      return { items: res.users, total: res.total };
+    },
     [],
   );
-  const getSortValue = useCallback((u: User, key: string) => {
-    switch (key) {
-      case 'name':
-        return `${u.firstName} ${u.lastName}`;
-      case 'email':
-        return u.email;
-      case 'role':
-        return u.role;
-      default:
-        return '';
-    }
-  }, []);
-  const filterFn = useCallback((u: User, f: string) => u.role === f, []);
 
-  const list = useListQuery({
-    items: users,
-    searchKeys,
-    filterFn,
-    getSortValue,
+  const list = useServerListQuery<User>({
+    load,
     defaultSortKey: 'name',
+    reloadToken,
+    onError: (m) => toast.error(m),
   });
 
   const pageIds = useMemo(
@@ -69,7 +72,7 @@ export function UsersPage() {
     try {
       await api.users.remove(id);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -86,7 +89,7 @@ export function UsersPage() {
     try {
       await api.users.bulkRemove(sel.selectedIds);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -94,7 +97,7 @@ export function UsersPage() {
 
   const filtered = Boolean(list.query.trim() || list.filter);
   const emptyState =
-    list.total === 0 ? (
+    !list.loading && list.total === 0 ? (
       <EmptyState
         compact
         icon={Users}
@@ -127,7 +130,7 @@ export function UsersPage() {
           <CsvTools
             onExport={() => api.users.exportCsv()}
             onImport={(file) => api.users.importCsv(file)}
-            onImported={() => load()}
+            onImported={() => reload()}
             onError={(m) => toast.error(m)}
             onNotice={(m) => toast.success(m)}
           />
@@ -250,7 +253,7 @@ export function UsersPage() {
                 </td>
               </tr>
             ))}
-            {list.total === 0 && (
+            {!list.loading && list.total === 0 && (
               <tr>
                 <td colSpan={5} className="p-0">
                   {emptyState}

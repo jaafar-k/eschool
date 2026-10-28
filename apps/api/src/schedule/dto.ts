@@ -3,12 +3,16 @@ import {
   IsDateString,
   IsEnum,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
+  Min,
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -136,6 +140,20 @@ export class ScheduleQueryDto {
   @IsOptional()
   @IsIn(['LESSON', 'BREAK', 'all'])
   kind?: 'LESSON' | 'BREAK' | 'all';
+
+  /** Row page within the date window (calendar still date-scoped). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  limit?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 export class HolidayQueryDto {

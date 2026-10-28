@@ -87,18 +87,93 @@ export type ScheduleHolidayInput = {
   classId: string | null;
 };
 
-function authHeaders(): HeadersInit {
-  const token = localStorage.getItem('accessToken');
-  return token
-    ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
-    : { 'Content-Type': 'application/json' };
+/** Short-lived access JWT — memory only (never localStorage). Refresh lives in httpOnly cookie. */
+let accessToken: string | null = null;
+
+/** Single-flight refresh so concurrent 401s share one /auth/refresh call. */
+let refreshInFlight: Promise<boolean> | null = null;
+
+export function getAccessToken() {
+  return accessToken;
+}
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
+/** Drop legacy plaintext tokens from older builds. */
+export function clearLegacyTokenStorage() {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('refreshToken');
+}
+
+function clearSessionTokens() {
+  accessToken = null;
+  window.dispatchEvent(new CustomEvent('eschool:auth-expired'));
+}
+
+async function tryRefresh(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      // Cookie carries the refresh token; credentials required cross-origin.
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: '{}',
+      });
+      if (!res.ok) {
+        clearSessionTokens();
+        return false;
+      }
+      const body = (await res.json()) as { accessToken: string };
+      accessToken = body.accessToken;
+      return true;
+    } catch {
+      clearSessionTokens();
+      return false;
+    }
+  })().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+/** Fetch with Bearer auth; on 401 rotates via refresh cookie and retries once. */
+async function authorizedFetch(
+  path: string,
+  init: RequestInit = {},
+  retried = false,
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  else headers.delete('Authorization');
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+  // Only skip credential endpoints — /auth/me and the rest must refresh.
+  const isCredentialPath =
+    path === '/auth/login' ||
+    path === '/auth/refresh' ||
+    path === '/auth/logout';
+  if (res.status === 401 && !retried && !isCredentialPath) {
+    if (await tryRefresh()) {
+      return authorizedFetch(path, init, true);
+    }
+  }
+  return res;
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { ...authHeaders(), ...options.headers },
-  });
+  const headers = new Headers(options.headers);
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const res = await authorizedFetch(path, { ...options, headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const msg = Array.isArray(body.message)
@@ -118,10 +193,7 @@ export type CsvImportResult = {
 };
 
 async function downloadCsv(path: string, filename: string) {
-  const token = localStorage.getItem('accessToken');
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  const res = await authorizedFetch(path);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.message || `Download failed (${res.status})`);
@@ -136,14 +208,9 @@ async function downloadCsv(path: string, filename: string) {
 }
 
 async function importCsvFile(path: string, file: File): Promise<CsvImportResult> {
-  const token = localStorage.getItem('accessToken');
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: form,
-  });
+  const res = await authorizedFetch(path, { method: 'POST', body: form });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.message || `Import failed (${res.status})`);
@@ -152,11 +219,40 @@ async function importCsvFile(path: string, file: File): Promise<CsvImportResult>
 }
 
 export const api = {
-  login: (email: string, password: string) =>
-    request<{ accessToken: string; refreshToken: string; user: User }>(
-      '/auth/login',
-      { method: 'POST', body: JSON.stringify({ email, password }) },
-    ),
+  login: async (email: string, password: string) => {
+    const res = await request<{
+      accessToken: string;
+      refreshToken: string;
+      user: User;
+    }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    // Refresh token is set as httpOnly cookie by the API — do not persist it.
+    accessToken = res.accessToken;
+    return res;
+  },
+  logout: async () => {
+    try {
+      await fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: '{}',
+      });
+    } catch {
+      // Clear local session even if the network call fails.
+    }
+    accessToken = null;
+  },
+  /** Boot: refresh via cookie (if any), then load /auth/me. */
+  restoreSession: async () => {
+    if (!accessToken) {
+      const ok = await tryRefresh();
+      if (!ok) throw new Error('Not authenticated');
+    }
+    return request<User>('/auth/me');
+  },
   me: () => request<User>('/auth/me'),
   schools: {
     mine: () => request<School>('/schools/mine'),
@@ -182,12 +278,10 @@ export const api = {
         body: JSON.stringify(data),
       }),
     uploadLogo: async (file: File) => {
-      const token = localStorage.getItem('accessToken');
       const form = new FormData();
       form.append('file', file);
-      const res = await fetch(`${API_BASE}/schools/mine/logo`, {
+      const res = await authorizedFetch('/schools/mine/logo', {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: form,
       });
       if (!res.ok) {
@@ -231,7 +325,43 @@ export const api = {
       homeworkCompletion: { done: number; pending: number; total: number };
     }>('/dashboard/charts'),
   users: {
-    list: () => request<User[]>('/users'),
+    list: (params?: {
+      limit?: number;
+      offset?: number;
+      q?: string;
+      role?: string;
+      sort?: string;
+      dir?: 'asc' | 'desc';
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      if (params?.role) sp.set('role', params.role);
+      if (params?.sort) sp.set('sort', params.sort);
+      if (params?.dir) sp.set('dir', params.dir);
+      const qs = sp.toString();
+      return request<{
+        users: User[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/users${qs ? `?${qs}` : ''}`);
+    },
+    /** Walk pages for form pickers that need a full role-scoped set. */
+    listAll: async (params?: { role?: string; q?: string }) => {
+      const all: User[] = [];
+      const limit = 100;
+      let offset = 0;
+      for (let i = 0; i < 50; i++) {
+        const page = await api.users.list({ ...params, limit, offset });
+        all.push(...page.users);
+        if (!page.hasMore) break;
+        offset += limit;
+      }
+      return all;
+    },
     get: (id: string) => request<User>(`/users/${id}`),
     create: (data: Record<string, unknown>) =>
       request<User>('/users', { method: 'POST', body: JSON.stringify(data) }),
@@ -250,9 +380,22 @@ export const api = {
     importCsv: (file: File) => importCsvFile('/users/import', file),
   },
   classes: {
-    list: () =>
-      request<
-        {
+    list: (params?: {
+      limit?: number;
+      offset?: number;
+      q?: string;
+      sort?: string;
+      dir?: 'asc' | 'desc';
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      if (params?.sort) sp.set('sort', params.sort);
+      if (params?.dir) sp.set('dir', params.dir);
+      const qs = sp.toString();
+      return request<{
+        classes: {
           id: string;
           name: string;
           gradeLevel?: string;
@@ -262,8 +405,25 @@ export const api = {
           teacherId?: string;
           teacher?: { firstName: string; lastName: string };
           _count?: { enrollments: number };
-        }[]
-      >('/classes'),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/classes${qs ? `?${qs}` : ''}`);
+    },
+    listAll: async (params?: { q?: string }) => {
+      const all: Awaited<ReturnType<typeof api.classes.list>>['classes'] = [];
+      const limit = 100;
+      let offset = 0;
+      for (let i = 0; i < 50; i++) {
+        const page = await api.classes.list({ ...params, limit, offset });
+        all.push(...page.classes);
+        if (!page.hasMore) break;
+        offset += limit;
+      }
+      return all;
+    },
     get: (id: string) =>
       request<{
         id: string;
@@ -320,9 +480,14 @@ export const api = {
           semester?: { id: string; name: string } | null;
         }[];
       }>(`/classes/${classId}/students/${studentId}/progress`),
-    groups: () =>
-      request<
-        {
+    groups: (params?: { limit?: number; offset?: number; q?: string }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      const qs = sp.toString();
+      return request<{
+        groups: {
           id: string;
           name: string;
           gradeLevel?: string | null;
@@ -333,8 +498,25 @@ export const api = {
             teacher?: { firstName: string; lastName: string };
             _count?: { enrollments: number };
           }[];
-        }[]
-      >('/classes/groups'),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/classes/groups${qs ? `?${qs}` : ''}`);
+    },
+    groupsAll: async (params?: { q?: string }) => {
+      const all: Awaited<ReturnType<typeof api.classes.groups>>['groups'] = [];
+      const limit = 100;
+      let offset = 0;
+      for (let i = 0; i < 50; i++) {
+        const page = await api.classes.groups({ ...params, limit, offset });
+        all.push(...page.groups);
+        if (!page.hasMore) break;
+        offset += limit;
+      }
+      return all;
+    },
     createGroup: (data: Record<string, unknown>) =>
       request('/classes/groups', {
         method: 'POST',
@@ -385,9 +567,24 @@ export const api = {
       importCsvFile('/classes/enrollments/import', file),
   },
   courses: {
-    list: () =>
-      request<
-        {
+    list: (params?: {
+      limit?: number;
+      offset?: number;
+      q?: string;
+      sort?: string;
+      dir?: 'asc' | 'desc';
+      childId?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      if (params?.sort) sp.set('sort', params.sort);
+      if (params?.dir) sp.set('dir', params.dir);
+      if (params?.childId) sp.set('childId', params.childId);
+      const qs = sp.toString();
+      return request<{
+        courses: {
           id: string;
           name: string;
           description: string;
@@ -401,8 +598,25 @@ export const api = {
             group?: { id: string; name: string } | null;
           };
           _count?: { chapters: number };
-        }[]
-      >('/courses'),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/courses${qs ? `?${qs}` : ''}`);
+    },
+    listAll: async (params?: { q?: string; childId?: string }) => {
+      const all: Awaited<ReturnType<typeof api.courses.list>>['courses'] = [];
+      const limit = 100;
+      let offset = 0;
+      for (let i = 0; i < 50; i++) {
+        const page = await api.courses.list({ ...params, limit, offset });
+        all.push(...page.courses);
+        if (!page.hasMore) break;
+        offset += limit;
+      }
+      return all;
+    },
     get: (id: string) =>
       request<{
         id: string;
@@ -491,8 +705,38 @@ export const api = {
       }),
   },
   attendance: {
-    list: (params?: string) =>
-      request(`/attendance${params ? `?${params}` : ''}`),
+    list: (params?: {
+      limit?: number;
+      offset?: number;
+      classId?: string;
+      date?: string;
+      q?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.classId) sp.set('classId', params.classId);
+      if (params?.date) sp.set('date', params.date);
+      if (params?.q) sp.set('q', params.q);
+      const qs = sp.toString();
+      return request<{
+        sessions: {
+          id: string;
+          date: string;
+          classId?: string;
+          class?: { id?: string; name: string };
+          records?: {
+            studentId?: string;
+            status: string;
+            student: { firstName: string; lastName: string };
+          }[];
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/attendance${qs ? `?${qs}` : ''}`);
+    },
     create: (data: {
       classId: string;
       date: string;
@@ -510,7 +754,33 @@ export const api = {
       }),
   },
   announcements: {
-    list: () => request<unknown[]>('/announcements'),
+    list: (params?: {
+      limit?: number;
+      offset?: number;
+      q?: string;
+      classId?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      if (params?.classId) sp.set('classId', params.classId);
+      const qs = sp.toString();
+      return request<{
+        announcements: {
+          id: string;
+          title: string;
+          body: string;
+          createdAt: string;
+          class?: { name: string };
+          author?: { firstName: string; lastName: string };
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/announcements${qs ? `?${qs}` : ''}`);
+    },
     get: (id: string) =>
       request<{
         id: string;
@@ -540,9 +810,22 @@ export const api = {
       }),
   },
   comments: {
-    moderation: (params?: string) =>
-      request<
-        {
+    moderation: (params?: {
+      limit?: number;
+      offset?: number;
+      q?: string;
+      visibility?: string;
+      targetType?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      if (params?.visibility) sp.set('visibility', params.visibility);
+      if (params?.targetType) sp.set('targetType', params.targetType);
+      const qs = sp.toString();
+      return request<{
+        comments: {
           id: string;
           targetType: string;
           targetId: string;
@@ -564,8 +847,13 @@ export const api = {
             firstName: string;
             lastName: string;
           } | null;
-        }[]
-      >(`/comments/moderation${params ? `?${params}` : ''}`),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/comments/moderation${qs ? `?${qs}` : ''}`);
+    },
     blockedWords: () =>
       request<{ en: string[]; fr: string[]; ar: string[] }>(
         '/comments/moderation/blocked-words',
@@ -592,9 +880,20 @@ export const api = {
       request(`/comments/${id}`, { method: 'DELETE' }),
   },
   messages: {
-    moderation: (params?: string) =>
-      request<
-        {
+    moderation: (params?: {
+      limit?: number;
+      offset?: number;
+      q?: string;
+      visibility?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      if (params?.visibility) sp.set('visibility', params.visibility);
+      const qs = sp.toString();
+      return request<{
+        messages: {
           id: string;
           body: string;
           createdAt: string;
@@ -621,8 +920,13 @@ export const api = {
             firstName: string;
             lastName: string;
           } | null;
-        }[]
-      >(`/messages/moderation${params ? `?${params}` : ''}`),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/messages/moderation${qs ? `?${qs}` : ''}`);
+    },
     blockedWords: () =>
       request<{ en: string[]; fr: string[]; ar: string[] }>(
         '/messages/moderation/blocked-words',
@@ -649,10 +953,46 @@ export const api = {
       request(`/messages/${id}`, { method: 'DELETE' }),
   },
   grades: {
-    list: () => request<unknown[]>('/grades'),
-    listStudents: () =>
-      request<
-        {
+    list: (params?: {
+      limit?: number;
+      offset?: number;
+      classId?: string;
+      studentId?: string;
+      childId?: string;
+      q?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.classId) sp.set('classId', params.classId);
+      if (params?.studentId) sp.set('studentId', params.studentId);
+      if (params?.childId) sp.set('childId', params.childId);
+      if (params?.q) sp.set('q', params.q);
+      const qs = sp.toString();
+      return request<{
+        grades: unknown[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/grades${qs ? `?${qs}` : ''}`);
+    },
+    listStudents: (params?: {
+      limit?: number;
+      offset?: number;
+      q?: string;
+      sort?: string;
+      dir?: 'asc' | 'desc';
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      if (params?.sort) sp.set('sort', params.sort);
+      if (params?.dir) sp.set('dir', params.dir);
+      const qs = sp.toString();
+      return request<{
+        students: {
           id: string;
           firstName: string;
           lastName: string;
@@ -670,8 +1010,13 @@ export const api = {
             sectionCode?: string | null;
             group?: { id: string; name: string } | null;
           }[];
-        }[]
-      >('/grades/students'),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/grades/students${qs ? `?${qs}` : ''}`);
+    },
     studentSheet: (studentId: string, classId?: string) => {
       const q = classId ? `?classId=${encodeURIComponent(classId)}` : '';
       return request<{
@@ -780,9 +1125,19 @@ export const api = {
       }),
   },
   assignments: {
-    list: (params?: string) =>
-      request<
-        {
+    list: (params?: string | Record<string, string | number | undefined>) => {
+      let qs = '';
+      if (typeof params === 'string') {
+        qs = params;
+      } else if (params) {
+        const sp = new URLSearchParams();
+        for (const [k, v] of Object.entries(params)) {
+          if (v != null && v !== '') sp.set(k, String(v));
+        }
+        qs = sp.toString();
+      }
+      return request<{
+        assignments: {
           id: string;
           type: string;
           title: string;
@@ -791,8 +1146,13 @@ export const api = {
           description?: string;
           expectedMinutes?: number | null;
           class?: { name: string };
-        }[]
-      >(`/assignments${params ? `?${params}` : ''}`),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/assignments${qs ? `?${qs}` : ''}`);
+    },
     get: (id: string) =>
       request<{
         id: string;
@@ -896,6 +1256,10 @@ export const api = {
         to: string;
         sessions: ScheduleSession[];
         days: { date: string; sessions: ScheduleSession[] }[];
+        total?: number;
+        hasMore?: boolean;
+        limit?: number;
+        offset?: number;
       }>(`/schedule${params ? `?${params}` : ''}`),
     get: (id: string) => request<ScheduleSession>(`/schedule/${id}`),
     create: (data: ScheduleSessionInput) =>
@@ -936,16 +1300,28 @@ export const api = {
     },
   },
   attachments: {
-    list: (targetType: string, targetId: string) =>
-      request<
-        {
+    list: (
+      targetType: string,
+      targetId: string,
+      params?: { limit?: number; offset?: number },
+    ) => {
+      const sp = new URLSearchParams({ targetType, targetId });
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      return request<{
+        attachments: {
           id: string;
           filename: string;
           mimeType: string;
           size: number;
           createdAt: string;
-        }[]
-      >(`/attachments?targetType=${targetType}&targetId=${targetId}`),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/attachments?${sp}`);
+    },
     upload: async (
       file: File,
       fields: {
@@ -955,16 +1331,14 @@ export const api = {
         studentId?: string;
       },
     ) => {
-      const token = localStorage.getItem('accessToken');
       const form = new FormData();
       form.append('file', file);
       form.append('targetType', fields.targetType);
       if (fields.targetId) form.append('targetId', fields.targetId);
       if (fields.assignmentId) form.append('assignmentId', fields.assignmentId);
       if (fields.studentId) form.append('studentId', fields.studentId);
-      const res = await fetch(`${API_BASE}/attachments`, {
+      const res = await authorizedFetch('/attachments', {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: form,
       });
       if (!res.ok) {
@@ -978,9 +1352,22 @@ export const api = {
     downloadUrl: (id: string) => `${API_BASE}/attachments/${id}/download`,
   },
   auditLogs: {
-    list: (params?: string) =>
-      request<
-        {
+    list: (params?: {
+      limit?: number;
+      offset?: number;
+      q?: string;
+      entityType?: string;
+      action?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params?.limit != null) sp.set('limit', String(params.limit));
+      if (params?.offset != null) sp.set('offset', String(params.offset));
+      if (params?.q) sp.set('q', params.q);
+      if (params?.entityType) sp.set('entityType', params.entityType);
+      if (params?.action) sp.set('action', params.action);
+      const qs = sp.toString();
+      return request<{
+        logs: {
           id: string;
           action: string;
           entityType: string;
@@ -995,7 +1382,12 @@ export const api = {
             email?: string;
             role?: string;
           } | null;
-        }[]
-      >(`/audit-logs${params ? `?${params}` : ''}`),
+        }[];
+        total: number;
+        hasMore: boolean;
+        limit: number;
+        offset: number;
+      }>(`/audit-logs${qs ? `?${qs}` : ''}`);
+    },
   },
 };

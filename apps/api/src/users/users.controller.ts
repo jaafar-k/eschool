@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseGuards,
@@ -18,7 +19,7 @@ import { Role } from '../prisma/enums.js';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { UsersService } from './users.service.js';
-import { CreateUserDto, UpdateUserDto } from './dto.js';
+import { CreateUserDto, ListUsersQueryDto, UpdateUserDto } from './dto.js';
 import { BulkIdsDto } from '../common/bulk-ids.dto.js';
 import { JwtAuthGuard } from '../common/jwt-auth.guard.js';
 import { RolesGuard } from '../common/roles.guard.js';
@@ -31,8 +32,15 @@ export class UsersController {
 
   @Get()
   @Roles(Role.ADMIN)
-  findAll(@CurrentUser() user: AuthUser) {
-    return this.users.findAll(user);
+  findAll(@Query() query: ListUsersQueryDto, @CurrentUser() user: AuthUser) {
+    return this.users.findAll(user, {
+      limit: query.limit,
+      offset: query.offset,
+      q: query.q,
+      role: query.role,
+      sort: query.sort,
+      dir: query.dir,
+    });
   }
 
   @Get('export')

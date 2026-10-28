@@ -17,6 +17,10 @@ import {
 } from './dto.js';
 import { findBlockedWords } from './blocked-words.js';
 import { BlockedWordsService } from '../common/blocked-words.service.js';
+import {
+  commentIdsForSchool,
+  type SchoolModerationVisibility,
+} from '../prisma/query-helpers.js';
 
 const authorFields = ['id', 'firstName', 'lastName', 'role', 'email'] as const;
 
@@ -54,17 +58,30 @@ export class CommentsService {
     targetType: CommentTargetType,
     targetId: string,
     actor: AuthUser,
+    opts?: { limit?: number; offset?: number },
   ) {
+    const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 100);
+    const offset = Math.max(opts?.offset ?? 0, 0);
     await this.assertCanAccess(targetType, targetId, actor);
     let q = this.prisma.orm.Comment.where({ targetType, targetId });
     if (!isAdminRole(actor.role)) {
       q = q.where((c) => c.hiddenAt.isNull());
     }
-    return q
+    const listQ = q
       .include('author', (a) => a.select(...authorFields))
-      .orderBy((c) => c.createdAt.asc())
-      .limit(200)
-      .all();
+      .orderBy((c) => c.createdAt.asc());
+    const [countRow, comments] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
+    return {
+      comments,
+      total,
+      hasMore: offset + comments.length < total,
+      limit,
+      offset,
+    };
   }
 
   async create(dto: CreateCommentDto, actor: AuthUser) {
@@ -144,72 +161,72 @@ export class CommentsService {
   async moderationList(query: ModerationQueryDto, actor: AuthUser) {
     if (!isAdminRole(actor.role)) throw new ForbiddenException();
 
-    const take = query.take ?? 100;
-    const visibility = (query.visibility || 'all').toLowerCase();
+    const limit = Math.min(
+      Math.max(query.limit ?? query.take ?? 50, 1),
+      100,
+    );
+    const offset = Math.max(query.offset ?? 0, 0);
+    const empty = {
+      comments: [] as never[],
+      total: 0,
+      hasMore: false,
+      limit,
+      offset,
+    };
+    const visibility = (query.visibility || 'all').toLowerCase() as
+      | SchoolModerationVisibility
+      | string;
     const q = query.q?.trim();
 
-    // Resolve school authors first - to-one author fields are Orderable-only
-    const schoolAuthors = await this.prisma.orm.User.where({
-      schoolId: actor.schoolId,
-    })
-      .select('id')
-      .all();
-    const authorIds = schoolAuthors.map((u) => u.id);
-    if (authorIds.length === 0) return [];
-
-    let chain = this.prisma.orm.Comment.where((c) => c.authorId.in(authorIds));
-
-    if (query.targetType) {
-      chain = chain.where({ targetType: query.targetType });
-    }
-
-    if (visibility === 'hidden') {
-      chain = chain.where((c) => c.hiddenAt.isNotNull());
-    } else if (visibility === 'visible') {
-      chain = chain.where((c) => c.hiddenAt.isNull());
-    }
-
-    if (query.from) {
-      const from = new Date(query.from);
-      chain = chain.where((c) => c.createdAt.gte(from));
-    }
-    if (query.to) {
-      const to = new Date(query.to);
-      chain = chain.where((c) => c.createdAt.lte(to));
-    }
+    let authorIds: string[] | undefined;
+    let bodyLike: string | undefined;
 
     if (q) {
-      const pattern = likeContains(q);
+      bodyLike = likeContains(q);
       const matchingAuthors = await this.prisma.orm.User.where({
         schoolId: actor.schoolId,
       })
         .where((u) =>
           or(
-            u.firstName.like(pattern),
-            u.lastName.like(pattern),
-            u.email.like(pattern),
+            u.firstName.like(bodyLike!),
+            u.lastName.like(bodyLike!),
+            u.email.like(bodyLike!),
           ),
         )
         .select('id')
         .all();
-      const matchAuthorIds = matchingAuthors.map((a) => a.id);
-      chain = chain.where((c) =>
-        or(
-          c.body.like(pattern),
-          ...(matchAuthorIds.length ? [c.authorId.in(matchAuthorIds)] : []),
-        ),
-      );
+      authorIds = matchingAuthors.map((a) => a.id);
     }
 
-    const rows = await chain
+    // JOIN User for school scope - no full-school author ID dump
+    const { ids, total } = await commentIdsForSchool(this.prisma, {
+      schoolId: actor.schoolId,
+      take: limit,
+      offset,
+      visibility:
+        visibility === 'hidden' || visibility === 'visible'
+          ? visibility
+          : 'all',
+      targetType: query.targetType,
+      from: query.from ? new Date(query.from) : undefined,
+      to: query.to ? new Date(query.to) : undefined,
+      bodyLike,
+      authorIds,
+    });
+    if (ids.length === 0) return { ...empty, total };
+
+    const rows = await this.prisma.orm.Comment.where((c) => c.id.in(ids))
       .include('author', (a) => a.select(...authorFields))
       .include('hiddenBy', (u) => u.select('id', 'firstName', 'lastName'))
-      .orderBy((c) => c.createdAt.desc())
-      .limit(take)
       .all();
 
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const ordered = ids
+      .map((id) => byId.get(id))
+      .filter((row): row is NonNullable<typeof row> => !!row);
+
     const labelByKey = await this.resolveTargetLabelsBatch(
-      rows.map((r) => ({
+      ordered.map((r) => ({
         targetType: r.targetType as CommentTargetType,
         targetId: r.targetId,
       })),
@@ -217,7 +234,7 @@ export class CommentsService {
 
     const dict = await this.blockedWords.flatDictionary(actor.schoolId);
 
-    return rows.map((row) => {
+    const comments = ordered.map((row) => {
       const key = `${row.targetType}:${row.targetId}`;
       const blockedHits = findBlockedWords(row.body, dict);
       return {
@@ -227,6 +244,13 @@ export class CommentsService {
         hasBlockedLanguage: blockedHits.length > 0,
       };
     });
+    return {
+      comments,
+      total,
+      hasMore: offset + comments.length < total,
+      limit,
+      offset,
+    };
   }
 
   blockedWordsCatalog(actor: AuthUser) {

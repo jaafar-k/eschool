@@ -17,6 +17,19 @@ export class AuthUser {
   lastName!: string;
 }
 
+/** User columns safe to load/return — never includes passwordHash. */
+export const userSafeFields = [
+  'id',
+  'email',
+  'phone',
+  'firstName',
+  'lastName',
+  'role',
+  'schoolId',
+  'createdAt',
+  'deletedAt',
+] as const;
+
 export const CurrentUser = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): AuthUser => {
     const request = ctx.switchToHttp().getRequest();

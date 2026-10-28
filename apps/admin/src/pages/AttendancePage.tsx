@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarCheck } from 'lucide-react';
 import { api } from '../lib/api';
@@ -11,7 +11,7 @@ import {
   RowCheckbox,
   SelectAllTh,
 } from '../components/BulkActions';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { toast } from '../lib/toast';
 
@@ -32,40 +32,38 @@ function sessionDateParam(date: string) {
 
 export function AttendancePage() {
   const { t } = useTranslation();
-  const [rows, setRows] = useState<Session[]>([]);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
 
-  async function load() {
-    setRows((await api.attendance.list()) as Session[]);
-  }
-
-  useEffect(() => {
-    load().catch((e) => toast.error(e.message));
-  }, []);
-
-  const searchKeys = useCallback(
-    (s: Session) => [
-      s.class?.name,
-      ...(s.records || []).flatMap((r) => [
-        r.student.firstName,
-        r.student.lastName,
-        r.status,
-      ]),
-    ],
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const res = await api.attendance.list({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+      });
+      return { items: res.sessions, total: res.total };
+    },
     [],
   );
-  const getSortValue = useCallback((s: Session, key: string) => {
-    if (key === 'class') return s.class?.name ?? '';
-    if (key === 'date') return new Date(s.date).getTime();
-    if (key === 'count') return s.records?.length ?? 0;
-    return '';
-  }, []);
 
-  const list = useListQuery({
-    items: rows,
-    searchKeys,
-    getSortValue,
+  const list = useServerListQuery<Session>({
+    load,
     defaultSortKey: 'date',
     defaultSortDir: 'desc',
+    reloadToken,
+    onError: (m) => toast.error(m),
   });
 
   const pageIds = useMemo(
@@ -79,7 +77,7 @@ export function AttendancePage() {
     try {
       await api.attendance.remove(id);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -96,7 +94,7 @@ export function AttendancePage() {
     try {
       await api.attendance.bulkRemove(sel.selectedIds);
       sel.clear();
-      await load();
+      reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     }
@@ -203,7 +201,7 @@ export function AttendancePage() {
                 </td>
               </tr>
             ))}
-            {list.total === 0 && (
+            {!list.loading && list.total === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center es-muted">
                   {t('common.noResults')}

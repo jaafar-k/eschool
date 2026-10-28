@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, GraduationCap } from 'lucide-react';
@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { PageHeader } from '../components/PageHeader';
 import { ListToolbar, SortableTh } from '../components/ListToolbar';
 import { CsvTools } from '../components/CsvTools';
-import { useListQuery } from '../hooks/useListQuery';
+import { useServerListQuery } from '../hooks/useServerListQuery';
 import { toast } from '../lib/toast';
 
 type GradeStudent = {
@@ -42,50 +42,43 @@ function classLabel(
 
 export function GradesPage() {
   const { t } = useTranslation();
-  const [students, setStudents] = useState<GradeStudent[]>([]);
+  const [reloadToken, setReloadToken] = useState(0);
+  const reload = useCallback(() => setReloadToken((n) => n + 1), []);
 
-  const load = useCallback(() => {
-    return api.grades
-      .listStudents()
-      .then(setStudents)
-      .catch((e) => toast.error(e instanceof Error ? e.message : 'Failed'));
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const searchKeys = useCallback(
-    (s: GradeStudent) => [
-      s.firstName,
-      s.lastName,
-      s.email,
-      s.primaryClass?.name,
-      s.primaryClass?.group?.name,
-      ...s.classes.map((c) => c.name),
-    ],
+  const load = useCallback(
+    async ({
+      page,
+      pageSize,
+      query,
+      sortKey,
+      sortDir,
+    }: {
+      page: number;
+      pageSize: number;
+      query: string;
+      filter: string;
+      sortKey: string;
+      sortDir: 'asc' | 'desc';
+    }) => {
+      const sort =
+        sortKey === 'email' || sortKey === 'name' ? sortKey : 'name';
+      const res = await api.grades.listStudents({
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+        q: query.trim() || undefined,
+        sort,
+        dir: sortDir,
+      });
+      return { items: res.students, total: res.total };
+    },
     [],
   );
-  const getSortValue = useCallback((s: GradeStudent, key: string) => {
-    switch (key) {
-      case 'name':
-        return `${s.lastName} ${s.firstName}`;
-      case 'email':
-        return s.email;
-      case 'class':
-        return classLabel(s.primaryClass);
-      case 'grades':
-        return s.gradeCount;
-      default:
-        return '';
-    }
-  }, []);
 
-  const list = useListQuery({
-    items: students,
-    searchKeys,
-    getSortValue,
+  const list = useServerListQuery<GradeStudent>({
+    load,
     defaultSortKey: 'name',
+    reloadToken,
+    onError: (m) => toast.error(m),
   });
 
   return (
@@ -100,7 +93,7 @@ export function GradesPage() {
           <CsvTools
             onExport={() => api.grades.exportCsv()}
             onImport={(file) => api.grades.importCsv(file)}
-            onImported={() => load()}
+            onImported={() => reload()}
             onError={(m) => toast.error(m)}
             onNotice={(m) => toast.success(m)}
           />
@@ -135,20 +128,8 @@ export function GradesPage() {
                 dir={list.sortDir}
                 onSort={list.toggleSort}
               />
-              <SortableTh
-                label={t('classes.classCol')}
-                sortKey="class"
-                activeKey={list.sortKey}
-                dir={list.sortDir}
-                onSort={list.toggleSort}
-              />
-              <SortableTh
-                label={t('grades.gradeCount')}
-                sortKey="grades"
-                activeKey={list.sortKey}
-                dir={list.sortDir}
-                onSort={list.toggleSort}
-              />
+              <th className="px-4 py-3 text-start">{t('classes.classCol')}</th>
+              <th className="px-4 py-3 text-start">{t('grades.gradeCount')}</th>
               <th className="px-4 py-3 w-12" />
             </tr>
           </thead>
@@ -178,7 +159,7 @@ export function GradesPage() {
                 </td>
               </tr>
             ))}
-            {list.total === 0 && (
+            {!list.loading && list.total === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center es-muted">
                   {t('common.noResults')}

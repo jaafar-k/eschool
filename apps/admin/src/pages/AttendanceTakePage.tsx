@@ -45,7 +45,7 @@ export function AttendanceTakePage() {
 
   useEffect(() => {
     api.classes
-      .list()
+      .listAll()
       .then((list) => {
         setClasses(list);
         if (!classId && list.length === 1) setClassId(list[0].id);
@@ -66,12 +66,13 @@ export function AttendanceTakePage() {
       const roster = await api.classes.students(cid);
       setStudents(roster);
 
-      const params = new URLSearchParams({ classId: cid, date: day });
-      const sessions = (await api.attendance.list(params.toString())) as {
-        classId?: string;
-        date?: string;
-        records?: { studentId: string; status: string }[];
-      }[];
+      const page = await api.attendance.list({
+        classId: cid,
+        date: day,
+        limit: 20,
+        offset: 0,
+      });
+      const sessions = page.sessions;
 
       const existing = sessions.find((s) => {
         if (s.classId && s.classId !== cid) return false;

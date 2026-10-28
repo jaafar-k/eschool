@@ -12,6 +12,8 @@ import {
 import { Role } from '../prisma/enums.js';
 import { MessagesService } from './messages.service.js';
 import {
+  ListContactsQueryDto,
+  ListConversationsQueryDto,
   ListMessagesQueryDto,
   MessageModerationQueryDto,
   SendMessageDto,
@@ -62,18 +64,32 @@ export class MessagesController {
     return this.messages.removeBlockedWord(user, lang, word);
   }
 
-  /** Eligible recipients for the current user. */
+  /** Eligible recipients for the current user (paginated). */
   @Get('contacts')
   @Roles(Role.STUDENT, Role.TEACHER)
-  contacts(@CurrentUser() user: AuthUser) {
-    return this.messages.contacts(user);
+  contacts(
+    @Query() query: ListContactsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.messages.contacts(user, {
+      limit: query.limit,
+      offset: query.offset,
+      q: query.q,
+    });
   }
 
   /** Conversation threads for the current user. */
   @Get('conversations')
   @Roles(Role.STUDENT, Role.TEACHER)
-  conversations(@CurrentUser() user: AuthUser) {
-    return this.messages.listConversations(user);
+  conversations(
+    @Query() query: ListConversationsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.messages.listConversations(user, {
+      limit: query.limit,
+      offset: query.offset,
+      q: query.q,
+    });
   }
 
   /** Messages in a thread (marks peer messages as read on first page). */

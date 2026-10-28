@@ -10,7 +10,7 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { newId } from '../prisma/ids.js';
 import { LoginDto } from './dto.js';
-import { sanitizeUser } from '../common/decorators.js';
+import { userSafeFields } from '../common/decorators.js';
 
 @Injectable()
 export class AuthService {
@@ -38,7 +38,7 @@ export class AuthService {
     const stored = await this.prisma.orm.RefreshToken.where({
       token: refreshToken,
     })
-      .include('user')
+      .include('user', (u) => u.select('id', 'deletedAt'))
       .first();
     if (
       !stored ||
@@ -54,14 +54,23 @@ export class AuthService {
     return this.issueTokens(stored.userId);
   }
 
+  /** Best-effort revoke (logout). Missing tokens are ignored. */
+  async revokeRefreshToken(refreshToken: string) {
+    await this.prisma.orm.RefreshToken.where({ token: refreshToken }).delete();
+  }
+
   async me(userId: string) {
-    const user = await this.prisma.orm.User.first({ id: userId });
+    const user = await this.prisma.orm.User.where({ id: userId })
+      .select(...userSafeFields)
+      .first();
     if (!user || user.deletedAt) throw new BadRequestException('User not found');
-    return sanitizeUser(user);
+    return user;
   }
 
   private async issueTokens(userId: string) {
-    const user = await this.prisma.orm.User.where({ id: userId }).first();
+    const user = await this.prisma.orm.User.where({ id: userId })
+      .select(...userSafeFields)
+      .first();
     if (!user || user.deletedAt)
       throw new UnauthorizedException('Invalid email or password');
     const payload = { sub: user.id, email: user.email, role: user.role };
@@ -88,7 +97,7 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
-      user: sanitizeUser(user),
+      user,
     };
   }
 }

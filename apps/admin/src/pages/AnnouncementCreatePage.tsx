@@ -23,7 +23,7 @@ export function AnnouncementCreatePage() {
 
   useEffect(() => {
     api.classes
-      .list()
+      .listAll()
       .then(setClasses)
       .catch((e) => toast.error(e.message));
   }, []);

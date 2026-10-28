@@ -46,7 +46,7 @@ On each cold start the API copies that file into `/tmp` when the runtime DB is m
 | `JWT_REFRESH_SECRET` | long random string (≥16 chars) |
 | `JWT_EXPIRES_IN` | `15m` |
 | `JWT_REFRESH_EXPIRES_IN` | `7d` |
-| `CORS_ORIGIN` | comma-separated full origins, e.g. `https://eschool-admin-sooty.vercel.app,https://eschool-mobile.vercel.app` (include `https://`; set after those deploys; then redeploy API) |
+| `CORS_ORIGIN` | **Required** — API refuses to boot if empty on Vercel. Comma-separated full origins, e.g. `https://eschool-admin-sooty.vercel.app` (include `https://`; set after admin deploy; then redeploy API). Also gates cookie CSRF on `/auth/refresh`. |
 | `DATABASE_URL` | `file:/tmp/eschool-data/eschool.db` (optional; default on Vercel) |
 
 5. Deploy. Copy the URL, e.g. `https://eschool-api.vercel.app`.
@@ -157,7 +157,7 @@ Distribute via Play Console / App Store Connect (or Firebase App Distribution fo
 |------|--------|
 | `JWT_SECRET` | ≥16 characters |
 | `JWT_REFRESH_SECRET` | ≥16 characters |
-| `CORS_ORIGIN` | `https://admin…,https://mobile…` |
+| `CORS_ORIGIN` | `https://admin…` (required; boot fails if empty) |
 | `NODE_OPTIONS` | `--experimental-require-module` (Nest 12 + CJS `@nestjs/throttler` on Vercel; also set in `apps/api/vercel.json`) |
 | `DATABASE_URL` | `file:/tmp/eschool-data/eschool.db` (required on Vercel; also defaulted in `apps/api/vercel.json`) |
 

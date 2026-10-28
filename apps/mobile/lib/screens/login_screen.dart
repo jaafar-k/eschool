@@ -17,8 +17,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final emailCtrl = TextEditingController(text: 'student@eschool.test');
-  final passCtrl = TextEditingController(text: 'Password1');
+  final emailCtrl = TextEditingController();
+  final passCtrl = TextEditingController();
   String? error;
   bool busy = false;
 

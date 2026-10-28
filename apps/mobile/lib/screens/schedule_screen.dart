@@ -41,6 +41,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   String scope = _kMineScope;
   List<Map<String, dynamic>> sections = [];
   bool sectionsLoading = false;
+  bool _truncationNotified = false;
 
   bool get _isTeacher => widget.role == 'TEACHER';
 
@@ -72,7 +73,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Future<void> _loadSections() async {
     setState(() => sectionsLoading = true);
     try {
-      final groups = await api.get('/classes/groups') as List<dynamic>;
+      final groups =
+          await api.getAllPages('/classes/groups', itemsKey: 'groups');
       final out = <Map<String, dynamic>>[];
       for (final g in groups) {
         final group = g as Map<String, dynamic>;
@@ -149,6 +151,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           as Map<String, dynamic>;
       sessions = ((schedule['sessions'] as List?) ?? [])
           .cast<Map<String, dynamic>>();
+
+      if (schedule['hasMore'] == true && !_truncationNotified && mounted) {
+        _truncationNotified = true;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Timetable truncated — filter by class to see all sessions.',
+            ),
+          ),
+        );
+      }
 
       try {
         final holidayList =

@@ -12,6 +12,7 @@ import { AuthUser } from '../common/decorators.js';
 import {
   CreateGradeDto,
   GradeQueryDto,
+  ListGradeStudentsQueryDto,
   UpdateGradeDto,
 } from './dto.js';
 import {
@@ -29,6 +30,7 @@ import {
   toCsv,
   type CsvImportResult,
 } from '../common/csv.js';
+import { or } from '@prisma/orm-sqlite/orm-client';
 
 type GradeRow = {
   id: string;
@@ -209,6 +211,8 @@ export class GradesService {
   }
 
   async list(query: GradeQueryDto, actor: AuthUser) {
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const offset = Math.max(query.offset ?? 0, 0);
     let studentId = query.studentId;
     if (actor.role === Role.STUDENT) studentId = actor.id;
     if (actor.role === Role.PARENT) {
@@ -234,19 +238,34 @@ export class GradesService {
     if (actor.role === Role.TEACHER) {
       q = q.where((row) => row.classId.in(teacherClassIds));
     }
+    const search = query.q?.trim();
+    if (search) {
+      const like = `%${search}%`;
+      q = q.where((g) => or(g.subject.like(like), g.letter.like(like)));
+    }
 
-    return q
+    const listQ = q
       .include('student', (s) => s.select('id', 'firstName', 'lastName'))
       .include('class')
       .include('course', (c) => c.select('id', 'name'))
       .include('semester', (s) => s.select('id', 'name', 'sortOrder'))
-      .orderBy((g) => g.datedAt.desc())
-      .limit(100)
-      .all();
+      .orderBy((g) => g.datedAt.desc());
+    const [countRow, grades] = await Promise.all([
+      q.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+    const total = countRow.n;
+    return {
+      grades,
+      total,
+      hasMore: offset + grades.length < total,
+      limit,
+      offset,
+    };
   }
 
   /** Students with enrollments + grade counts (admin grades list). */
-  async listStudents(actor: AuthUser) {
+  async listStudents(query: ListGradeStudentsQueryDto, actor: AuthUser) {
     if (!isAdminRole(actor.role) && actor.role !== Role.TEACHER) {
       throw new ForbiddenException();
     }
@@ -257,12 +276,27 @@ export class GradesService {
         ? await this.teacherClassIds(actor)
         : schoolClassIds;
 
-    const students = await this.prisma.orm.User.where({
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const offset = Math.max(query.offset ?? 0, 0);
+    const desc = query.dir === 'desc';
+    const sort = query.sort ?? 'name';
+
+    let base = this.prisma.orm.User.where({
       schoolId: actor.schoolId,
       role: Role.STUDENT,
     })
       .where((u) => u.deletedAt.isNull())
-      .where((u) => u.enrollments.some((e) => e.classId.in(scopeIds)))
+      .where((u) => u.enrollments.some((e) => e.classId.in(scopeIds)));
+
+    const q = query.q?.trim();
+    if (q) {
+      const like = `%${q}%`;
+      base = base.where((u) =>
+        or(u.firstName.like(like), u.lastName.like(like), u.email.like(like)),
+      );
+    }
+
+    let listQ = base
       .select('id', 'firstName', 'lastName', 'email')
       .include('enrollments', (en) =>
         en
@@ -279,11 +313,23 @@ export class GradesService {
           .where((g) => g.deletedAt.isNull())
           .where((g) => g.classId.in(scopeIds))
           .count(),
-      )
-      .orderBy([(u) => u.lastName.asc(), (u) => u.firstName.asc()])
-      .all();
+      );
 
-    return students.map((s) => ({
+    if (sort === 'email') {
+      listQ = listQ.orderBy((u) => (desc ? u.email.desc() : u.email.asc()));
+    } else {
+      listQ = listQ.orderBy([
+        (u) => (desc ? u.lastName.desc() : u.lastName.asc()),
+        (u) => u.firstName.asc(),
+      ]);
+    }
+
+    const [countRow, students] = await Promise.all([
+      base.aggregate((a) => ({ n: a.count() })),
+      listQ.limit(limit).offset(offset).all(),
+    ]);
+
+    const mapped = students.map((s) => ({
       id: s.id,
       firstName: s.firstName,
       lastName: s.lastName,
@@ -292,6 +338,14 @@ export class GradesService {
       classes: s.enrollments.map((e) => e.class).filter(Boolean),
       primaryClass: s.enrollments[0]?.class ?? null,
     }));
+    const total = countRow.n;
+    return {
+      students: mapped,
+      total,
+      hasMore: offset + mapped.length < total,
+      limit,
+      offset,
+    };
   }
 
   async getStudentSheet(

@@ -196,6 +196,106 @@ describe('HomeworkService parent + getOne access', () => {
       ForbiddenException,
     );
   });
+
+  const quizDetail = {
+    id: 'a1',
+    classId: 'class-1',
+    maxRetries: 2,
+    steps: [],
+    questions: [
+      {
+        id: 'q1',
+        type: 'MC',
+        prompt: '2+2?',
+        points: 1,
+        sortOrder: 0,
+        options: [
+          { id: 'o1', label: '4', isCorrect: 1, sortOrder: 0 },
+          { id: 'o2', label: '5', isCorrect: 0, sortOrder: 1 },
+        ],
+      },
+    ],
+  };
+
+  it('hides answer key on getOne while quiz retries remain', async () => {
+    const assignFirst = vi.fn().mockResolvedValue(quizDetail);
+    const completionFirst = vi.fn().mockResolvedValue({
+      id: 'c1',
+      done: 1,
+      submissionText: null,
+      submittedAt: new Date(),
+      score: 0,
+      feedback: null,
+      gradedAt: new Date(),
+      attemptCount: 1,
+      answers: [
+        {
+          questionId: 'q1',
+          optionId: 'o2',
+          isCorrect: 0,
+          pointsAwarded: 0,
+        },
+      ],
+    });
+    const prisma = {
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        AssignmentCompletion: ormModel({ first: completionFirst }),
+        Attachment: ormModel({ all: vi.fn().mockResolvedValue([]) }),
+      },
+    };
+    const service = new HomeworkService(prisma as never);
+
+    const result = await service.getOne('a1', student);
+
+    expect(result.retriesRemaining).toBe(2);
+    expect(result.questions[0].options[0]).not.toHaveProperty('isCorrect');
+    expect(result.quizAnswers[0]).toMatchObject({
+      questionId: 'q1',
+      optionId: 'o2',
+      isCorrect: null,
+      pointsAwarded: null,
+    });
+  });
+
+  it('reveals answer key on getOne when quiz retries are exhausted', async () => {
+    const assignFirst = vi.fn().mockResolvedValue(quizDetail);
+    const completionFirst = vi.fn().mockResolvedValue({
+      id: 'c1',
+      done: 1,
+      submissionText: null,
+      submittedAt: new Date(),
+      score: 1,
+      feedback: null,
+      gradedAt: new Date(),
+      attemptCount: 3,
+      answers: [
+        {
+          questionId: 'q1',
+          optionId: 'o1',
+          isCorrect: 1,
+          pointsAwarded: 1,
+        },
+      ],
+    });
+    const prisma = {
+      orm: {
+        Assignment: ormModel({ first: assignFirst }),
+        AssignmentCompletion: ormModel({ first: completionFirst }),
+        Attachment: ormModel({ all: vi.fn().mockResolvedValue([]) }),
+      },
+    };
+    const service = new HomeworkService(prisma as never);
+
+    const result = await service.getOne('a1', student);
+
+    expect(result.retriesRemaining).toBe(0);
+    expect(result.questions[0].options[0]).toMatchObject({ isCorrect: true });
+    expect(result.quizAnswers[0]).toMatchObject({
+      isCorrect: true,
+      pointsAwarded: 1,
+    });
+  });
 });
 
 describe('HomeworkService setCompletion', () => {
@@ -803,6 +903,111 @@ describe('HomeworkService submitQuiz', () => {
         student,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  function mockSubmitPrisma(
+    assignment: typeof quizAssignment,
+    priorAttemptCount: number | null,
+  ) {
+    const completion = {
+      id: 'c1',
+      done: 1,
+      score: 1,
+      attemptCount: (priorAttemptCount ?? 0) + 1,
+      gradedAt: new Date(),
+    };
+    const upsert = vi.fn().mockResolvedValue(completion);
+    const answerDelete = vi.fn().mockResolvedValue(undefined);
+    const answerCreateAll = vi.fn().mockResolvedValue(undefined);
+    const orm = {
+      Assignment: ormModel({ first: vi.fn().mockResolvedValue(assignment) }),
+      Enrollment: ormModel({
+        all: vi.fn().mockResolvedValue([{ classId: 'class-1' }]),
+      }),
+      AssignmentCompletion: ormModel({
+        first: vi.fn().mockResolvedValue(
+          priorAttemptCount == null
+            ? null
+            : {
+                done: 1,
+                gradedAt: new Date(),
+                attemptCount: priorAttemptCount,
+              },
+        ),
+        upsert,
+      }),
+      QuizAnswer: ormModel({
+        delete: answerDelete,
+        createAll: answerCreateAll,
+      }),
+    };
+    return {
+      orm,
+      transaction: vi.fn(async (fn: (tx: { orm: typeof orm }) => unknown) =>
+        fn({ orm }),
+      ),
+    };
+  }
+
+  it('omits per-answer correctness from submitQuiz while retries remain', async () => {
+    const prisma = mockSubmitPrisma(
+      { ...quizAssignment, maxRetries: 2 },
+      null,
+    );
+    const service = new HomeworkService(prisma as never);
+
+    const result = await service.submitQuiz(
+      'a1',
+      {
+        answers: [
+          { questionId: 'q1', optionId: 'o1' },
+          { questionId: 'q2', optionId: 'o3' },
+        ],
+      },
+      student,
+    );
+
+    expect(result.retriesRemaining).toBe(2);
+    expect(result.score).toBe(1);
+    expect(result.answers).toEqual([
+      { questionId: 'q1', optionId: 'o1' },
+      { questionId: 'q2', optionId: 'o3' },
+    ]);
+  });
+
+  it('returns per-answer correctness from submitQuiz on the final attempt', async () => {
+    const prisma = mockSubmitPrisma(
+      { ...quizAssignment, maxRetries: 1 },
+      1,
+    );
+    const service = new HomeworkService(prisma as never);
+
+    const result = await service.submitQuiz(
+      'a1',
+      {
+        answers: [
+          { questionId: 'q1', optionId: 'o1' },
+          { questionId: 'q2', optionId: 'o4' },
+        ],
+      },
+      student,
+    );
+
+    expect(result.retriesRemaining).toBe(0);
+    expect(result.answers).toEqual([
+      {
+        questionId: 'q1',
+        optionId: 'o1',
+        isCorrect: true,
+        pointsAwarded: 1,
+      },
+      {
+        questionId: 'q2',
+        optionId: 'o4',
+        isCorrect: true,
+        pointsAwarded: 1,
+      },
+    ]);
   });
 });
 

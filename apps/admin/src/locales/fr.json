@@ -307,6 +307,7 @@
     "nextWeek": "Semaine suivante",
     "thisWeek": "Cette semaine",
     "noSessions": "Aucune séance ce jour",
+    "truncatedNotice": "Résultats du planning tronqués. Filtrez par classe pour tout voir.",
     "today": "Aujourd'hui",
     "kind": "Type",
     "lesson": "Cours",

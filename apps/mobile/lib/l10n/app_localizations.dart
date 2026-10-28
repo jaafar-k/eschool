@@ -1066,6 +1066,12 @@ abstract class AppLocalizations {
   /// **'Add a comment…'**
   String get commentHint;
 
+  /// No description provided for @loadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get loadMore;
+
   /// No description provided for @editLesson.
   ///
   /// In en, this message translates to:

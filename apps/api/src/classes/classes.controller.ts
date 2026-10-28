@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseGuards,
@@ -22,6 +23,8 @@ import {
   CreateClassDto,
   CreateClassGroupDto,
   EnrollDto,
+  ListClassesQueryDto,
+  ListClassGroupsQueryDto,
   ParentLinkDto,
   UpdateClassDto,
   UpdateClassGroupDto,
@@ -38,14 +41,20 @@ export class ClassesController {
 
   @Get()
   @Roles(Role.ADMIN, Role.TEACHER)
-  findAll(@CurrentUser() user: AuthUser) {
-    return this.classes.findAll(user);
+  findAll(
+    @Query() query: ListClassesQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.classes.findAll(query, user);
   }
 
   @Get('groups')
   @Roles(Role.ADMIN, Role.TEACHER)
-  findGroups(@CurrentUser() user: AuthUser) {
-    return this.classes.findGroups(user);
+  findGroups(
+    @Query() query: ListClassGroupsQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.classes.findGroups(query, user);
   }
 
   @Get('enrollments/export')
