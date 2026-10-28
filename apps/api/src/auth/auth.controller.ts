@@ -78,7 +78,11 @@ export class AuthController {
     // Body token (mobile) and/or httpOnly cookie (admin).
     const fromBody = dto?.refreshToken?.trim() || '';
     const fromCookie = readRefreshCookie(req);
-    const tokens = [...new Set([fromBody, fromCookie].filter(Boolean))];
+    const tokens = [
+      ...new Set(
+        [fromBody, fromCookie].filter((token): token is string => Boolean(token)),
+      ),
+    ];
     for (const token of tokens) {
       try {
         await this.auth.revokeRefreshToken(token);

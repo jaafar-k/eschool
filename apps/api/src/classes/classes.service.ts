@@ -53,7 +53,7 @@ export class ClassesService {
           r.name.like(like),
           r.sectionCode.like(like),
           r.gradeLevel.like(like),
-          r.group.name.like(like),
+          r.group.some((g) => g.name.like(like)),
         ),
       );
     }

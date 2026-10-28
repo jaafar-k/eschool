@@ -42,6 +42,7 @@ export class AuthService {
       .first();
     if (
       !stored ||
+      !stored.user ||
       stored.expiresAt < new Date() ||
       stored.user.deletedAt
     ) {

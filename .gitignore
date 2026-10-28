@@ -19,3 +19,4 @@ apps/api/prisma/dev.db-journal
 apps/api/prisma/test-e2e.db
 apps/api/prisma/test-e2e.db-journal
 apps/api/uploads/
+apps/api/tsconfig.build.tsbuildinfo

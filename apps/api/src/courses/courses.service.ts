@@ -83,7 +83,11 @@ export class CoursesService {
     if (search) {
       const like = `%${search}%`;
       q = q.where((c) =>
-        or(c.name.like(like), c.description.like(like), c.class.name.like(like)),
+        or(
+          c.name.like(like),
+          c.description.like(like),
+          c.class.some((cl) => cl.name.like(like)),
+        ),
       );
     }
 
